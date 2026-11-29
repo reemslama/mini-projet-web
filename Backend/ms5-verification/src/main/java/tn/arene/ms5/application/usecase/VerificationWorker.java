@@ -9,9 +9,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import tn.arene.ms5.application.ManualOverrideException;
+import tn.arene.ms5.application.VerdictDeliveryException;
 import tn.arene.ms5.application.port.EventPublisher;
 import tn.arene.ms5.application.port.SandboxPort;
 import tn.arene.ms5.application.port.VerificationStore;
+import tn.arene.ms5.application.port.VerdictPublisher;
 import tn.arene.ms5.domain.LogRedactor;
 import tn.arene.ms5.domain.Verification;
 
@@ -24,13 +27,16 @@ public class VerificationWorker {
 	private final VerificationStore store;
 	private final SandboxPort sandbox;
 	private final EventPublisher publisher;
+	private final VerdictPublisher verdictPublisher;
 	private final String publicBaseUrl;
 
 	public VerificationWorker(VerificationStore store, SandboxPort sandbox, EventPublisher publisher,
+			VerdictPublisher verdictPublisher,
 			@Value("${ms5.public-base-url:http://localhost:8080}") String publicBaseUrl) {
 		this.store = store;
 		this.sandbox = sandbox;
 		this.publisher = publisher;
+		this.verdictPublisher = verdictPublisher;
 		this.publicBaseUrl = publicBaseUrl;
 	}
 
@@ -52,7 +58,7 @@ public class VerificationWorker {
 			verification.complete(run.tests(), run.coverage(), run.durationMs(), LogRedactor.redact(run.logs()));
 			verification.setSandboxImage(run.image());
 			store.save(verification);
-			if (verification.canPublishVerdict()) {
+			if (verification.canPublishVerdict() && restituteVerdict(verification)) {
 				publisher.publish("verification.completed", id, Map.ofEntries(
 						Map.entry("verificationId", id.toString()),
 						Map.entry("submissionId", verification.getSubmissionId().toString()),
@@ -72,6 +78,31 @@ public class VerificationWorker {
 			verification.fail("SANDBOX_UNAVAILABLE", exception.getMessage());
 			store.save(verification);
 			log.warn("verification {} en ERROR : {}", id, exception.getMessage());
+		}
+	}
+
+	/**
+	 * Restitue le verdict à MS3 avant de publier l'événement. Un verdict manuel préexistant
+	 * interdit l'événement automatique ; une panne MS3 est seulement journalisée (l'outbox
+	 * et le reconciliation restent maîtres de la reprise).
+	 */
+	private boolean restituteVerdict(Verification verification) {
+		try {
+			verdictPublisher.publish(new VerdictPublisher.VerdictPublication(
+					verification.getSubmissionId(), verification.getResult(), verification.getPassed(),
+					verification.getFailed(), verification.getTotal(), verification.getCoverage(),
+					publicBaseUrl + "/ms5/api/verifications/" + verification.getId() + "/logs",
+					verification.getFinishedAt()));
+			return true;
+		} catch (ManualOverrideException exception) {
+			verification.markManualOverride(exception.getMessage());
+			store.save(verification);
+			log.warn("verification {} en ERROR (MANUAL_OVERRIDE) : {}", verification.getId(),
+					exception.getMessage());
+			return false;
+		} catch (VerdictDeliveryException exception) {
+			log.warn("verdict de {} non restitué à MS3 : {}", verification.getId(), exception.getMessage());
+			return true;
 		}
 	}
 }
