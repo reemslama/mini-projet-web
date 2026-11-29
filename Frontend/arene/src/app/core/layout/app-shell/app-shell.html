@@ -1,0 +1,129 @@
+<div class="flex min-h-dvh bg-background">
+  <aside
+    class="hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex"
+    [style.width]="collapsed() ? '4rem' : '15rem'"
+    aria-label="Application navigation"
+  >
+    <div class="flex h-16 shrink-0 items-center justify-between gap-1 border-b border-sidebar-border px-3">
+      @if (!collapsed()) {
+        <a routerLink="/" class="font-heading text-base font-bold tracking-tight">ARÈNE</a>
+      }
+      <button
+        type="button"
+        z-button
+        zType="ghost"
+        zSize="icon"
+        [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        (click)="collapsed.set(!collapsed())"
+      >
+        <ng-icon name="lucidePanelLeft" />
+      </button>
+    </div>
+
+    <nav class="flex-1 space-y-1 overflow-y-auto p-2" aria-label="Sections">
+      @for (item of items(); track item.label) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="bg-sidebar-accent text-sidebar-accent-foreground"
+          class="flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          [class.justify-center]="collapsed()"
+          [attr.title]="collapsed() ? item.label : null"
+        >
+          <ng-icon [name]="item.icon" size="17" class="shrink-0" />
+          @if (!collapsed()) {
+            <span class="truncate">{{ item.label }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="shrink-0 border-t border-sidebar-border p-2">
+      <a
+        routerLink="/profile"
+        routerLinkActive="bg-sidebar-accent text-sidebar-accent-foreground"
+        class="flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent"
+        [class.justify-center]="collapsed()"
+        [attr.title]="collapsed() ? 'Profile' : null"
+      >
+        <ng-icon name="lucideCircleUserRound" size="17" class="shrink-0" />
+        @if (!collapsed()) {
+          <span>Profile</span>
+        }
+      </a>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header
+      class="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6"
+    >
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          z-button
+          zType="ghost"
+          zSize="icon"
+          class="md:hidden"
+          aria-label="Open navigation"
+          (click)="menuOpen.set(true)"
+        >
+          <ng-icon name="lucideMenu" />
+        </button>
+        <a routerLink="/" class="font-heading text-base font-bold tracking-tight md:hidden">ARÈNE</a>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <app-theme-toggle />
+
+        <z-dropdown-menu>
+          <button
+            type="button"
+            z-button
+            zType="ghost"
+            dropdown-trigger
+            class="gap-2"
+            [attr.aria-label]="'Account menu for ' + displayName()"
+          >
+            <z-avatar zSize="sm" [zFallback]="initials()" />
+            <span class="hidden max-w-40 truncate sm:inline">{{ displayName() }}</span>
+          </button>
+
+          <z-dropdown-menu-item routerLink="/profile">Profile</z-dropdown-menu-item>
+          <z-separator class="my-1" />
+          <z-dropdown-menu-item (click)="logout()">
+            <span class="inline-flex items-center gap-2">
+              <ng-icon name="lucideLogOut" size="15" />
+              Log out
+            </span>
+          </z-dropdown-menu-item>
+        </z-dropdown-menu>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="arena-container py-6">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+</div>
+
+<z-sheet [(zVisible)]="menuOpen" zSide="left" zTitle="Navigation" zWidth="17rem">
+  <z-sheet-header>
+    <z-sheet-title>Navigation</z-sheet-title>
+  </z-sheet-header>
+  <nav class="flex flex-col gap-1 px-4 pb-4" aria-label="Mobile sections">
+    @for (item of items(); track item.label) {
+      <a
+        z-button
+        zType="ghost"
+        z-sheet-close
+        [routerLink]="item.path"
+        class="justify-start"
+      >
+        <ng-icon [name]="item.icon" size="17" />
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+</z-sheet>
