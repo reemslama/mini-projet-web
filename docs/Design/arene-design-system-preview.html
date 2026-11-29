@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arène design system preview</title>
+  <style>
+    :root {
+      --radius: 8px;
+      --background: #0B0F14;
+      --foreground: #E6EDF3;
+      --card: #111820;
+      --muted: #18212B;
+      --muted-foreground: #8B98A5;
+      --border: #233040;
+      --input: #233040;
+      --secondary: #1E2A38;
+      --secondary-foreground: #E6EDF3;
+      --accent: #1E2A38;
+      --primary: #F5B301;
+      --primary-foreground: #1A1300;
+      --link: #22D3EE;
+      --ring: #22D3EE;
+      --destructive: #EF4444;
+      --success: #22C55E;
+      --warning: #F97316;
+      --info: #60A5FA;
+      --sidebar: #0E141B;
+      --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+      --font-heading: 'Space Grotesk Variable', 'Space Grotesk', var(--font-sans);
+      --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    [data-theme="light"] {
+      --background: #FFFFFF;
+      --foreground: #0B0F14;
+      --card: #F7F8FA;
+      --muted: #EEF1F5;
+      --muted-foreground: #5B6673;
+      --border: #DDE3EA;
+      --input: #DDE3EA;
+      --secondary: #E4E9F0;
+      --secondary-foreground: #0B0F14;
+      --accent: #E4E9F0;
+      --primary: #D99A00;
+      --primary-foreground: #1A1300;
+      --link: #0E7490;
+      --ring: #0E7490;
+      --destructive: #DC2626;
+      --success: #15803D;
+      --warning: #B45309;
+      --info: #1D4ED8;
+      --sidebar: #F7F8FA;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font: 400 14px/22px var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    button { font: inherit; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+    header { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+    header h1 { margin: 0; font: 700 30px/36px var(--font-heading); letter-spacing: -0.02em; }
+    header p { margin: 6px 0 0; color: var(--muted-foreground); }
+    .hint { color: var(--muted-foreground); font-size: 12px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .panel.wide { grid-column: 1 / -1; }
+    .panel h2 { margin: 0 0 16px; font: 600 18px/28px var(--font-heading); }
+    .panel h3 { margin: 18px 0 8px; font: 600 13px/20px var(--font-sans); color: var(--muted-foreground); }
+    .panel h3:first-of-type { margin-top: 0; }
+
+    .toggle {
+      height: 36px; padding: 0 14px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--secondary); color: var(--secondary-foreground);
+      cursor: pointer;
+    }
+    .toggle:focus-visible, .btn:focus-visible, input:focus-visible {
+      outline: 2px solid var(--ring); outline-offset: 2px;
+    }
+
+    .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    .tok { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .tok i { width: 22px; height: 22px; flex: none; border-radius: 4px; border: 1px solid var(--border); }
+    .tok code { font-size: 11px; white-space: nowrap; }
+    .tok small { display: block; color: var(--muted-foreground); font-size: 10px; line-height: 12px; }
+
+    .type-row { padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .type-row:last-child { border-bottom: 0; }
+    .type-row small { color: var(--muted-foreground); font-size: 11px; }
+    .t-display { font: 700 40px/44px var(--font-heading); letter-spacing: -0.03em; }
+    .t-h1 { font: 700 30px/36px var(--font-heading); letter-spacing: -0.02em; }
+    .t-h2 { font: 600 24px/32px var(--font-heading); }
+    .t-body { font: 400 14px/22px var(--font-sans); }
+    .t-mono { font: 400 13px/20px var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .btn {
+      height: 32px; padding: 0 12px; border-radius: var(--radius); border: 1px solid transparent;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font: 500 14px/1 var(--font-sans); white-space: nowrap; cursor: pointer;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+    .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); }
+    .btn-outline { border-color: var(--border); background: transparent; color: var(--foreground); }
+    .btn-ghost { background: transparent; color: var(--foreground); }
+    .btn-danger { background: color-mix(in oklab, var(--destructive) 14%, var(--card)); color: var(--destructive); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .badge {
+      --tone: var(--muted-foreground);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px; font: 500 12px/16px var(--font-sans);
+      color: var(--tone);
+      background: color-mix(in oklab, var(--tone) 12%, var(--card));
+      border: 1px solid color-mix(in oklab, var(--tone) 28%, transparent);
+    }
+    .t-muted { --tone: var(--muted-foreground); }
+    .t-link { --tone: var(--link); }
+    .t-info { --tone: var(--info); }
+    .t-warning { --tone: var(--warning); }
+    .t-success { --tone: var(--success); }
+    .t-danger { --tone: var(--destructive); }
+    .badge .glyph { font-size: 11px; line-height: 1; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .spin {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 1.5px solid color-mix(in oklab, var(--info) 35%, transparent);
+      border-top-color: var(--info); animation: spin 800ms linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .btn:active { transform: none; } }
+
+    .challenge { border-top: 2px solid var(--primary); }
+    .challenge .top { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+    .challenge h4 { margin: 0 0 4px; font: 600 16px/24px var(--font-heading); }
+    .challenge .meta { color: var(--muted-foreground); font-size: 12px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+    .tag { padding: 2px 8px; border-radius: 999px; background: var(--muted); color: var(--muted-foreground); font-size: 11px; }
+    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+
+    .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .metric { background: var(--muted); border-radius: 6px; padding: 10px; }
+    .metric small { display: block; color: var(--muted-foreground); font-size: 11px; }
+    .metric strong { font: 600 16px/24px var(--font-mono); font-variant-numeric: tabular-nums; }
+    .progress { height: 2px; background: var(--success); margin: 14px 0; }
+    .notice {
+      border-left: 2px solid var(--warning); padding: 8px 12px;
+      background: color-mix(in oklab, var(--warning) 8%, var(--card)); font-size: 13px;
+    }
+    pre.logs {
+      margin: 12px 0 0; padding: 12px; overflow: auto; max-height: 110px;
+      background: var(--background); border: 1px solid var(--border); border-radius: 6px;
+      color: var(--muted-foreground); font: 400 12px/18px var(--font-mono);
+    }
+
+    .field label { display: block; margin-bottom: 6px; font-weight: 500; }
+    .field input {
+      width: 100%; height: 36px; padding: 0 10px; border-radius: var(--radius);
+      border: 1px solid var(--input); background: var(--background); color: var(--foreground);
+      font: 400 14px/22px var(--font-sans);
+    }
+    .field input::placeholder { color: var(--muted-foreground); opacity: 1; }
+    .field .help { margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
+    .field .err { margin-top: 6px; color: var(--destructive); font-size: 12px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: var(--muted-foreground); font-size: 12px; font-weight: 500; padding: 0 8px 8px 0; }
+    td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    tr:last-child td { border-bottom: 0; }
+    .rank { font: 600 13px/20px var(--font-mono); color: var(--primary); }
+    .score { font: 400 13px/20px var(--font-mono); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Arène design system</h1>
+        <p>Zard UI tokens, Angular 21 components, one accent and one radius scale.</p>
+      </div>
+      <button class="toggle" id="themeToggle" type="button">Switch to light</button>
+    </header>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Color tokens</h2>
+        <div class="swatches">
+          <div class="tok"><i style="background:var(--background)"></i><span><code>--background</code><small>#0B0F14 / #FFFFFF</small></span></div>
+          <div class="tok"><i style="background:var(--card)"></i><span><code>--card</code><small>#111820 / #F7F8FA</small></span></div>
+          <div class="tok"><i style="background:var(--muted)"></i><span><code>--muted</code><small>#18212B / #EEF1F5</small></span></div>
+          <div class="tok"><i style="background:var(--border)"></i><span><code>--border</code><small>#233040 / #DDE3EA</small></span></div>
+          <div class="tok"><i style="background:var(--primary)"></i><span><code>--primary</code><small>#F5B301 / #D99A00</small></span></div>
+          <div class="tok"><i style="background:var(--secondary)"></i><span><code>--secondary</code><small>#1E2A38 / #E4E9F0</small></span></div>
+          <div class="tok"><i style="background:var(--link)"></i><span><code>--link</code><small>#22D3EE / #0E7490</small></span></div>
+          <div class="tok"><i style="background:var(--info)"></i><span><code>--info</code><small>#60A5FA / #1D4ED8</small></span></div>
+          <div class="tok"><i style="background:var(--success)"></i><span><code>--success</code><small>#22C55E / #15803D</small></span></div>
+          <div class="tok"><i style="background:var(--warning)"></i><span><code>--warning</code><small>#F97316 / #B45309</small></span></div>
+          <div class="tok"><i style="background:var(--destructive)"></i><span><code>--destructive</code><small>#EF4444 / #DC2626</small></span></div>
+          <div class="tok"><i style="background:var(--sidebar)"></i><span><code>--sidebar</code><small>#0E141B / #F7F8FA</small></span></div>
+        </div>
+        <h3>Focus ring</h3>
+        <p class="hint">2px var(--ring), 2px offset. Tab through the controls to see it.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Type scale</h2>
+        <div class="type-row"><div class="t-display">Compete.</div><small>Display / Space Grotesk / 48 / 52 / 700</small></div>
+        <div class="type-row"><div class="t-h1">Challenge details</div><small>H1 / Space Grotesk / 30 / 36 / 700</small></div>
+        <div class="type-row"><div class="t-h2">Acceptance criteria</div><small>H2 / Space Grotesk / 24 / 32 / 600</small></div>
+        <div class="type-row"><div class="t-body">Every async view has four states.</div><small>Body / Inter / 14 / 22 / 400</small></div>
+        <div class="type-row"><div class="t-mono">a3f9c21e &middot; 128 / 128 tests</div><small>Mono / JetBrains Mono / 13 / 20 / tabular</small></div>
+      </section>
+
+      <section class="panel">
+        <h2>Buttons</h2>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button">Submit</button>
+          <button class="btn btn-secondary" type="button">Save draft</button>
+          <button class="btn btn-outline" type="button">View details</button>
+          <button class="btn btn-ghost" type="button">Filter</button>
+          <button class="btn btn-danger" type="button">Cancel challenge</button>
+          <button class="btn btn-primary" type="button" disabled>Disabled</button>
+        </div>
+        <h3>States</h3>
+        <div class="btn-row"><button class="btn btn-primary" type="button">Publish</button><span class="hint">Irreversible actions use a confirm dialog first.</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>Challenge badges</h2>
+        <div class="badges">
+          <span class="badge t-muted"><span class="glyph">/</span>Draft</span>
+          <span class="badge t-link"><span class="glyph">&gt;</span>Open</span>
+          <span class="badge t-info"><span class="glyph">&#9654;</span>In progress</span>
+          <span class="badge t-warning"><span class="glyph">~</span>Judging</span>
+          <span class="badge t-success"><span class="glyph">&#10003;</span>Closed</span>
+          <span class="badge t-danger"><span class="glyph">&#10005;</span>Cancelled</span>
+        </div>
+        <h3>Submission badges</h3>
+        <div class="badges">
+          <span class="badge t-muted"><span class="glyph">/</span>Draft</span>
+          <span class="badge t-link"><span class="glyph">&gt;</span>Submitted</span>
+          <span class="badge t-info"><span class="spin"></span>Verifying</span>
+          <span class="badge t-success"><span class="glyph">&#10003;</span>Passed</span>
+          <span class="badge t-danger"><span class="glyph">&#10005;</span>Rejected</span>
+          <span class="badge t-muted"><span class="glyph">&#8634;</span>Withdrawn</span>
+        </div>
+        <h3>Verification</h3>
+        <div class="badges">
+          <span class="badge t-info"><span class="spin"></span>RUNNING</span>
+          <span class="badge t-success"><span class="glyph">&#10003;</span>PASS</span>
+          <span class="badge t-danger"><span class="glyph">&#10005;</span>FAIL</span>
+          <span class="badge t-warning"><span class="glyph">!</span>Similarity flag</span>
+        </div>
+        <h3>Applications</h3>
+        <div class="badges">
+          <span class="badge t-warning"><span class="glyph">~</span>Pending</span>
+          <span class="badge t-success"><span class="glyph">&#10003;</span>Accepted</span>
+          <span class="badge t-danger"><span class="glyph">&#10005;</span>Rejected</span>
+          <span class="badge t-muted"><span class="glyph">&#8634;</span>Withdrawn</span>
+        </div>
+      </section>
+
+      <section class="panel challenge">
+        <div class="top">
+          <div>
+            <h4>Optimize the matching engine</h4>
+            <div class="meta mono">enterpriseId: 3f2a91c8</div>
+          </div>
+          <span class="badge t-link"><span class="glyph">&gt;</span>Open</span>
+        </div>
+        <p class="hint">Sample card data. Fields match the ms1 Challenge contract.</p>
+        <div class="tags"><span class="tag">algorithms</span><span class="tag">java</span><span class="tag">performance</span></div>
+        <div class="card-foot">
+          <span class="meta mono">deadline 2d 04h</span>
+          <button class="btn btn-primary" type="button">Register</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Form field</h2>
+        <div class="field">
+          <label for="repo">Repository URL</label>
+          <input id="repo" type="url" placeholder="https://github.com/team/project">
+          <div class="help">Public GitHub repository. The commit is frozen on submit.</div>
+          <div class="err">Enter a valid public GitHub URL.</div>
+        </div>
+        <h3>Empty state</h3>
+        <p class="hint">No submissions yet. Make your first submission before the deadline.</p>
+      </section>
+
+      <section class="panel wide">
+        <h2>Verification panel</h2>
+        <div class="metrics">
+          <div class="metric"><small>PASSED</small><strong>128</strong></div>
+          <div class="metric"><small>FAILED</small><strong>0</strong></div>
+          <div class="metric"><small>TOTAL</small><strong>128</strong></div>
+          <div class="metric"><small>COVERAGE</small><strong>91.4</strong></div>
+          <div class="metric"><small>DURATION</small><strong>4821ms</strong></div>
+        </div>
+        <div class="progress" role="img" aria-label="128 of 128 tests passed"></div>
+        <div class="notice"><span class="badge t-warning"><span class="glyph">!</span>Similarity flag</span> For jury review. This does not reject the submission.</div>
+        <pre class="logs">$ npm test
+PASS  suite/engine.spec.ts (128 tests) 4821ms
+sha a3f9c21e frozen at submission</pre>
+      </section>
+
+      <section class="panel wide">
+        <h2>Leaderboard table</h2>
+        <table>
+          <thead><tr><th>Rank</th><th>Applicant</th><th>Score</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td class="rank">01</td><td>developer-7c41</td><td class="score">18.42</td><td><span class="badge t-success"><span class="glyph">&#10003;</span>PASS</span></td></tr>
+            <tr><td class="rank">02</td><td>team-northstar</td><td class="score">17.90</td><td><span class="badge t-success"><span class="glyph">&#10003;</span>PASS</span></td></tr>
+            <tr><td class="rank">03</td><td>developer-b29e</td><td class="score">16.75</td><td><span class="badge t-success"><span class="glyph">&#10003;</span>PASS</span></td></tr>
+          </tbody>
+        </table>
+        <p class="hint">Sample rows. Glyphs stand in for ng-icons in this static preview.</p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const toggle = document.getElementById('themeToggle');
+    toggle.addEventListener('click', () => {
+      const light = document.documentElement.dataset.theme === 'light';
+      document.documentElement.dataset.theme = light ? 'dark' : 'light';
+      toggle.textContent = light ? 'Switch to light' : 'Switch to dark';
+    });
+  </script>
+</body>
+</html>

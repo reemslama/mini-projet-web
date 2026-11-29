@@ -1,0 +1,97 @@
+<div class="flex min-h-dvh flex-col bg-background">
+  <header class="sticky top-0 z-40 h-16 border-b border-border bg-background/95 backdrop-blur">
+    <div class="arena-container flex h-16 items-center justify-between gap-3">
+      <a
+        routerLink="/"
+        class="font-heading text-lg font-bold tracking-tight text-foreground"
+        aria-label="ARÈNE home"
+      >
+        ARÈNE
+      </a>
+
+      <nav class="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+        <a
+          z-button
+          zType="ghost"
+          routerLink="/challenges"
+          routerLinkActive="bg-muted text-foreground"
+        >
+          Challenges
+        </a>
+        <a
+          z-button
+          zType="ghost"
+          routerLink="/leaderboard"
+          routerLinkActive="bg-muted text-foreground"
+        >
+          Leaderboard
+        </a>
+        <app-theme-toggle />
+      </nav>
+
+      <div class="flex items-center gap-1">
+        <div class="md:hidden">
+          <app-theme-toggle />
+        </div>
+
+        @if (auth.isAuthenticated()) {
+          <a z-button routerLink="/profile">Account</a>
+        } @else {
+          <button type="button" z-button (click)="login()">Login</button>
+        }
+
+        <button
+          type="button"
+          z-button
+          zType="ghost"
+          zSize="icon"
+          class="md:hidden"
+          aria-label="Open navigation"
+          (click)="menuOpen.set(true)"
+        >
+          <ng-icon name="lucideMenu" />
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <router-outlet />
+  </main>
+
+  <footer class="border-t border-border">
+    <div class="arena-container flex h-16 flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+      <span class="font-heading font-semibold text-foreground">ARÈNE</span>
+      <nav class="flex items-center gap-4" aria-label="Footer navigation">
+        <a routerLink="/challenges" class="hover:text-foreground">Challenges</a>
+        <a routerLink="/leaderboard" class="hover:text-foreground">Leaderboard</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+
+<z-sheet [(zVisible)]="menuOpen" zSide="left" zTitle="Navigation" zWidth="17rem">
+  <z-sheet-header>
+    <z-sheet-title>Navigation</z-sheet-title>
+  </z-sheet-header>
+  <nav class="flex flex-col gap-1 px-4 pb-4" aria-label="Mobile navigation">
+    <a
+      z-button
+      zType="ghost"
+      z-sheet-close
+      routerLink="/challenges"
+      class="justify-start"
+    >
+      Challenges
+    </a>
+    <a
+      z-button
+      zType="ghost"
+      z-sheet-close
+      routerLink="/leaderboard"
+      class="justify-start"
+    >
+      Leaderboard
+    </a>
+  </nav>
+</z-sheet>
