@@ -94,6 +94,18 @@ public class Verification {
 		if (status != VerificationStatus.QUEUED && status != VerificationStatus.RUNNING) {
 			throw new IllegalStateException("État terminal : " + status);
 		}
+		markError(code, message);
+	}
+
+	/** Un verdict manuel MS3 existe : on ne l'écrase pas, la vérification passe en ERROR. */
+	public void markManualOverride(String message) {
+		if (status != VerificationStatus.COMPLETED) {
+			throw new IllegalStateException("Seule une vérification COMPLETED peut être marquée MANUAL_OVERRIDE");
+		}
+		markError("MANUAL_OVERRIDE", message);
+	}
+
+	private void markError(String code, String message) {
 		status = VerificationStatus.ERROR;
 		errorCode = code;
 		errorMessage = message;
