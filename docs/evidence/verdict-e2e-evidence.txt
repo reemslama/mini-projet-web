@@ -1,0 +1,62 @@
+Verdict E2E — MS3/MS5 via API Gateway (http://localhost:8088)
+Date: 2026-11-29
+
+=== MODE AUTO : MS5 publie le verdict dans MS3 (ms5.verdict.publish.enabled=true) ===
+$ python3 Backend/soumission/e2e/run_verdict_e2e.py --gateway-url http://localhost:8088 --no-bridge
+[PASS] Gateway /actuator/health
+[PASS] Gateway status UP
+[PASS] MS3 créer une soumission
+[PASS] MS3 identifiant renvoyé
+[PASS] MS3 verdict absent avant dépôt
+[PASS] MS3 soumettre définitivement
+[PASS] MS5 lancer la vérification
+[PASS] MS5 identifiant renvoyé
+[PASS] MS5 vérification terminale
+[PASS] MS5 verdict déterministe
+[PASS] MS3 verdict publié automatiquement par MS5
+[PASS] MS3 et MS5 sont d'accord sur le verdict
+[PASS] MS3 lit la soumission finale
+[PASS] MS3 statut final cohérent
+[PASS] MS3 refuse un id de verdict divergent
+[PASS] MS3 refuse passed + failed != total
+[PASS] MS3 verdict inconnu -> 404
+
+17 passed, 0 failed (mode verdict : AUTO)
+
+Missing / non vérifié :
+  - MS3/MS5 utilisent H2 en mémoire : plusieurs instances ne partagent pas le verdict
+  - RabbitMQ et le ReconciliationJob ne sont pas démarrés en local
+
+=== MODE BRIDGE : MS5 en stub, PUT de pont explicite (ms5.verdict.publish.enabled=false) ===
+$ python3 Backend/soumission/e2e/run_verdict_e2e.py --gateway-url http://localhost:8088
+[PASS] Gateway /actuator/health
+[PASS] Gateway status UP
+[PASS] MS3 créer une soumission
+[PASS] MS3 identifiant renvoyé
+[PASS] MS3 verdict absent avant dépôt
+[PASS] MS3 soumettre définitivement
+[PASS] MS5 lancer la vérification
+[PASS] MS5 identifiant renvoyé
+[PASS] MS5 vérification terminale
+[PASS] MS5 verdict déterministe
+[INFO] MS5 en mode stub : simulation du PUT interne MS5 -> MS3
+[PASS] PUT verdict MS3 (pont MS5)
+[PASS] MS3 relit le verdict déposé
+[PASS] MS3 et MS5 sont d'accord sur le verdict
+[PASS] MS3 lit la soumission finale
+[PASS] MS3 statut final cohérent
+[PASS] MS3 refuse un id de verdict divergent
+[PASS] MS3 refuse passed + failed != total
+[PASS] MS3 verdict inconnu -> 404
+
+18 passed, 0 failed (mode verdict : BRIDGE)
+
+Missing / non vérifié :
+  - ms5.verdict.publish.enabled=false : redémarrer MS5 avec -Dms5.verdict.publish.enabled=true -Dms3.url=<gateway>/ms3
+  - MS3/MS5 utilisent H2 en mémoire : plusieurs instances ne partagent pas le verdict
+  - RabbitMQ et le ReconciliationJob ne sont pas démarrés en local
+
+=== Vérifications complémentaires ===
+mvn -q test (Backend/ms5-verification) -> exit 0
+mvn -q test (Backend/soumission)      -> exit 0
+git diff --check                     -> exit 0
