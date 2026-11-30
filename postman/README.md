@@ -1,7 +1,8 @@
-# Postman collections (all six microservices)
+# Postman collections (six microservices + API Gateway)
 
-Git-native v3 collections kept beside the code. No Postman account or
-`POSTMAN_API_KEY` is needed to lint or run them locally.
+Git-native collections kept beside the code: six v3 collection directories and
+the gateway's v2 JSON file. No Postman account or `POSTMAN_API_KEY` is needed to
+lint or run them locally.
 
 | Collection | Source | CI gate |
 | --- | --- | --- |
@@ -11,11 +12,12 @@ Git-native v3 collections kept beside the code. No Postman account or
 | MS4 Evaluation | real `/experts/*` endpoints (see drift note) | lint + live run (MySQL required) |
 | MS5 Verification | `contracts/ms5-verification.openapi.yaml` | lint + live run |
 | MS6 Reputation | `contracts/ms6-reputation.openapi.yaml` | lint + live run |
+| API Gateway | `postman/collections/API Gateway.postman_collection.json` | lint only |
 
 ## Run locally
 
 ```bash
-scripts/test-postman.sh --all       # lint all six collections
+scripts/test-postman.sh --all       # lint all seven collections
 
 scripts/start-all.sh                # starts MS1 (8081), MS2 (8082), MS3 (8083),
                                     # MS4 (8084), MS5 (8085), MS6 (8086)
@@ -28,9 +30,14 @@ postman collection run "postman/collections/MS5 Verification" --delay-request 30
 postman collection run "postman/collections/MS6 Reputation" --delay-request 500
 ```
 
-`scripts/test-postman.sh` also accepts `--ms1` … `--ms6` to lint a single
-collection. MS1 requests are kept flat (no folders) because the create request
-must run before the requests that use its captured `challengeId`.
+`scripts/test-postman.sh` also accepts `--ms1` … `--ms6` and `--gateway` to lint
+a single collection. MS1 requests are kept flat (no folders) because the create
+request must run before the requests that use its captured `challengeId`.
+
+The gateway collection is a v2 JSON file, which `postman collection lint` does
+not inspect (`Scanned: 0`). The script validates its JSON shape and required
+`item[].request.url` fields before running the CLI, so `--gateway` and `--all`
+still catch a broken collection.
 
 MS4 needs MySQL on `localhost:3306` (database `forge_evaluation`, user `root`,
 empty password). `scripts/start-all.sh` starts MySQL via Docker when available
@@ -56,6 +63,8 @@ hit `DUPLICATE_IGNORED`.
   similarity analyze + stored report → 200, AI summary → 503.
 - MS6: seeded developer reputation score ≥ 120, badges, filtered ranking, and
   `SUBMISSION_PASSED` event ingestion → 202 `APPLIED`.
+- API Gateway: one smoke request per microservice through `{{gatewayUrl}}/msN`,
+  including MS2 instance/load-balancing and MS5 async launch → 202.
 
 ### Known contract drift
 
@@ -75,7 +84,8 @@ hit `DUPLICATE_IGNORED`.
 
 ## CI
 
-`.github/workflows/postman-api-tests.yml` lints all six collections, starts all
-six services against a MySQL service, runs all six collections on push/PR,
+`.github/workflows/postman-api-tests.yml` lints all seven collections (the API
+Gateway one is lint-only), starts all six services against a MySQL service,
+runs the six microservice collections on push/PR,
 uploads YAML run reports, and prints service logs on failure. Failed `pm.test`
 assertions and failed lints fail the job.
