@@ -1,3 +1,4 @@
+
 package tn.arene.ms1challenges.services.impl;
 
 import lombok.RequiredArgsConstructor;
@@ -102,6 +103,17 @@ public class ChallengeServiceImpl implements IChallengeService {
         Challenge updated = challengeRepository.save(challenge);
         log.info("Défi mis à jour : id={}", updated.getId());
         return ChallengeResponse.fromEntity(updated);
+    }
+
+    @Override
+    @Transactional
+    public void deleteChallenge(UUID id) {
+        Challenge challenge = challengeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Défi non trouvé avec l'id : " + id));
+
+        challengeRepository.delete(challenge);
+
+        log.info("Défi supprimé : id={}", id);
     }
 
     @Override

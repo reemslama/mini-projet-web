@@ -1,3 +1,4 @@
+
 package tn.arene.ms1challenges.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
@@ -16,13 +17,15 @@ public class OpenApiConfig {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Arène · MS1 Challenges")
+                        .title("Arene - MS1 Challenges")
                         .version("1.0.0")
-                        .description("Espace entreprise, défis, critères d'acceptation, primes, catalogue.")
+                        .description("Espace entreprise, defis, criteres d'acceptation, primes, catalogue.")
                         .contact(new Contact().name("Chaima Dahdouh")))
                 .servers(List.of(
-                        new Server().url("http://localhost:8080/ms1").description("Via la Gateway"),
-                        new Server().url("http://localhost:8081").description("Accès direct (dev)")
+                        new Server().url("http://localhost:8081")
+                                .description("Acces direct (dev)"),
+                        new Server().url("http://localhost:8080/ms1")
+                                .description("Via la Gateway")
                 ));
     }
 }

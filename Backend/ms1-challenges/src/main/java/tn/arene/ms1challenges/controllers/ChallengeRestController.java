@@ -1,3 +1,4 @@
+
 package tn.arene.ms1challenges.controllers;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -84,6 +85,18 @@ public class ChallengeRestController {
     ) {
         ChallengeResponse response = challengeService.updateChallenge(id, request);
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Supprimer un défi", description = "Supprime un défi par son identifiant")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Défi supprimé avec succès"),
+            @ApiResponse(responseCode = "404", description = "Défi introuvable",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteChallenge(@PathVariable UUID id) {
+        challengeService.deleteChallenge(id);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Publier un défi", description = "Passe le défi du statut DRAFT au statut PUBLISHED")
