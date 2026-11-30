@@ -243,7 +243,7 @@ wait_for_port() {
             warn "$label did not open port $port within ${limit}s (see $LOG_DIR/$log_name.log)"
             return 1
         fi
-        sleep 2
+        sleep 0.5
     done
     ok "$label is listening on http://localhost:$port"
 }
@@ -522,14 +522,13 @@ fi
 
 if should_start eureka; then
     section "Discovery"
-    # Discovery servers first, so clients can register as soon as they are up.
+    # Start both peers before waiting: each Spring Boot app needs ~20s to boot,
+    # so waiting after each one used to serialise the whole startup.
     # Demo mode uses a single standalone registry (no peer replication).
     eureka_args=''
     if [[ "$MODE" != demo ]]; then eureka_args='--spring.profiles.active=peer1'; fi
     start_service eureka-1 "$REPO_ROOT/Backend/eureka-server" 8761 "$eureka_args"
-    wait_service eureka-1 "Eureka" 8761 || true
     start_replica eureka-2 "$REPO_ROOT/Backend/eureka-server" 8762 "--spring.profiles.active=peer2"
-    wait_replica eureka-2 "Eureka peer2" 8762 || true
 fi
 
 GATEWAY_SKIPPED=0
@@ -541,27 +540,15 @@ if should_start gateway; then
     if (( GATEWAY_SKIPPED )); then
         warn "API Gateway was NOT started: port $GATEWAY_PORT is already in use."
         warn "Set GATEWAY_PORT to a free port and rerun, e.g.: GATEWAY_PORT=8088 $0"
-    else
-        wait_service api-gateway "API Gateway" "$GATEWAY_PORT" || true
     fi
 fi
 
 if should_start ms1 || should_start ms2 || should_start ms3 \
    || should_start ms4 || should_start ms5 || should_start ms6; then
     section "Microservices"
+    # Start every independent process first; the waits below then overlap.
     if should_start ms1; then
         start_service ms1-challenges "$REPO_ROOT/Backend/ms1-challenges" 8081 ""
-    fi
-    if should_start ms2; then
-        # Start MS2 instances sequentially: DataInitializer seeds only when the table is
-        # empty, so launching both at once causes a duplicate-key failure on one of them.
-        rm -f "$RUN_DIR/ms2-participants.pid"
-        if MS2_JAR=$(ensure_ms2_jar); then
-            start_ms2_instance ms2-participants-1 8082 "$MS2_JAR"
-            wait_service ms2-participants-1 "MS2 Participants 1" 8082 || true
-            start_ms2_replica ms2-participants-2 8092 "$MS2_JAR"
-            wait_replica ms2-participants-2 "MS2 Participants 2" 8092 || true
-        fi
     fi
     if should_start ms4; then
         start_service ms4-evaluation-1 "$REPO_ROOT/Backend/ms4-evaluation" 8084 "--server.port=8084 $DB_DIALECT_ARG"
@@ -578,26 +565,29 @@ if should_start ms1 || should_start ms2 || should_start ms3 \
         start_replica ms6-reputation-2 "$REPO_ROOT/Backend/ms6-reputation" 8096 "--server.port=8096"
     fi
 
-    # Fallback instances: wait for the primary first so Maven has finished its
-    # build in the shared source directory before the second process starts.
+    # MS2 is built here while the other services boot. Its two instances must
+    # start sequentially: DataInitializer seeds only when the table is empty,
+    # so launching both at once causes a duplicate-key failure on one of them.
+    if should_start ms2; then
+        rm -f "$RUN_DIR/ms2-participants.pid"
+        if MS2_JAR=$(ensure_ms2_jar); then
+            start_ms2_instance ms2-participants-1 8082 "$MS2_JAR"
+            wait_service ms2-participants-1 "MS2 Participants 1" 8082 || true
+            start_ms2_replica ms2-participants-2 8092 "$MS2_JAR"
+            wait_replica ms2-participants-2 "MS2 Participants 2" 8092 || true
+        fi
+    fi
+
+    # All primaries were launched above, so their boot times overlap.
     if should_start ms1; then
         wait_service ms1-challenges "MS1 Challenges" 8081 || true
-        start_replica ms1-challenges-2 "$REPO_ROOT/Backend/ms1-challenges" 8091 "--server.port=8091"
-        wait_replica ms1-challenges-2 "MS1 Challenges fallback" 8091 || true
     fi
-
     if should_start ms3; then
         wait_service ms3-soumission "MS3 Soumission" 8083 || true
-        start_replica ms3-soumission-2 "$REPO_ROOT/Backend/soumission" 8093 "--server.port=8093"
-        wait_replica ms3-soumission-2 "MS3 Soumission fallback" 8093 || true
     fi
-
     if should_start ms5; then
         wait_service ms5-verification "MS5 Verification" 8085 || true
-        start_replica ms5-verification-2 "$REPO_ROOT/Backend/ms5-verification" 8095 "--server.port=8095"
-        wait_replica ms5-verification-2 "MS5 Verification fallback" 8095 || true
     fi
-
     if should_start ms4; then
         wait_service ms4-evaluation-1 "MS4 Evaluation 1" 8084 || true
         wait_replica ms4-evaluation-2 "MS4 Evaluation 2" 8087 || true
@@ -606,6 +596,34 @@ if should_start ms1 || should_start ms2 || should_start ms3 \
         wait_service ms6-reputation-1 "MS6 Reputation 1" 8086 || true
         wait_replica ms6-reputation-2 "MS6 Reputation 2" 8096 || true
     fi
+
+    # Start the fallback twins together so their own boots overlap too.
+    if should_start ms1; then
+        start_replica ms1-challenges-2 "$REPO_ROOT/Backend/ms1-challenges" 8091 "--server.port=8091"
+    fi
+    if should_start ms3; then
+        start_replica ms3-soumission-2 "$REPO_ROOT/Backend/soumission" 8093 "--server.port=8093"
+    fi
+    if should_start ms5; then
+        start_replica ms5-verification-2 "$REPO_ROOT/Backend/ms5-verification" 8095 "--server.port=8095"
+    fi
+    if should_start ms1; then
+        wait_replica ms1-challenges-2 "MS1 Challenges fallback" 8091 || true
+    fi
+    if should_start ms3; then
+        wait_replica ms3-soumission-2 "MS3 Soumission fallback" 8093 || true
+    fi
+    if should_start ms5; then
+        wait_replica ms5-verification-2 "MS5 Verification fallback" 8095 || true
+    fi
+fi
+
+if should_start eureka; then
+    wait_service eureka-1 "Eureka" 8761 || true
+    wait_replica eureka-2 "Eureka peer2" 8762 || true
+fi
+if should_start gateway && (( ! GATEWAY_SKIPPED )); then
+    wait_service api-gateway "API Gateway" "$GATEWAY_PORT" || true
 fi
 
 section "Endpoints"
