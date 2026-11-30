@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """End-to-end runner for Backend/soumission/submissions.http.
 
-The file is executed in order with urllib; @variables, {{placeholders}} and the
-IntelliJ response handlers (`> {% client.global.set(...) %}`) are supported.
-Expected HTTP codes are read from the `### ... — 201` comments.
+The file is executed in order with urllib; @variables, {{placeholders}} and VS
+Code REST Client named requests (`# @name foo` + `{{foo.response.body.id}}`)
+are supported. Expected HTTP codes are read from the `### ... — 201` comments.
 
 Blocks whose description starts with [SETUP] are skipped: they are fixtures for
 running the .http file manually, endpoint by endpoint, in an HTTP client.
@@ -25,7 +25,8 @@ from pathlib import Path
 
 DEFAULT_FILE = Path(__file__).resolve().parents[1] / "submissions.http"
 VAR_RE = re.compile(r"^@([A-Za-z0-9_]+)\s*=\s*(.+?)\s*$")
-PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
+PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)\s*\}\}")
+NAME_RE = re.compile(r"^#\s*@name\s+([A-Za-z0-9_]+)\s*$")
 REQUEST_RE = re.compile(r"^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)\s*$")
 STATUS_RE = re.compile(r"(?<!\d)([1-5]\d{2})(?!\d)")
 SET_RE = re.compile(
@@ -58,7 +59,7 @@ def parse_file(path: Path):
 
 def parse_request(lines):
     """Extract method, url, headers, body and response handlers from one block."""
-    method = url = None
+    name = method = url = None
     headers = {}
     body = []
     handlers = []
@@ -70,7 +71,11 @@ def parse_request(lines):
             if mode == "headers":
                 mode = "body"
             continue
-        if stripped.startswith("@"):
+        named = NAME_RE.match(stripped)
+        if named:
+            name = named.group(1)
+            continue
+        if stripped.startswith("#") or stripped.startswith("@"):
             continue
         if method is None:
             match = REQUEST_RE.match(stripped)
@@ -83,25 +88,35 @@ def parse_request(lines):
             handlers.append(stripped)
             continue
         if mode == "headers" and ":" in stripped and not stripped.startswith("{"):
-            name, value = stripped.split(":", 1)
-            headers[name.strip()] = value.strip()
+            header_name, value = stripped.split(":", 1)
+            headers[header_name.strip()] = value.strip()
             continue
         body.append(line)
 
     if method is None:
         return None
-    return method, url, headers, "\n".join(body).strip(), handlers
+    return name, method, url, headers, "\n".join(body).strip(), handlers
 
 
-def resolve(value, variables, stack=()):
-    """Recursively replace {{name}} with the current value of the variable."""
+def resolve(value, variables, responses=None, stack=()):
+    """Replace {{name}} variables and {{req.response.body.field}} references."""
     def replace(match):
         name = match.group(1)
-        if name in stack:
-            raise ValueError(f"circular variable {name}")
-        if name not in variables:
-            raise ValueError(f"undefined variable {{{{{name}}}}}")
-        return resolve(str(variables[name]), variables, stack + (name,))
+        if name in variables:
+            if name in stack:
+                raise ValueError(f"circular variable {name}")
+            return resolve(str(variables[name]), variables, responses, stack + (name,))
+        parts = name.split(".")
+        if len(parts) >= 4 and parts[1] == "response" and parts[2] == "body" and responses:
+            if parts[0] in responses:
+                try:
+                    result = responses[parts[0]]
+                    for key in parts[3:]:
+                        result = result[key]
+                    return str(result)
+                except (KeyError, TypeError):
+                    pass
+        raise ValueError(f"undefined variable {{{{{name}}}}}")
 
     return PLACEHOLDER_RE.sub(replace, value)
 
@@ -130,6 +145,7 @@ def run(path: Path, base_url=None, timeout=10):
         return 1
 
     passed = failed = skipped = 0
+    responses = {}
     for description, lines in blocks:
         if description.upper().startswith("[SETUP]"):
             skipped += 1
@@ -138,14 +154,14 @@ def run(path: Path, base_url=None, timeout=10):
         if request is None:
             skipped += 1
             continue
-        method, raw_url, raw_headers, raw_body, handlers = request
+        name, method, raw_url, raw_headers, raw_body, handlers = request
 
         try:
-            url = resolve(raw_url, variables)
+            url = resolve(raw_url, variables, responses)
             if not url.startswith("http"):
                 url = host.rstrip("/") + "/" + url.lstrip("/")
-            headers = {key: resolve(value, variables) for key, value in raw_headers.items()}
-            data = resolve(raw_body, variables).encode("utf-8") if raw_body else None
+            headers = {key: resolve(value, variables, responses) for key, value in raw_headers.items()}
+            data = resolve(raw_body, variables, responses).encode("utf-8") if raw_body else None
 
             status_match = STATUS_RE.search(description)
             expected = int(status_match.group(1)) if status_match else None
@@ -172,6 +188,12 @@ def run(path: Path, base_url=None, timeout=10):
             failed += 1
             print(f"[FAIL] {label}")
             print(f"       {payload[:400]}")
+
+        if ok and name:
+            try:
+                responses[name] = json.loads(payload)
+            except ValueError:
+                pass
 
         if ok and handlers:
             try:

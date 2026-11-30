@@ -14,6 +14,7 @@ COLLECTIONS=(
     "$ROOT_DIR/postman/collections/MS5 Verification"
     "$ROOT_DIR/postman/collections/MS6 Reputation"
 )
+GATEWAY_COLLECTION="$ROOT_DIR/postman/collections/API Gateway.postman_collection.json"
 
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"
@@ -41,13 +42,46 @@ ensure_postman() {
     return 127
 }
 
+# `postman collection lint` only inspects v3 collection directories; v2 JSON
+# files report "Scanned: 0". Validate their shape here so the gateway gate is
+# not a no-op.
+validate_v2_collection() {
+    local collection="$1"
+
+    node - "$collection" <<'NODE' || return 1
+try {
+    const fs = require('fs');
+    const collection = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+    if (!collection.info || typeof collection.info.name !== 'string') {
+        throw new Error('missing info.name');
+    }
+    if (!Array.isArray(collection.item) || collection.item.length === 0) {
+        throw new Error('missing or empty item[]');
+    }
+    for (const item of collection.item) {
+        if (!item.request || !item.request.url) {
+            throw new Error(`item "${item.name}" has no request.url`);
+        }
+    }
+} catch (error) {
+    console.error(`[ERROR] Invalid v2 collection: ${error.message}`);
+    process.exit(1);
+}
+NODE
+}
+
 lint_collection() {
     local collection="$1"
 
     log "Checking collection: ${collection#"$ROOT_DIR/"}"
 
-    if [[ ! -d "$collection" ]]; then
-        log "[ERROR] Directory not found: $collection"
+    if [[ ! -f "$collection" && ! -d "$collection" ]]; then
+        log "[ERROR] Collection not found: $collection"
+        return 1
+    fi
+
+    if [[ -f "$collection" ]] && ! validate_v2_collection "$collection"; then
+        log "[ERROR] Validation failed."
         return 1
     fi
 
@@ -62,10 +96,11 @@ lint_collection() {
 
 lint_all() {
     local passed=0 failed=0 collection
+    local collections=("${COLLECTIONS[@]}" "$GATEWAY_COLLECTION")
 
     log "Starting lint for all collections..."
 
-    for collection in "${COLLECTIONS[@]}"; do
+    for collection in "${collections[@]}"; do
         echo
         if lint_collection "$collection"; then
             passed=$((passed + 1))
@@ -76,7 +111,7 @@ lint_all() {
 
     echo
     log "========== FINAL SUMMARY =========="
-    log "Total  : ${#COLLECTIONS[@]}"
+    log "Total  : ${#collections[@]}"
     log "Passed : $passed"
     log "Failed : $failed"
     log "==================================="
@@ -99,7 +134,8 @@ show_menu() {
     echo "  4) Lint MS4 Evaluation"
     echo "  5) Lint MS5 Verification"
     echo "  6) Lint MS6 Reputation"
-    echo "  7) Lint ALL collections"
+    echo "  7) Lint API Gateway"
+    echo "  8) Lint ALL collections"
     echo "  0) Exit"
     echo
     echo "======================================"
@@ -109,13 +145,14 @@ usage() {
     cat <<EOF
 Usage: scripts/test-postman.sh [OPTION]
 
-  --all     Lint all six collections (default when run without a terminal)
+  --all     Lint all seven collections (default when run without a terminal)
   --ms1     Lint the MS1 Challenges collection
   --ms2     Lint the MS2 Participants collection
   --ms3     Lint the MS3 Soumissions collection
   --ms4     Lint the MS4 Evaluation collection
   --ms5     Lint the MS5 Verification collection
   --ms6     Lint the MS6 Reputation collection
+  --gateway Lint the API Gateway collection
   --help    Show this help
 
 This script only lints collections. Live runs need the services and MySQL;
@@ -138,7 +175,8 @@ interactive_menu() {
 
         case "$choice" in
             1|2|3|4|5|6) lint_collection "${COLLECTIONS[$((choice - 1))]}" ;;
-            7) lint_all ;;
+            7) lint_collection "$GATEWAY_COLLECTION" ;;
+            8) lint_all ;;
             0)
                 log "Exiting Postman Linter."
                 return 0
@@ -169,6 +207,7 @@ main() {
             --ms4)   lint_collection "${COLLECTIONS[3]}" ;;
             --ms5)   lint_collection "${COLLECTIONS[4]}" ;;
             --ms6)   lint_collection "${COLLECTIONS[5]}" ;;
+            --gateway) lint_collection "$GATEWAY_COLLECTION" ;;
             --help|-h) usage ;;
             *)
                 log "[ERROR] Unknown option: $1"
