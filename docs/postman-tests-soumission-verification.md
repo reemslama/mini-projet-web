@@ -19,10 +19,20 @@ status: done
 
 ## 0. Variables à poser une seule fois
 
+> [!warning] Ne pas mettre `8080` en dur
+> Jenkins occupe souvent le port 8080 et renvoie alors `403 No valid crumb was included in the request`.
+> `scripts/start-all.sh` bascule automatiquement la Gateway sur `8088`, `8888` ou `18080` si 8080 est pris.
+> Le bloc ci-dessous détecte le port réellement ouvert : laissez-le faire.
+
 ```bash
-export GATEWAY_URL=http://localhost:8080
-# Si Jenkins occupe le port 8080, utiliser plutôt :
-# export GATEWAY_URL=http://localhost:8088
+export GATEWAY_URL=""
+for port in 8080 8088 8888 18080; do
+  if curl -fsS "http://localhost:$port/actuator/health" >/dev/null 2>&1; then
+    export GATEWAY_URL="http://localhost:$port"
+    break
+  fi
+done
+echo "Gateway utilisée : ${GATEWAY_URL:-AUCUNE (lancer scripts/start-all.sh)}"
 
 export CHALLENGE_ID=11111111-1111-1111-1111-111111111111
 export APPLICANT_ID=22222222-2222-2222-2222-222222222222

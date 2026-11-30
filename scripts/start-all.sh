@@ -35,37 +35,66 @@ DEMO_SPRING_ARGS="--eureka.client.service-url.defaultZone=http://localhost:8761/
 LAST_START_SKIPPED=0
 
 usage() {
-    cat <<EOF
+    cat <<'EOF'
 Usage: scripts/start-all.sh [MODE] [OPTIONS]
 
-Modes (mutually exclusive):
-  --full         All components, replicas ON, Maven spring-boot:run (default).
-  --dev          Alias for --full.
-  --demo         Low-RAM mode: 1 Eureka, 1 gateway, 1 instance per service,
-                 jars via java -jar, capped heap and quieter logs.
+Starts the Arène Spring Boot backend: Eureka, API Gateway and MS1–MS6.
+With no arguments it starts the full stack with replicas (original behaviour).
 
-Options (combinable with any mode):
-  --replicas     Force replicas ON (overrides the mode default, works with --demo).
-  --no-replicas  Force replicas OFF (overrides the mode default, works with --full).
+MODES (mutually exclusive):
+  --full     All components, replicas ON, launched with Maven spring-boot:run
+             (default when no mode is given).
+  --dev      Alias for --full.
+  --demo     Low-RAM demonstration mode: one Eureka, one gateway, one instance
+             per selected service. Uses built jars via `java -jar` (no Maven
+             JVM per service), a capped heap, SerialGC and quiet logs.
+             Replicas are OFF unless --replicas is also given.
+
+OPTIONS (combinable with any mode):
+  --replicas       Force replicas ON (overrides the mode default).
+  --no-replicas    Force replicas OFF (overrides the mode default).
   --services LIST  Comma-separated allowlist of components to start.
-                 Nothing is added implicitly: select eureka/gateway explicitly.
-  --skip-db      Do not check/start MySQL (needed by MS2/MS4).
-  -h, --help     Show this help and exit.
+                   Selection is EXPLICIT: eureka/gateway are not added
+                   implicitly. Repeatable; aliases are accepted.
+  --skip-db        Skip the MySQL check/startup (needed only by MS2 and MS4,
+                   so use it when those services are not selected).
+  -h, --help       Show this help and exit.
 
-Service names: eureka, gateway, ms1, ms2, ms3, ms4, ms5, ms6
-Aliases: api-gateway, challenges, participants, submissions, soumission,
-         evaluation, verification, reputation (case-insensitive).
+SERVICES (case-insensitive, whitespace trimmed):
+  eureka           Discovery server          8761   replica 8762
+  gateway          API Gateway                8080*  (see GATEWAY_PORT)
+  ms1, challenges  Challenges                 8081   replica 8091
+  ms2, participants Participants              8082   replica 8092
+  ms3, soumission,
+    submission(s)  Soumissions                8083   replica 8093
+  ms4, evaluation  Evaluation                8084   replica 8087
+  ms5, verification Verification             8085   replica 8095
+  ms6, reputation  Reputation                8086   replica 8096
+  gateway is also accepted as `api-gateway`.
 
-Examples:
-  scripts/start-all.sh                                       # full stack (as before)
-  scripts/start-all.sh --demo --replicas --services ms1,ms2
-  scripts/start-all.sh --full --no-replicas --services eureka,gateway,ms5
+EXAMPLES:
+  scripts/start-all.sh                                        # full stack, as before
+  scripts/start-all.sh --demo                                 # low-RAM demo (~1.9 GB)
+  DEMO_HEAP=192m scripts/start-all.sh --demo                  # smaller per-JVM heap
+  scripts/start-all.sh --demo --services eureka,gateway,ms3   # subset only
+  scripts/start-all.sh --demo --replicas --services ms1,ms2   # demo + replicas
+  scripts/start-all.sh --dev --no-replicas --services eureka,gateway,ms5
 
-Environment:
-  GATEWAY_PORT   Gateway HTTP port (default: 8080; falls back to 8088,
-                 8888 or 18080 when 8080 is taken, e.g. by Jenkins).
+ENVIRONMENT:
+  GATEWAY_PORT   Gateway HTTP port (default: 8080). If occupied, the script
+                 falls back to 8088, 8888 or 18080; an explicit value wins.
   WAIT_TIMEOUT   Seconds to wait per service port (default: 300).
   DEMO_HEAP      Per-JVM max heap in demo mode (default: 256m).
+  NO_COLOR       Disable coloured output.
+
+NOTES:
+  - MS2/MS4 need MySQL (user root, empty password); it is started via Docker
+    if missing. The check is skipped automatically when neither is selected.
+  - Eureka requires the `eureka1` host alias; the script adds it when possible.
+  - After a subset start, gateway routes may return 503 for 1–2 minutes while
+    Eureka's client registry refreshes, then return 200.
+  - Logs: scripts/logs/<service>.log   PIDs: scripts/run/<service>.pid
+  - Stop all running services with: scripts/stop-all.sh
 EOF
 }
 

@@ -1,25 +1,75 @@
 <#
 .SYNOPSIS
-    Launches selected backend services of the Arène project.
+    Starts the Arène Spring Boot backend with selectable mode, services and replicas.
+
 .DESCRIPTION
-    Eureka peer1 (8761) and peer2 (8762), API Gateway (8080 or $env:GATEWAY_PORT),
-    MS1 Challenges (8081, 8091),
-    MS2 Participants (8082, 8092), MS3 Soumission (8083, 8093),
-    MS4 Evaluation (8084, 8087), MS5 Verification (8085, 8095),
-    MS6 Reputation (8086, 8096).
-    -Mode Full (default) starts everything with replicas via Maven spring-boot:run;
-    -Mode Dev is an alias for Full. -Mode Demo starts built jars with capped heap,
-    quieter logs and no replicas. -Replicas / -NoReplicas override that default.
-    -Services is a comma-separated allowlist: nothing is added implicitly, so
-    select eureka/gateway explicitly when you need them.
-    Starts MySQL via Docker when MS2 or MS4 is selected (unless -SkipDb is used).
+    Components and primary ports (replica ports in parentheses):
+      eureka   discovery server      8761 (8762)
+      gateway  API Gateway           8080, or GATEWAY_PORT (fallback 8088/8888/18080)
+      ms1      Challenges            8081 (8091)
+      ms2      Participants          8082 (8092)
+      ms3      Soumissions           8083 (8093)
+      ms4      Evaluation            8084 (8087)
+      ms5      Verification          8085 (8095)
+      ms6      Reputation            8086 (8096)
+
+    Modes: -Mode Full (default, all components with replicas via Maven),
+    -Mode Dev (alias for Full), -Mode Demo (low RAM: one instance per selected
+    service, built jars via java -jar, capped heap, quiet logs).
+    -Replicas / -NoReplicas override the mode default.
+    -Services is an explicit comma-separated allowlist; eureka and gateway are
+    NOT added implicitly. Aliases: api-gateway, challenges, participants,
+    soumission/submission(s), evaluation, verification, reputation (case-insensitive).
+    MySQL is started via Docker only when MS2 or MS4 is selected, unless -SkipDb.
+
+.PARAMETER Mode
+    Full (default), Dev (alias of Full) or Demo.
+
+.PARAMETER Replicas
+    Force replica instances ON, even in Demo mode.
+
+.PARAMETER NoReplicas
+    Force replica instances OFF, even in Full/Dev mode.
+
+.PARAMETER Services
+    Comma-separated list of services to start: eureka, gateway, ms1..ms6 or aliases.
+
+.PARAMETER SkipDb
+    Skip the MySQL check/startup.
+
+.PARAMETER WaitTimeout
+    Seconds to wait per service port (default: 300).
+
+.PARAMETER Help
+    Print full usage and exit. `Get-Help scripts\start-all.ps1 -Detailed` also works.
+
 .EXAMPLE
-    scripts\start-all.bat
-    scripts\start-all.ps1 -SkipDb
+    scripts\start-all.ps1
+    Full stack with replicas, exactly as before.
+
 .EXAMPLE
-    scripts\start-all.ps1 -Mode Demo -Services ms1,ms2
+    scripts\start-all.ps1 -Mode Demo
+    Low-RAM demo (~1.9 GB): one Eureka, one gateway, one instance per service.
+
+.EXAMPLE
+    scripts\start-all.ps1 -Mode Demo -Services eureka,gateway,ms3
+    Start only Eureka, the gateway and MS3 in low-RAM mode.
+
+.EXAMPLE
+    scripts\start-all.ps1 -Mode Demo -Replicas -Services ms1,ms2
+    Low-RAM mode with replicas for the selected services.
+
 .EXAMPLE
     scripts\start-all.ps1 -Mode Dev -NoReplicas -Services eureka,gateway,ms5
+    Full/Maven mode without replicas, limited to three components.
+
+.NOTES
+    Environment: GATEWAY_PORT (default 8080, falls back to 8088/8888/18080),
+    WAIT_TIMEOUT (default 300), DEMO_HEAP (default 256m), NO_COLOR.
+    Logs: scripts\logs\<service>.log   PIDs: scripts\run\<service>.pid
+    Stop everything with: scripts\stop-all.ps1
+    After a subset start, gateway routes may return 503 for 1-2 minutes while
+    Eureka's client registry refreshes, then return 200.
 #>
 param(
     [ValidateSet('Full', 'Dev', 'Demo')]
@@ -28,7 +78,8 @@ param(
     [switch]$NoReplicas,
     [string[]]$Services,
     [switch]$SkipDb,
-    [int]$WaitTimeout = 300
+    [int]$WaitTimeout = 300,
+    [switch]$Help
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,16 +106,76 @@ $DemoSpringArgs = @(
 )
 
 function Show-Usage {
-    Write-Host 'Usage: scripts\start-all.ps1 [-Mode Full|Dev|Demo] [-Replicas] [-NoReplicas] [-Services LIST] [-SkipDb] [-WaitTimeout SECONDS]'
-    Write-Host '  -Mode Dev is an alias for Full (default). -Mode Demo uses jars, capped heap and no replicas.'
-    Write-Host '  -Services is comma-separated: eureka, gateway, ms1, ms2, ms3, ms4, ms5, ms6'
-    Write-Host '  Aliases: api-gateway, challenges, participants, submissions, soumission, evaluation, verification, reputation.'
+    Write-Host @'
+Usage: scripts\start-all.ps1 [-Mode Full|Dev|Demo] [-Replicas] [-NoReplicas]
+                             [-Services LIST] [-SkipDb] [-WaitTimeout SECONDS]
+
+Starts the Arène Spring Boot backend: Eureka, API Gateway and MS1-MS6.
+With no arguments it starts the full stack with replicas (original behaviour).
+
+MODES (mutually exclusive):
+  -Mode Full     All components, replicas ON, Maven spring-boot:run (default).
+  -Mode Dev      Alias for Full.
+  -Mode Demo     Low-RAM demo: one Eureka, one gateway, one instance per
+                 selected service. Built jars via java -jar (no Maven JVM per
+                 service), capped heap, SerialGC, quiet logs. Replicas OFF
+                 unless -Replicas is also given.
+
+OPTIONS (combinable with any mode):
+  -Replicas        Force replicas ON (overrides the mode default).
+  -NoReplicas      Force replicas OFF (overrides the mode default).
+  -Services LIST   Comma-separated allowlist of components to start.
+                   Selection is EXPLICIT: eureka/gateway are not added
+                   implicitly. Aliases are accepted.
+  -SkipDb          Skip the MySQL check/startup (needed only by MS2 and MS4).
+  -WaitTimeout N   Seconds to wait per service port (default: 300).
+  -Help            Show this help and exit. Get-Help -Detailed also works.
+
+SERVICES (case-insensitive, whitespace trimmed):
+  eureka           Discovery server          8761   replica 8762
+  gateway          API Gateway                8080*  (see GATEWAY_PORT)
+  ms1, challenges  Challenges                 8081   replica 8091
+  ms2, participants Participants              8082   replica 8092
+  ms3, soumission,
+    submission(s)  Soumissions                8083   replica 8093
+  ms4, evaluation  Evaluation                8084   replica 8087
+  ms5, verification Verification             8085   replica 8095
+  ms6, reputation  Reputation                8086   replica 8096
+  gateway is also accepted as `api-gateway`.
+
+EXAMPLES:
+  scripts\start-all.ps1
+  scripts\start-all.ps1 -Mode Demo
+  $env:DEMO_HEAP='192m'; scripts\start-all.ps1 -Mode Demo
+  scripts\start-all.ps1 -Mode Demo -Services eureka,gateway,ms3
+  scripts\start-all.ps1 -Mode Demo -Replicas -Services ms1,ms2
+  scripts\start-all.ps1 -Mode Dev -NoReplicas -Services eureka,gateway,ms5
+
+ENVIRONMENT:
+  GATEWAY_PORT   Gateway HTTP port (default: 8080). If occupied, falls back to
+                 8088, 8888 or 18080; an explicit value wins.
+  WAIT_TIMEOUT   Seconds to wait per service port (default: 300).
+  DEMO_HEAP      Per-JVM max heap in demo mode (default: 256m).
+  NO_COLOR       Disable coloured output.
+
+NOTES:
+  - MS2/MS4 need MySQL (user root, empty password); started via Docker if
+    missing. The check is skipped when neither is selected, or with -SkipDb.
+  - Eureka requires the `eureka1` host alias; the script adds it when possible.
+  - Logs: scripts\logs\<service>.log   PIDs: scripts\run\<service>.pid
+  - Stop all running services with: scripts\stop-all.ps1
+'@
 }
 function Fail-Config {
     param([string]$Message)
     Write-Host "ERROR: $Message" -ForegroundColor Red
     Show-Usage
     exit 1
+}
+
+if ($Help) {
+    Show-Usage
+    exit 0
 }
 
 if ($Replicas -and $NoReplicas) {

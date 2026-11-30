@@ -44,20 +44,13 @@ jobs:
           echo "$RUNNER_TEMP/postman-cli/node_modules/.bin" >> "$GITHUB_PATH"
           npm install --prefix "$RUNNER_TEMP/postman-cli" --no-audit --no-fund postman-cli@1.94.0
 
-      # Structural gate: fails the job on invalid v3 collection entities.
-      # All six collections are also run live; MS2 targets the implemented
-      # /api/users endpoints because its frozen contract paths do not exist.
+      # Structural gate: fails the job on invalid v3 collection entities and
+      # validates the v2 gateway JSON (postman lint reports "Scanned: 0" for it).
+      # The API Gateway collection is linted only; all six microservice
+      # collections are also run live. MS2 targets the implemented /api/users
+      # endpoints because its frozen contract paths do not exist.
       - name: Lint collections
-        run: |
-          for collection in \
-            "postman/collections/MS1 Challenges" \
-            "postman/collections/MS2 Participants" \
-            "postman/collections/MS3 Soumissions" \
-            "postman/collections/MS4 Evaluation" \
-            "postman/collections/MS5 Verification" \
-            "postman/collections/MS6 Reputation"; do
-            postman collection lint "$collection" -f error
-          done
+        run: scripts/test-postman.sh --all
 
       # Real services, no mocks: MS5 needs ~2s for its async worker before /logs.
       # Eureka is not started; the clients log warnings but serve HTTP normally.
