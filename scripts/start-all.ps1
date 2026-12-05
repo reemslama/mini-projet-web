@@ -83,6 +83,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $PSBoundParameters.ContainsKey('WaitTimeout') -and $env:WAIT_TIMEOUT) {
+    $envTimeout = 0
+    if ([int]::TryParse($env:WAIT_TIMEOUT, [ref]$envTimeout) -and $envTimeout -gt 0) { $WaitTimeout = $envTimeout }
+}
+$UseColor = -not $env:NO_COLOR
+function Write-Colored {
+    param([string]$Message, [string]$Color = '')
+    if ($UseColor -and $Color) { Write-Host $Message -ForegroundColor $Color } else { Write-Host $Message }
+}
 $ScriptRoot = $PSScriptRoot
 $Root = Split-Path -Parent $ScriptRoot
 $GatewayPortExplicit = [bool]$env:GATEWAY_PORT
@@ -168,7 +177,7 @@ NOTES:
 }
 function Fail-Config {
     param([string]$Message)
-    Write-Host "ERROR: $Message" -ForegroundColor Red
+    Write-Colored "ERROR: $Message" 'Red'
     Show-Usage
     exit 1
 }
@@ -242,7 +251,7 @@ function Get-ServiceKey {
 function Write-Section {
     param([string]$Message)
     Write-Host ''
-    Write-Host "==> $Message" -ForegroundColor Cyan
+    Write-Colored "==> $Message" 'Cyan'
 }
 function Write-Step {
     param([string]$Message)
@@ -250,11 +259,11 @@ function Write-Step {
 }
 function Write-Ok {
     param([string]$Message)
-    Write-Host "  ✓ $Message" -ForegroundColor Green
+    Write-Colored "  [ok] $Message" 'Green'
 }
 function Write-WarnMsg {
     param([string]$Message)
-    Write-Host "  ! $Message" -ForegroundColor Yellow
+    Write-Colored "  ! $Message" 'Yellow'
 }
 function Write-Row {
     param([string]$Name, [string]$Port, [string]$Url)
@@ -289,6 +298,16 @@ function Test-PortOpen {
     }
 }
 
+function Get-PidFromFile {
+    param([string]$Path)
+    $value = 0
+    if (Test-Path -LiteralPath $Path) {
+        $raw = [string](Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue)
+        [void][int]::TryParse($raw.Trim(), [ref]$value)
+    }
+    return $value
+}
+
 function Wait-Port {
     param(
         [string]$Label,
@@ -316,11 +335,7 @@ function Wait-Port {
 function Wait-Service {
     param([string]$Name, [string]$Label, [int]$Port)
     if (-not (Test-ServiceSelected -Key (Get-ServiceKey -Name $Name))) { return $true }
-    $pidValue = 0
-    $pidFile = Join-Path $RunDir "$Name.pid"
-    if (Test-Path $pidFile) {
-        [void][int]::TryParse((Get-Content -LiteralPath $pidFile -Raw).Trim(), [ref]$pidValue)
-    }
+    $pidValue = Get-PidFromFile -Path (Join-Path $RunDir "$Name.pid")
     return (Wait-Port -Label $Label -Port $Port -TimeoutSec $WaitTimeout -ProcessId $pidValue -LogName $Name)
 }
 
@@ -329,7 +344,7 @@ function Resolve-GatewayPort {
 
     foreach ($candidate in @(8088, 8888, 18080)) {
         if (-not (Test-PortOpen -Port $candidate)) {
-            Write-WarnMsg "port $GatewayPort is already in use; using $candidate for the API Gateway"
+            Write-WarnMsg ("port {0} is already in use; using {1} for the API Gateway" -f $GatewayPort, $candidate)
             $script:GatewayPort = $candidate
             $env:GATEWAY_PORT = [string]$candidate
             return
@@ -338,12 +353,18 @@ function Resolve-GatewayPort {
     Write-WarnMsg "ports $GatewayPort, 8088, 8888 and 18080 are all in use; set GATEWAY_PORT explicitly"
 }
 
+function Test-HostAlias {
+    param([string]$HostsPath, [string]$Alias)
+    # Ignore commented-out lines such as "# 127.0.0.1 eureka1".
+    $pattern = '^\s*[^#\s]\S*\s+(\S+\s+)*' + [regex]::Escape($Alias) + '(\s|$|#)'
+    return [bool](Select-String -LiteralPath $HostsPath -Pattern $pattern -Quiet -ErrorAction SilentlyContinue)
+}
+
 function Ensure-HostAliases {
     $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
     $missing = @()
     foreach ($alias in @('eureka1')) {
-        $pattern = '(^|\s)' + $alias + '(\s|$)'
-        if (-not (Select-String -LiteralPath $hostsPath -Pattern $pattern -Quiet -ErrorAction SilentlyContinue)) {
+        if (-not (Test-HostAlias -HostsPath $hostsPath -Alias $alias)) {
             $missing += $alias
         }
     }
@@ -355,10 +376,10 @@ function Ensure-HostAliases {
     $entries = @($missing | ForEach-Object { "127.0.0.1 $_" })
     Write-Step "adding $($missing -join '/') to the hosts file"
     try {
-        Add-Content -LiteralPath $hostsPath -Value $entries -ErrorAction Stop
+        Add-Content -LiteralPath $hostsPath -Value (@('') + $entries) -ErrorAction Stop
     } catch {
         $tmpFile = Join-Path $env:TEMP "arene-hosts-$PID.txt"
-        Set-Content -LiteralPath $tmpFile -Value $entries
+        Set-Content -LiteralPath $tmpFile -Value (@('') + $entries)
         $elevatedArgs = '/c type "{0}" >> "{1}"' -f $tmpFile, $hostsPath
         try {
             $process = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList $elevatedArgs -Verb RunAs -Wait -PassThru
@@ -373,8 +394,7 @@ function Ensure-HostAliases {
     }
 
     foreach ($alias in $missing) {
-        $pattern = '(^|\s)' + $alias + '(\s|$)'
-        if (-not (Select-String -LiteralPath $hostsPath -Pattern $pattern -Quiet -ErrorAction SilentlyContinue)) {
+        if (-not (Test-HostAlias -HostsPath $hostsPath -Alias $alias)) {
             Write-WarnMsg "host alias $alias is still missing from $hostsPath"
             return $false
         }
@@ -387,6 +407,7 @@ function Ensure-HostAliases {
 }
 
 function Ensure-Mysql {
+    $ErrorActionPreference = 'Continue'   # docker writes progress to stderr
     if (Test-PortOpen -Port 3306) {
         Write-Step 'MySQL is already listening on port 3306'
         return $true
@@ -420,6 +441,7 @@ function Ensure-Mysql {
 
 # Hibernate cannot auto-detect the dialect on recent MariaDB releases.
 function Get-DbDialectArg {
+    $ErrorActionPreference = 'Continue'
     foreach ($client in @('mariadb', 'mysql')) {
         if (Get-Command $client -ErrorAction SilentlyContinue) {
             $version = (& $client -uroot -N -B -e 'SELECT VERSION()' 2>$null) -join ' '
@@ -448,6 +470,7 @@ function Get-ServiceJar {
 }
 
 function Ensure-DemoJars {
+    $ErrorActionPreference = 'Continue'   # Maven may write to stderr
     $modules = [ordered]@{
         eureka = 'eureka-server'
         gateway = 'api-gateway'
@@ -466,15 +489,18 @@ function Ensure-DemoJars {
 
         Write-Step "building $module jar for demo mode"
         $maven = Get-MavenCmd -Dir $dir
+        $buildLog = Join-Path $LogDir "build-$module.log"
         $previousOpts = $env:MAVEN_OPTS
         $env:MAVEN_OPTS = '-Xmx512m'
+        Push-Location -LiteralPath $dir
         try {
-            & $maven -q -DskipTests package *>$null
+            & $maven -q -DskipTests package *> $buildLog
             if ($LASTEXITCODE -ne 0) { throw 'build failed' }
         } catch {
-            Write-WarnMsg "$module build failed; see the Maven output above"
+            Write-WarnMsg "$module build failed; see $buildLog"
             return $false
         } finally {
+            Pop-Location
             $env:MAVEN_OPTS = $previousOpts
         }
     }
@@ -492,13 +518,10 @@ function Start-ServiceProcess {
     if (-not (Test-ServiceSelected -Key (Get-ServiceKey -Name $Name))) { return }
     $script:LastStartSkipped = $false
     $pidFile = Join-Path $RunDir "$Name.pid"
-    if (Test-Path $pidFile) {
-        $oldPid = 0
-        $rawPid = (Get-Content -LiteralPath $pidFile -Raw).Trim()
-        if ([int]::TryParse($rawPid, [ref]$oldPid) -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
-            Write-Step "$Name is already running (PID $oldPid)"
-            return
-        }
+    $oldPid = Get-PidFromFile -Path $pidFile
+    if ($oldPid -gt 0 -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
+        Write-Step "$Name is already running (PID $oldPid)"
+        return
     }
     if (Test-PortOpen -Port $Port) {
         Write-WarnMsg "port $Port is already in use; skipping $Name"
@@ -555,7 +578,7 @@ function Wait-ServiceReplica {
 }
 
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
-    Write-Host '  ! Java is not installed or not on PATH.' -ForegroundColor Red
+    Write-Colored '  ! Java is not installed or not on PATH.' 'Red'
     exit 1
 }
 
@@ -572,7 +595,7 @@ if ($PSBoundParameters.ContainsKey('Services')) {
 }
 if (Test-ServiceSelected -Key 'eureka') {
     if (-not (Ensure-HostAliases)) {
-        Write-Host '  ! Eureka needs the eureka1 host alias.' -ForegroundColor Red
+        Write-Colored '  ! Eureka needs the eureka1 host alias.' 'Red'
         exit 1
     }
 } else {
@@ -593,7 +616,7 @@ if ($SkipDb -or -not $dbNeeded) {
 }
 
 if ($Mode -eq 'Demo' -and -not (Ensure-DemoJars)) {
-    Write-Host '  ! Demo mode needs built jars; fix the build or run without -Mode Demo.' -ForegroundColor Red
+    Write-Colored '  ! Demo mode needs built jars; fix the build or run without -Mode Demo.' 'Red'
     exit 1
 }
 
@@ -636,7 +659,6 @@ if ($anyMsSelected.Count -gt 0) {
     }
     if (Test-ServiceSelected -Key 'ms4') {
         Start-ServiceProcess -Name 'ms4-evaluation-1' -Dir (Join-Path $Root 'Backend\ms4-evaluation') -Port 8084 -RunArgs ("--server.port=8084 $dbDialectArg").Trim()
-        Start-ServiceReplica -Name 'ms4-evaluation-2' -Dir (Join-Path $Root 'Backend\ms4-evaluation') -Port 8087 -RunArgs ("--server.port=8087 $dbDialectArg").Trim()
     }
     if (Test-ServiceSelected -Key 'ms3') {
         Start-ServiceProcess -Name 'ms3-soumission' -Dir (Join-Path $Root 'Backend\soumission') -Port 8083
@@ -646,7 +668,6 @@ if ($anyMsSelected.Count -gt 0) {
     }
     if (Test-ServiceSelected -Key 'ms6') {
         Start-ServiceProcess -Name 'ms6-reputation-1' -Dir (Join-Path $Root 'Backend\ms6-reputation') -Port 8086 -RunArgs '--server.port=8086'
-        Start-ServiceReplica -Name 'ms6-reputation-2' -Dir (Join-Path $Root 'Backend\ms6-reputation') -Port 8096 -RunArgs '--server.port=8096'
     }
 
     # Fallback instances: wait for the primary before starting a second Maven
@@ -668,10 +689,12 @@ if ($anyMsSelected.Count -gt 0) {
     }
     if (Test-ServiceSelected -Key 'ms4') {
         [void](Wait-Service -Name 'ms4-evaluation-1' -Label 'MS4 Evaluation 1' -Port 8084)
+        Start-ServiceReplica -Name 'ms4-evaluation-2' -Dir (Join-Path $Root 'Backend\ms4-evaluation') -Port 8087 -RunArgs ("--server.port=8087 $dbDialectArg").Trim()
         Wait-ServiceReplica -Name 'ms4-evaluation-2' -Label 'MS4 Evaluation 2' -Port 8087
     }
     if (Test-ServiceSelected -Key 'ms6') {
         [void](Wait-Service -Name 'ms6-reputation-1' -Label 'MS6 Reputation 1' -Port 8086)
+        Start-ServiceReplica -Name 'ms6-reputation-2' -Dir (Join-Path $Root 'Backend\ms6-reputation') -Port 8096 -RunArgs '--server.port=8096'
         Wait-ServiceReplica -Name 'ms6-reputation-2' -Label 'MS6 Reputation 2' -Port 8096
     }
 }
@@ -719,7 +742,7 @@ Write-Host ''
 if (Test-ServiceSelected -Key 'ms5') {
     Write-Detail 'MS5 OpenAPI' 'http://localhost:8085/v3/api-docs'
     Write-Detail 'MS5 Eureka' 'http://localhost:8761/eureka/apps/MS5-VERIFICATION'
-    Write-Detail 'MS5 requests' "$Root\Backend\ms5-verification\verifications.http"
+    Write-Detail 'MS5 requests' (Join-Path $Root 'Backend\ms5-verification\verifications.http')
 }
 Write-Detail 'Logs' $LogDir
-Write-Detail 'Stop' 'scripts\stop-all.bat'
+Write-Detail 'Stop' 'scripts\stop-all.ps1'

@@ -4,11 +4,17 @@
 #>
 $ErrorActionPreference = 'Continue'
 $RunDir = Join-Path $PSScriptRoot 'run'
+$UseColor = -not $env:NO_COLOR
+
+function Write-Colored {
+    param([string]$Message, [string]$Color = '')
+    if ($UseColor -and $Color) { Write-Host $Message -ForegroundColor $Color } else { Write-Host $Message }
+}
 
 function Write-Section {
     param([string]$Message)
     Write-Host ''
-    Write-Host "==> $Message" -ForegroundColor Cyan
+    Write-Colored "==> $Message" 'Cyan'
 }
 function Write-Step {
     param([string]$Message)
@@ -16,7 +22,7 @@ function Write-Step {
 }
 function Write-Ok {
     param([string]$Message)
-    Write-Host "  ✓ $Message" -ForegroundColor Green
+    Write-Colored "  [ok] $Message" 'Green'
 }
 function Stop-ProcessTree {
     param([int]$Id)
@@ -43,8 +49,17 @@ $stopped = 0
 foreach ($file in $pidFiles) {
     $name = $file.BaseName
     $pidValue = 0
-    $rawPid = (Get-Content -LiteralPath $file.FullName -Raw).Trim()
-    if ([int]::TryParse($rawPid, [ref]$pidValue) -and (Get-Process -Id $pidValue -ErrorAction SilentlyContinue)) {
+    $rawPid = [string](Get-Content -LiteralPath $file.FullName -Raw -ErrorAction SilentlyContinue)
+    $proc = $null
+    if ([int]::TryParse($rawPid.Trim(), [ref]$pidValue) -and $pidValue -gt 0) {
+        $proc = Get-Process -Id $pidValue -ErrorAction SilentlyContinue
+    }
+    # Guard against PID reuse: a stale PID file must not kill an unrelated process.
+    if ($proc -and $proc.ProcessName -notin @('cmd', 'java', 'javaw')) {
+        Write-Step "$name has a stale PID file (PID $pidValue is now '$($proc.ProcessName)'); not touching it"
+        $proc = $null
+    }
+    if ($proc) {
         Stop-ProcessTree -Id $pidValue
         Write-Ok "stopped $name (PID $pidValue)"
         $stopped++
