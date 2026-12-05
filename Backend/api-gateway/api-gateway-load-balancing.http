@@ -1,0 +1,256 @@
+### API Gateway — algorithm switching + instance switching (VS Code REST Client)
+### Extension: Huachao Mao "REST Client". Open this file, click "Send Request" on each block.
+### Everything below is a real endpoint of the running platform — no mocking, no invented routes.
+
+### ---------------------------------------------------------------------------
+### HOW TO SEE THE SWITCHES (do this first)
+### ---------------------------------------------------------------------------
+### 1) Start the stack from the repository root:
+###      scripts/start-all.sh
+###    Port note: Jenkins owns 8080 locally and answers
+###    "403 No valid crumb was included in the request", so start-all.sh falls back to
+###    GATEWAY_PORT=8088. Change @gateway below if your gateway listens elsewhere
+###    (other project fallbacks: 8888, 18080).
+###
+### 2) In a second terminal, follow the audit log while sending requests:
+###      tail -f scripts/logs/api-gateway.log
+###    Extract just the routing decisions:
+###      grep -E 'Routing decision:|HeaderHash LB' scripts/logs/api-gateway.log | tail -40
+###    One line per algorithm:
+###      grep 'HeaderHash LB' scripts/logs/api-gateway.log | tail -20
+###      grep 'Routing decision: route=participants' scripts/logs/api-gateway.log | tail -20
+###      grep -E 'Routing decision: route=ms[1-6]' scripts/logs/api-gateway.log | tail -40
+###
+### 3) What each routed call prints (one line per request):
+###      Routing decision: route=<routeId>, service=<SERVICE>, algorithm=<algo>, upstream=<host>:<port>
+###    <port> is the instance that really answered. Compare it with the JSON body of
+###    /ms2/api/participants/hello and /ms6/api/reputation/instance.
+###
+### 4) Expected algorithm per prefix:
+###      /ms1/**  -> HeaderHash(X-Route-Key)   (2 instances: 8081 / 8091)
+###      /ms2/**  -> Random                    (2 instances: 8082 / 8092)
+###      /ms3/**  -> RoundRobin(default)       (2 instances: 8083 / 8093)
+###      /ms4/**  -> RoundRobin(default)       (2 instances: 8084 / 8087)
+###      /ms5/**  -> RoundRobin(default)       (2 instances: 8085 / 8095)
+###      /ms6/**  -> RoundRobin(default) + CircuitBreaker (8086 / 8096)
+###
+
+@gateway = http://localhost:8088
+@eureka = http://localhost:8761
+@challengeId = 11111111-1111-1111-1111-111111111111
+
+### ===========================================================================
+### 0. SANITY CHECKS — gateway and registry (no load balancing decision expected)
+### ===========================================================================
+
+### 0a. Gateway health — 200, "status":"UP"
+# @name gatewayHealth
+GET {{gateway}}/actuator/health
+Accept: application/json
+
+### 0b. Gateway info — 200, confirms we are talking to API-Gateway 1.0.0
+# @name gatewayInfo
+GET {{gateway}}/actuator/info
+Accept: application/json
+
+### 0c. Circuit breaker state before the MS6 experiment — 200, CLOSED
+# @name circuitBreakersBefore
+GET {{gateway}}/actuator/circuitbreakers
+Accept: application/json
+
+### 0d. Eureka view of MS1 instances — expect ms1-challenges:8081 AND ms1-challenges:8091
+# @name eurekaMs1
+GET {{eureka}}/eureka/apps/ms1-challenges
+Accept: application/json
+
+### 0e. Eureka view of MS2 instances — expect participants:8082 AND participants:8092
+# @name eurekaMs2
+GET {{eureka}}/eureka/apps/participants
+Accept: application/json
+
+### ===========================================================================
+### 1. HEADER HASH on /ms1/** — "sticky" routing, NOT round robin
+###    Same X-Route-Key must always reach the same instance. Send 1a and 1c again:
+###    the upstream port must stay identical for alice, and identical for bob.
+###    Log proof, one per call:
+###      HeaderHash LB [MS1-CHALLENGES] key='alice' -> http://...:8081 (2 instances)
+###      Routing decision: route=ms1-challenges, service=MS1-CHALLENGES,
+###                        algorithm=HeaderHash(X-Route-Key), upstream=...:8081
+###    The exact port depends on Eureka instance ordering; STABILITY per key is the proof.
+### ===========================================================================
+
+### 1a. alice — first call (note the upstream port in the log)
+# @name ms1Alice1
+GET {{gateway}}/ms1/api/challenges
+Accept: application/json
+X-Route-Key: alice
+
+### 1b. bob — different key, normally the other instance
+# @name ms1Bob1
+GET {{gateway}}/ms1/api/challenges
+Accept: application/json
+X-Route-Key: bob
+
+### 1c. alice again — must reuse the SAME upstream as 1a
+# @name ms1Alice2
+GET {{gateway}}/ms1/api/challenges
+Accept: application/json
+X-Route-Key: alice
+
+### 1d. bob again — must reuse the SAME upstream as 1b
+# @name ms1Bob2
+GET {{gateway}}/ms1/api/challenges
+Accept: application/json
+X-Route-Key: bob
+
+### 1e. no X-Route-Key — the load balancer falls back to the request path as key,
+###     still deterministic. Log shows key='/ms1/api/challenges'.
+# @name ms1NoHeader
+GET {{gateway}}/ms1/api/challenges
+Accept: application/json
+
+### ===========================================================================
+### 2. RANDOM on /ms2/** — response body reveals the responding port
+###    Send these blocks one after another (or re-send one several times).
+###    Expect "port":"8082" and "port":"8092" mixed, NOT in a fixed order:
+###    Random varies from call to call, unlike the HeaderHash section above.
+###    Log proof:
+###      Routing decision: route=participants, service=PARTICIPANTS,
+###                        algorithm=Random, upstream=...:8082 | ...:8092
+### ===========================================================================
+
+### 2a. Random call 1 — body contains service/port/message
+# @name ms2Random01
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### 2b. Random call 2
+# @name ms2Random02
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### 2c. Random call 3
+# @name ms2Random03
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### 2d. Random call 4
+# @name ms2Random04
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### 2e. Random call 5
+# @name ms2Random05
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### 2f. Random call 6 — quick tally in the terminal:
+###     for i in $(seq 1 12); do curl -s http://localhost:8088/ms2/api/participants/hello | grep -o '"port":"[0-9]*"'; done | sort | uniq -c
+# @name ms2Random06
+GET {{gateway}}/ms2/api/participants/hello
+Accept: application/json
+
+### ===========================================================================
+### 3. ROUND ROBIN on /ms6/** — easiest place to SEE the instance change
+###    /api/reputation/instance returns the port of the instance that answered.
+###    Send 3a -> 3d in order: 8086, 8096, 8086, 8096 (order may start elsewhere,
+###    but consecutive calls must alternate).
+###    Log proof:
+###      Routing decision: route=ms6-reputation, service=MS6-REPUTATION,
+###                        algorithm=RoundRobin(default), upstream=...:8086 / ...:8096
+###    If you get SERVICE_UNAVAILABLE instead, the MS6 circuit is OPEN — see section 5.
+### ===========================================================================
+
+### 3a. RoundRobin call 1 — body: {"service":"ms6-reputation","port":"8086|8096"}
+# @name ms6RoundRobin01
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
+
+### 3b. RoundRobin call 2 — different port from 3a
+# @name ms6RoundRobin02
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
+
+### 3c. RoundRobin call 3 — same port as 3a
+# @name ms6RoundRobin03
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
+
+### 3d. RoundRobin call 4 — same port as 3b
+# @name ms6RoundRobin04
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
+
+### ===========================================================================
+### 4. ROUND ROBIN on the remaining services — same default algorithm
+###    These bodies do not always expose the port, so the LOG is the proof.
+###    Send each pair twice and compare upstream=...:<port> in the log:
+###      route=ms3-soumissions -> :8083 / :8093
+###      route=ms4-evaluation  -> :8084 / :8087
+###      route=ms5-verification -> :8085 / :8095
+###    All emit algorithm=RoundRobin(default).
+### ===========================================================================
+
+### 4a. MS3 submissions list (valid UUID avoids a 400 from challengeId parsing) — round 1
+# @name ms3RoundRobin01
+GET {{gateway}}/ms3/api/submissions?challengeId={{challengeId}}
+Accept: application/json
+
+### 4b. MS3 submissions list — round 2 (check the upstream port in the log)
+# @name ms3RoundRobin02
+GET {{gateway}}/ms3/api/submissions?challengeId={{challengeId}}
+Accept: application/json
+
+### 4c. MS4 experts — round 1
+# @name ms4RoundRobin01
+GET {{gateway}}/ms4/experts/getAll
+Accept: application/json
+
+### 4d. MS4 experts — round 2 (log should show the other instance: 8084 <-> 8087)
+# @name ms4RoundRobin02
+GET {{gateway}}/ms4/experts/getAll
+Accept: application/json
+
+### 4e. MS5 health through the gateway — round 1
+# @name ms5RoundRobin01
+GET {{gateway}}/ms5/actuator/health
+Accept: application/json
+
+### 4f. MS5 health through the gateway — round 2 (log: 8085 <-> 8095)
+# @name ms5RoundRobin02
+GET {{gateway}}/ms5/actuator/health
+Accept: application/json
+
+### ===========================================================================
+### 5. CIRCUIT BREAKER on /ms6/** — manual fallback through /fallback/ms
+###    Steps:
+###      a) stop both MS6 instances:
+###           kill $(cat scripts/run/ms6-reputation-1.pid) $(cat scripts/run/ms6-reputation-2.pid)
+###         (or use scripts/stop-all.sh, then restart everything except MS6)
+###      b) send 5b once -> first failure; minimumNumberOfCalls=1 so the circuit OPENS
+###      c) send 5c -> state OPEN, failedCalls >= 1
+###      d) send 5d -> served by forward:/fallback/ms, no upstream port logged
+###      e) restart MS6: scripts/start-all.sh --services ms6
+###         wait ~10s (waitDurationInOpenState=10s), then re-send 3a and 0c -> CLOSED again
+###    Direct diagnostic of the fallback target (normally reached automatically):
+### ===========================================================================
+
+### 5a. Direct call to the fallback controller — 200 with route "unknown"
+# @name fallbackDirect
+GET {{gateway}}/fallback/ms
+Accept: application/json
+
+### 5b. AFTER stopping MS6 — expect SERVICE_UNAVAILABLE + "fallbackUri":"/fallback/ms"
+# @name ms6Fallback
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
+
+### 5c. AFTER the failed call — circuit state OPEN
+# @name circuitBreakersOpen
+GET {{gateway}}/actuator/circuitbreakers
+Accept: application/json
+
+### 5d. AFTER restarting MS6 and ~10s — back to the real instance JSON (CLOSED)
+# @name ms6Recovered
+GET {{gateway}}/ms6/api/reputation/instance
+Accept: application/json
