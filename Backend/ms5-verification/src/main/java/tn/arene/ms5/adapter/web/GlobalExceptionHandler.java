@@ -13,7 +13,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import tn.arene.ms5.adapter.web.dto.ErrorResponse;
 import tn.arene.ms5.application.AiUnavailableException;
+import tn.arene.ms5.application.BadGatewayException;
 import tn.arene.ms5.application.NotFoundException;
+import tn.arene.ms5.application.RemoteServiceUnavailableException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -26,6 +28,17 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(AiUnavailableException.class)
 	public ResponseEntity<ErrorResponse> aiUnavailable(AiUnavailableException exception, WebRequest request) {
 		return error(HttpStatus.SERVICE_UNAVAILABLE, exception, request);
+	}
+
+	@ExceptionHandler(RemoteServiceUnavailableException.class)
+	public ResponseEntity<ErrorResponse> remoteUnavailable(RemoteServiceUnavailableException exception,
+			WebRequest request) {
+		return error(HttpStatus.SERVICE_UNAVAILABLE, exception, request);
+	}
+
+	@ExceptionHandler(BadGatewayException.class)
+	public ResponseEntity<ErrorResponse> badGateway(BadGatewayException exception, WebRequest request) {
+		return error(HttpStatus.BAD_GATEWAY, exception, request);
 	}
 
 	@ExceptionHandler({ IllegalArgumentException.class, HttpMessageNotReadableException.class,
