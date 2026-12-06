@@ -27,6 +27,17 @@ public class GlobalExceptionHandler {
 		return build(HttpStatus.CONFLICT, exception.getMessage(), request);
 	}
 
+	@ExceptionHandler(RemoteServiceUnavailableException.class)
+	public ResponseEntity<ErrorResponse> handleRemoteUnavailable(RemoteServiceUnavailableException exception,
+			WebRequest request) {
+		return build(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(BadGatewayException.class)
+	public ResponseEntity<ErrorResponse> handleBadGateway(BadGatewayException exception, WebRequest request) {
+		return build(HttpStatus.BAD_GATEWAY, exception.getMessage(), request);
+	}
+
 	@ExceptionHandler({ IllegalArgumentException.class, HttpMessageNotReadableException.class,
 			MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class })
 	public ResponseEntity<ErrorResponse> handleBadRequest(Exception exception, WebRequest request) {
