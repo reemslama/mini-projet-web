@@ -3,6 +3,8 @@ package tn.arene.soumission.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +29,7 @@ import tn.arene.soumission.entities.SubmissionStatus;
 import tn.arene.soumission.entities.VerdictResult;
 import tn.arene.soumission.exceptions.ResourceNotFoundException;
 import tn.arene.soumission.repositories.SubmissionRepository;
+import tn.arene.soumission.services.RemoteSubmissionValidator;
 import tn.arene.soumission.services.impl.SubmissionServiceImpl;
 
 /** Cas d'usage de soumission : persistence, recherche et transitions. */
@@ -39,6 +42,9 @@ class SubmissionServiceImplTest {
 
 	@Mock
 	private SubmissionRepository repository;
+
+	@Mock
+	private RemoteSubmissionValidator remoteValidator;
 
 	@InjectMocks
 	private SubmissionServiceImpl service;
@@ -56,10 +62,24 @@ class SubmissionServiceImplTest {
 
 		ArgumentCaptor<Submission> captor = ArgumentCaptor.forClass(Submission.class);
 		verify(repository).save(captor.capture());
+		verify(remoteValidator).validate(CHALLENGE_ID, APPLICANT_ID);
 		assertThat(captor.getValue().getChallengeId()).isEqualTo(CHALLENGE_ID);
 		assertThat(captor.getValue().getApplicantId()).isEqualTo(APPLICANT_ID);
 		assertThat(response.status()).isEqualTo(SubmissionStatus.DRAFT);
 		assertThat(response.branch()).isEqualTo("main");
+	}
+
+	@Test
+	void createPropagatesRemoteValidationFailureWithoutPersisting() {
+		doThrow(new ResourceNotFoundException("Défi introuvable"))
+				.when(remoteValidator).validate(any(), any());
+
+		assertThatThrownBy(() -> service.create(
+				new SubmissionCreateRequest(CHALLENGE_ID, APPLICANT_ID, "https://github.com/example/solution.git", null)))
+				.isInstanceOf(ResourceNotFoundException.class)
+				.hasMessageContaining("Défi introuvable");
+
+		verify(repository, never()).save(any(Submission.class));
 	}
 
 	@Test

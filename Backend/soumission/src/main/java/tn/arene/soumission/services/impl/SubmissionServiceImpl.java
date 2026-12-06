@@ -15,20 +15,25 @@ import tn.arene.soumission.entities.VerdictResult;
 import tn.arene.soumission.exceptions.ResourceNotFoundException;
 import tn.arene.soumission.repositories.SubmissionRepository;
 import tn.arene.soumission.services.ISubmissionService;
+import tn.arene.soumission.services.RemoteSubmissionValidator;
 
 @Service
 @Transactional(readOnly = true)
 public class SubmissionServiceImpl implements ISubmissionService {
 
 	private final SubmissionRepository submissionRepository;
+	private final RemoteSubmissionValidator remoteValidator;
 
-	public SubmissionServiceImpl(SubmissionRepository submissionRepository) {
+	public SubmissionServiceImpl(SubmissionRepository submissionRepository,
+			RemoteSubmissionValidator remoteValidator) {
 		this.submissionRepository = submissionRepository;
+		this.remoteValidator = remoteValidator;
 	}
 
 	@Override
 	@Transactional
 	public SubmissionResponse create(SubmissionCreateRequest request) {
+		remoteValidator.validate(request.challengeId(), request.applicantId());
 		Submission submission = Submission.create(
 				request.challengeId(), request.applicantId(), request.repoUrl(), request.branch());
 		return SubmissionResponse.from(submissionRepository.save(submission));
