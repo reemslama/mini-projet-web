@@ -15,7 +15,8 @@ import java.util.UUID;
  * pas de clé étrangère entre microservices (une base par service).
  */
 @Entity
-@Table(name = "candidatures")
+@Table(name = "candidatures",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"challenge_id", "deposant_id", "equipe_id"}))
 public class Candidature {
 
     @Id
@@ -53,8 +54,8 @@ public class Candidature {
 
     @PrePersist
     void onCreate() {
-        this.dateCandidature = LocalDateTime.now();
-        this.dateMiseAJour = this.dateCandidature;
+        if (this.dateCandidature == null) this.dateCandidature = LocalDateTime.now();
+        this.dateMiseAJour = LocalDateTime.now();
     }
 
     @PreUpdate
