@@ -98,6 +98,7 @@ Actuator (MS6) :
 
 - `docs/Document-technique.md` — document technique.
 - `docs/api-gateway.md` — routage, load balancing, Swagger et Postman via la Gateway.
+- `docs/openfeign-communication.md` — communication synchrone Eureka + OpenFeign (MS1 & MS2 Candidatures), règles métier, ErrorDecoder et Resilience4j.
 - `docs/Design/Arène — Design System & Angular 21 Frontend Documentation.md` — design system et cibles d'implémentation.
 - `docs/Design/arene-design-system-preview.html` — aperçu des tokens et composants.
 - `Frontend/arene/` — client Angular 21 (Zard UI, signals, Tailwind v4).

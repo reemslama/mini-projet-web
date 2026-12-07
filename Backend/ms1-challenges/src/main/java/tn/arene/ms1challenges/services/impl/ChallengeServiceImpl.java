@@ -81,6 +81,7 @@ public class ChallengeServiceImpl implements IChallengeService {
     public ChallengeResponse getChallengeById(UUID id) {
         Challenge challenge = challengeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Défi non trouvé avec l'id : " + id));
+        log.info("Consultation du défi id={}, status={}", challenge.getId(), challenge.getStatus());
         return ChallengeResponse.fromEntity(challenge);
     }
 
@@ -131,6 +132,23 @@ public class ChallengeServiceImpl implements IChallengeService {
         log.info("Défi publié : id={}, publishedAt={}", published.getId(), published.getPublishedAt());
         // Note: Événement RabbitMQ 'challenge.published' déclenché ici
         return ChallengeResponse.fromEntity(published);
+    }
+
+    @Override
+    @Transactional
+    public ChallengeResponse updateChallengeStatus(UUID id, ChallengeStatus status) {
+        if (status == null) {
+            throw new BadRequestException("Le statut cible est obligatoire.");
+        }
+        Challenge challenge = challengeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Défi non trouvé avec l'id : " + id));
+        challenge.setStatus(status);
+        if (status == ChallengeStatus.PUBLISHED && challenge.getPublishedAt() == null) {
+            challenge.setPublishedAt(LocalDateTime.now());
+        }
+        Challenge saved = challengeRepository.save(challenge);
+        log.info("Statut du défi mis à jour : id={}, status={}", saved.getId(), saved.getStatus());
+        return ChallengeResponse.fromEntity(saved);
     }
 
     @Override

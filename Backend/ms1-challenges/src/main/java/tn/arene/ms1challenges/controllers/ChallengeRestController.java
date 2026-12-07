@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import tn.arene.ms1challenges.entities.ChallengeStatus;
 import tn.arene.ms1challenges.services.IChallengeService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -28,6 +30,21 @@ import java.util.UUID;
 public class ChallengeRestController {
 
     private final IChallengeService challengeService;
+
+    @Value("${spring.application.name:ms1-challenges}")
+    private String applicationName;
+
+    @Value("${server.port:8081}")
+    private String serverPort;
+
+    @Operation(summary = "Instance MS1 active", description = "Retourne le nom du service et le port de l'instance ayant répondu (load balancing Eureka)")
+    @GetMapping("/instance")
+    public ResponseEntity<Map<String, String>> getInstance() {
+        return ResponseEntity.ok(Map.of(
+                "service", applicationName,
+                "port", serverPort
+        ));
+    }
 
     @Operation(summary = "Créer un défi (brouillon)", description = "Crée un nouveau défi avec statut DRAFT")
     @ApiResponses({
@@ -108,6 +125,21 @@ public class ChallengeRestController {
     @PostMapping("/{id}/publish")
     public ResponseEntity<ChallengeResponse> publishChallenge(@PathVariable UUID id) {
         ChallengeResponse response = challengeService.publishChallenge(id);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Changer le statut d'un défi", description = "Permet notamment de clôturer (CLOSED) ou rouvrir (PUBLISHED) un défi")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Statut mis à jour",
+                    content = @Content(schema = @Schema(implementation = ChallengeResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Défi introuvable")
+    })
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ChallengeResponse> updateChallengeStatus(
+            @PathVariable UUID id,
+            @RequestParam ChallengeStatus status
+    ) {
+        ChallengeResponse response = challengeService.updateChallengeStatus(id, status);
         return ResponseEntity.ok(response);
     }
 

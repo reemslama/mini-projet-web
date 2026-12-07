@@ -75,6 +75,10 @@ class ChallengeServiceTests {
 
         // Une deuxième publication doit lever un conflit
         assertThrows(ConflictException.class, () -> challengeService.publishChallenge(created.getId()));
+
+        // Changement de statut vers CLOSED
+        ChallengeResponse closed = challengeService.updateChallengeStatus(created.getId(), ChallengeStatus.CLOSED);
+        assertEquals(ChallengeStatus.CLOSED, closed.getStatus());
     }
 
     @Test

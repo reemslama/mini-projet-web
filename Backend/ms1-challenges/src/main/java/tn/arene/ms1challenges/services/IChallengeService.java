@@ -31,6 +31,9 @@ public interface IChallengeService {
     // Publish a challenge
     ChallengeResponse publishChallenge(UUID id);
 
+    // Update challenge status (e.g. PUBLISHED, CLOSED, CANCELLED)
+    ChallengeResponse updateChallengeStatus(UUID id, ChallengeStatus status);
+
     // Retrieve acceptance criteria
     List<AcceptanceCriterionDto> getAcceptanceCriteria(UUID id);
 

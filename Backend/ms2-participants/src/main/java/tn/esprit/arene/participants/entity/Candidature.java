@@ -53,8 +53,10 @@ public class Candidature {
 
     @PrePersist
     void onCreate() {
-        this.dateCandidature = LocalDateTime.now();
-        this.dateMiseAJour = this.dateCandidature;
+        if (this.dateCandidature == null) {
+            this.dateCandidature = LocalDateTime.now();
+        }
+        this.dateMiseAJour = LocalDateTime.now();
     }
 
     @PreUpdate
