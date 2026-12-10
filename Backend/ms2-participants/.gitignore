@@ -2,3 +2,5 @@ target/
 .idea/
 *.iml
 .vscode/
+src/main/resources/application-local.properties
+*.log

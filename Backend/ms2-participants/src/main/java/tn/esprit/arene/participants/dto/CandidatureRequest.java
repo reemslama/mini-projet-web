@@ -15,4 +15,4 @@ public record CandidatureRequest(
         UUID equipeId,
         @NotBlank @Size(max = 1000) String motivation,
         LocalDateTime dateCandidature
-) {}
+) {}

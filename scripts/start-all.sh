@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch all backend services of the Arène project.
 #   Eureka peer1 (8761) and peer2 (8762)
-#   API Gateway (8080 or $GATEWAY_PORT)
+#   API Gateway (8090 or $GATEWAY_PORT)
 #   MS1 Challenges (8081, 8091), MS2 Participants (8082, 8092)
 #   MS4 Evaluation (8084, 8087)
 #   MS3 Soumission (8083, 8093)
@@ -14,7 +14,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOG_DIR="$SCRIPT_DIR/logs"
 RUN_DIR="$SCRIPT_DIR/run"
 MS2_DIR="$REPO_ROOT/Backend/ms2-participants"
-GATEWAY_PORT="${GATEWAY_PORT:-8080}"
+GATEWAY_PORT="${GATEWAY_PORT:-8090}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
 SKIP_DB=0
 

@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ScriptRoot = $PSScriptRoot
 $Root = Split-Path -Parent $ScriptRoot
-$GatewayPort = 8080
+$GatewayPort = 8090
 if ($env:GATEWAY_PORT) { $GatewayPort = [int]$env:GATEWAY_PORT }
 $LogDir = Join-Path $ScriptRoot 'logs'
 $RunDir = Join-Path $ScriptRoot 'run'

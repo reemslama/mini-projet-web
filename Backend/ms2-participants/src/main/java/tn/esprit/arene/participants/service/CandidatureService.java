@@ -1,5 +1,6 @@
 package tn.esprit.arene.participants.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,7 @@ import tn.esprit.arene.participants.entity.Candidature;
 import tn.esprit.arene.participants.entity.Equipe;
 import tn.esprit.arene.participants.entity.TypeCandidature;
 import tn.esprit.arene.participants.entity.Utilisateur;
+import tn.esprit.arene.participants.events.Events;
 import tn.esprit.arene.participants.exception.ResourceNotFoundException;
 import tn.esprit.arene.participants.repository.CandidatureRepository;
 import tn.esprit.arene.participants.repository.EquipeRepository;
@@ -30,17 +32,21 @@ public class CandidatureService {
     private final UtilisateurRepository utilisateurRepository;
     private final EquipeRepository equipeRepository;
     private final ChallengeClient challengeClient;
+    private final ApplicationEventPublisher events;
 
     public CandidatureService(CandidatureRepository candidatureRepository,
                               UtilisateurRepository utilisateurRepository,
                               EquipeRepository equipeRepository,
-                              ChallengeClient challengeClient) {
+                              ChallengeClient challengeClient,
+                              ApplicationEventPublisher events) {
         this.candidatureRepository = candidatureRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.equipeRepository = equipeRepository;
         this.challengeClient = challengeClient;
+        this.events = events;
     }
 
+    /** S1 (synchrone, MS1) + A1 (asynchrone, publie application.registered après le commit). */
     public Candidature creer(CandidatureRequest req) {
         // R1: participant exists (local) -> 404
         Utilisateur deposant = utilisateurRepository.findById(req.deposantId())
@@ -49,10 +55,13 @@ public class CandidatureService {
         // R2: challenge exists (Feign call to MS1) -> 404 via RemoteErrorHandler
         ChallengeDto defi = challengeClient.findById(req.challengeId());
 
-        // R3: challenge open -> 409
+        // R3: challenge open and deadline not passed -> 409
         if (!"PUBLISHED".equals(defi.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Le défi n'accepte pas de candidatures (statut : " + defi.status() + ")");
+        }
+        if (defi.deadline() != null && defi.deadline().isBefore(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La date limite du défi est dépassée");
         }
 
         TypeCandidature type = req.type() != null ? req.type() : TypeCandidature.SOLO;
@@ -64,6 +73,11 @@ public class CandidatureService {
             }
             equipe = equipeRepository.findById(req.equipeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Équipe introuvable : " + req.equipeId()));
+            // R3bis: only a member of the team can apply on its behalf -> 409
+            if (!equipe.contient(deposant.getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Le déposant n'est pas membre de l'équipe " + equipe.getNom());
+            }
         }
 
         // R4: one application per challenge -> 409
@@ -83,8 +97,17 @@ public class CandidatureService {
         c.setDeposant(deposant);
         c.setEquipe(equipe);
         c.setMotivation(req.motivation());
-        c.setDateCandidature(req.dateCandidature());   // null -> set by @PrePersist
-        return candidatureRepository.save(c);
+        if (req.dateCandidature() != null) c.setDateCandidature(req.dateCandidature());
+
+        Candidature saved = candidatureRepository.save(c);
+
+        // A1: the event is relayed to RabbitMQ only AFTER the DB commit (see EventRelay)
+        events.publishEvent(new Events.ApplicationRegistered(
+                saved.getId(), saved.getChallengeId(),
+                type == TypeCandidature.EQUIPE ? "TEAM" : "DEVELOPER",
+                equipe != null ? equipe.getId() : deposant.getId(),
+                LocalDateTime.now()));
+        return saved;
     }
 
     @Transactional(readOnly = true)

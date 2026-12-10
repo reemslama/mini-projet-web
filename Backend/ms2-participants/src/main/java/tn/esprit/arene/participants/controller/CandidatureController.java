@@ -51,4 +51,4 @@ public class CandidatureController {
         service.supprimer(id);
         return ResponseEntity.noContent().build();
     }
-}
+}
