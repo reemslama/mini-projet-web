@@ -147,17 +147,17 @@ export const routes: Routes = [
   },
   {
     path: 'forbidden',
-    title: 'Access denied | ARÈNE',
+    title: '403 · Access denied | ARÈNE',
     loadComponent: () => import('@/features/system/forbidden/forbidden').then(m => m.ForbiddenComponent),
   },
   {
     path: '500',
-    title: 'Server error | ARÈNE',
+    title: '500 · Server error | ARÈNE',
     loadComponent: () => import('@/features/system/server-error/server-error').then(m => m.ServerErrorComponent),
   },
   {
     path: '**',
-    title: 'Page not found | ARÈNE',
+    title: '404 · Page not found | ARÈNE',
     loadComponent: () => import('@/features/system/not-found/not-found').then(m => m.NotFoundComponent),
   },
 ];

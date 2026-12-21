@@ -142,6 +142,7 @@ This specification defines the visual foundation. Component behavior and applica
 | Primary pressed | `colors.primary-pressed` | `#5b21b6` | Pressed state for primary actions |
 | Secondary | `colors.secondary` | `#ec4899` | Secondary highlights, selected tags and decorative emphasis |
 | On secondary | `colors.on-secondary` | `#ffffff` | Text and icons on secondary backgrounds |
+| Secondary text | `colors.secondary-text` | `#9d174d` | Pink text on light surfaces (7.22:1 contrast) |
 | Accent | `colors.accent` | `#fbbf24` | Deadlines, awards and limited high-attention highlights |
 | On accent | `colors.on-accent` | `#1e1b2e` | Text and icons on amber backgrounds |
 
@@ -168,6 +169,7 @@ This specification defines the visual foundation. Component behavior and applica
 | Success | `colors.success` | `#15803d` | Successful submissions and completed tasks |
 | Warning | `colors.warning` | `#b45309` | Approaching deadlines and attention-needed states |
 | Error | `colors.error` | `#dc2626` | Validation errors and destructive states |
+| Error text | `colors.error-text` | `#b91c1c` | Error copy on light surfaces (5.89:1 contrast) |
 | Info | `colors.info` | `#0369a1` | Informational messages and neutral updates |
 
 Status colors communicate meaning and must not be substituted with brand colors. Pair status color with text or an icon; do not rely on color alone.

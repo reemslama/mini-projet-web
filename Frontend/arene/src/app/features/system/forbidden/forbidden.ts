@@ -1,21 +1,25 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@/shared/components/button';
-import { PageHeaderComponent } from '@/shared/ui';
+import { UiButtonComponent } from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-forbidden',
   standalone: true,
-  imports: [RouterLink, ZardButtonComponent, PageHeaderComponent],
+  imports: [RouterLink, UiButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="arena-container py-16">
-      <app-page-header
-        title="Access denied"
-        description="You do not have permission to view this page."
-      />
-      <a z-button routerLink="/">Back to home</a>
+    <main
+      class="arena-container flex min-h-[70vh] flex-col items-center justify-center py-16 text-center"
+      aria-labelledby="forbidden-title"
+    >
+      <p class="font-mono text-5xl font-bold tracking-tight text-primary" aria-hidden="true">403</p>
+      <h1 id="forbidden-title" class="mt-4 text-xl font-semibold text-foreground">Access denied</h1>
+      <p class="mt-2 text-sm text-muted-foreground">You do not have permission for this page.</p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a uiButton routerLink="/challenges">Back to challenges</a>
+        <a uiButton variant="secondary" routerLink="/">Go home</a>
+      </div>
     </main>
   `,
 })

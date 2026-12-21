@@ -1,28 +1,39 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { firstValueFrom } from 'rxjs';
+import {
+  COMPANY_APPLICATIONS,
+  COMPANY_CHALLENGES,
+} from '@/core/data/arena-fixtures';
+import {
+  UiBadgeComponent,
+  UiButtonComponent,
+  UiCardComponent,
+  UiDialogComponent,
+  UiMetricComponent,
+  UiMetricRailComponent,
+  UiNoticeComponent,
+  UiTableComponent,
+  type UiNoticeTone,
+} from '@/shared/ui/kit';
 
-import { ChallengesApi, type Challenge } from '@/api-clients/ms1-challenges';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
-import { ZardButtonComponent } from '@/shared/components/button';
-import { EmptyStateComponent } from '@/shared/ui/empty-state/empty-state';
-import { ErrorStateComponent } from '@/shared/ui/error-state/error-state';
-import { PageHeaderComponent } from '@/shared/ui/page-header/page-header';
-import { StatusBadgeComponent } from '@/shared/ui/status-badge/status-badge';
+type ApplicationStatus = 'pending' | 'accepted' | 'rejected';
 
-function toApiError(error: unknown): ApiError {
-  if (typeof error === 'object' && error !== null && 'status' in error && 'message' in error) {
-    const candidate = error as Partial<ApiError>;
-    if (typeof candidate.status === 'number' && typeof candidate.message === 'string') {
-      return { status: candidate.status, message: candidate.message };
-    }
-  }
+interface ApplicationRow {
+  readonly applicant: string;
+  readonly detail: string;
+  readonly status: ApplicationStatus;
+}
 
-  return {
-    status: 0,
-    message: error instanceof Error ? error.message : 'The challenge list could not be loaded.',
-  };
+interface Decision {
+  readonly index: number;
+  readonly action: 'accept' | 'reject';
+}
+
+interface DashboardNotice {
+  readonly text: string;
+  readonly tone: UiNoticeTone;
 }
 
 @Component({
@@ -30,157 +41,240 @@ function toApiError(error: unknown): ApiError {
   standalone: true,
   imports: [
     RouterLink,
-    ZardButtonComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PageHeaderComponent,
-    StatusBadgeComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCardComponent,
+    UiDialogComponent,
+    UiMetricComponent,
+    UiMetricRailComponent,
+    UiNoticeComponent,
+    UiTableComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header
-      title="Company dashboard"
-      description="Create drafts, publish challenges and follow submissions."
-    >
-      <a actions z-button [routerLink]="['/company/challenges/new']">New challenge</a>
-    </app-page-header>
+    <header class="mb-5 flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-bold tracking-tight text-foreground">Company dashboard</h1>
+        <p class="mt-1 text-sm text-muted-foreground">Decisions waiting on you.</p>
+      </div>
+      <a uiButton variant="primary" routerLink="/company/challenges/new">Create challenge</a>
+    </header>
 
-    <div
-      role="note"
-      class="arena-surface mb-5 border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground"
-    >
-      <p class="font-medium text-foreground">Contract gap: no company profile lookup</p>
-      @if (enterpriseId()) {
-        <p class="mt-1">
-          Filtering by <span class="arena-mono">{{ enterpriseId() }}</span> happens in the browser
-          only. The list endpoint has no enterpriseId filter, so this view is not server scoped.
-        </p>
-      } @else {
-        <p class="mt-1">
-          No enterpriseId was supplied in the URL. The contract has no company profile endpoint, so
-          the unfiltered challenge catalogue is shown. Add ?enterpriseId=your-company-uuid to filter
-          this view in the browser.
-        </p>
-      }
+    @if (notice(); as currentNotice) {
+      <div class="mb-4">
+        <ui-notice [tone]="currentNotice.tone">{{ currentNotice.text }}</ui-notice>
+      </div>
+    }
+
+    <div class="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div class="min-w-0 lg:col-span-7">
+        <ui-card>
+          <div class="mb-1 flex items-baseline justify-between gap-3">
+            <h2 class="text-base font-semibold text-foreground">Applications to decide</h2>
+            <span class="text-xs text-muted-foreground">3 newest</span>
+          </div>
+          <ul class="divide-y divide-border-subtle">
+            @for (row of applications(); track row.applicant; let i = $index) {
+              <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-foreground">{{ row.applicant }}</p>
+                  <p class="text-xs text-muted-foreground">{{ row.detail }}</p>
+                </div>
+                @switch (row.status) {
+                  @case ('pending') {
+                    <div class="flex shrink-0 items-center gap-3">
+                      <button
+                        uiButton
+                        variant="link"
+                        size="sm"
+                        type="button"
+                        (click)="openDecision(i, 'accept')"
+                      >
+                        Accept
+                      </button>
+                      <button
+                        uiButton
+                        variant="link"
+                        size="sm"
+                        type="button"
+                        class="text-secondary-text!"
+                        (click)="openDecision(i, 'reject')"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  }
+                  @case ('accepted') {
+                    <ui-badge tone="green">ACCEPTED</ui-badge>
+                  }
+                  @case ('rejected') {
+                    <ui-badge tone="red">REJECTED</ui-badge>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </ui-card>
+      </div>
+
+      <div class="min-w-0 lg:col-span-5">
+        <ui-metric-rail class="[&>div]:grid-cols-2">
+          <ui-metric value="05" label="Active challenges" tone="primary" />
+          <ui-metric value="23" label="Pending applications" />
+          <ui-metric value="11" label="To review" />
+          <ui-metric value="€18k" label="Committed prizes" />
+        </ui-metric-rail>
+      </div>
     </div>
 
-    @switch (state()) {
-      @case ('loading') {
-        <div
-          role="status"
-          class="arena-surface border px-4 py-8 text-center text-sm text-muted-foreground"
-        >
-          Loading challenges...
-        </div>
-      }
-      @case ('error') {
-        <app-error-state [error]="error()" (retry)="load()" />
-      }
-      @case ('empty') {
-        <app-empty-state
-          title="No challenges to show"
-          message="Create a first draft or change the enterpriseId query parameter."
-          actionLabel="Create a challenge"
-          (action)="create()"
-        />
-      }
-      @case ('success') {
-        <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          @for (challenge of visibleChallenges(); track challenge.id ?? $index) {
-            <li class="arena-surface flex h-full flex-col gap-4 border p-4">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <h2 class="font-heading truncate text-base font-semibold">
-                    {{ challenge.title }}
-                  </h2>
-                  <p class="arena-mono mt-1 truncate text-xs text-muted-foreground">
-                    {{ challenge.enterpriseId }}
-                  </p>
-                </div>
-                <app-status-badge kind="challenge" [value]="challenge.status ?? 'DRAFT'" />
-              </div>
-
-              <p class="line-clamp-3 text-sm text-muted-foreground">{{ challenge.description }}</p>
-
-              @let tags = challenge.tags ?? [];
-              @if (tags.length) {
-                <ul class="flex flex-wrap gap-1.5" aria-label="Challenge tags">
-                  @for (tag of tags; track tag) {
-                    <li class="arena-surface border px-2 py-0.5 text-xs text-muted-foreground">
-                      {{ tag }}
-                    </li>
-                  }
-                </ul>
-              }
-
-              <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                @if (challenge.status === 'DRAFT') {
-                  <a
-                    z-button
-                    zType="outline"
-                    zSize="sm"
-                    [routerLink]="['/company/challenges', challenge.id, 'edit']"
-                  >
-                    Edit
-                  </a>
-                }
-                <a
-                  z-button
-                  zType="ghost"
-                  zSize="sm"
-                  [routerLink]="['/company/monitoring']"
-                  [queryParams]="{ challengeId: challenge.id }"
-                >
-                  Monitoring
-                </a>
-              </div>
-            </li>
+    <div
+      id="challenges"
+      class="mt-4 scroll-mt-6 rounded-xl"
+      [class.ring-2]="view() === 'challenges'"
+      [class.ring-primary]="view() === 'challenges'"
+      [class.ring-offset-2]="view() === 'challenges'"
+    >
+      <ui-card [padded]="false">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <h2 class="text-base font-semibold text-foreground">My challenges</h2>
+          @if (view() === 'challenges') {
+            <ui-badge tone="violet">Focused from sidebar</ui-badge>
           }
-        </ul>
-      }
-    }
+        </div>
+        <ui-table caption="My challenges">
+          <thead>
+            <tr>
+              <th scope="col">Challenge</th>
+              <th scope="col">Status</th>
+              <th scope="col">Apps</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (challenge of challenges; track challenge.id) {
+              <tr>
+                <td class="font-medium text-foreground">{{ challenge.title }}</td>
+                <td>
+                  <ui-badge [tone]="challenge.tone">{{ challenge.status }}</ui-badge>
+                </td>
+                <td class="font-mono">{{ challenge.applications }}</td>
+                <td>
+                  @if (challenge.status === 'Draft') {
+                    <a
+                      uiButton
+                      variant="link"
+                      size="sm"
+                      [routerLink]="['/company/challenges', challenge.id, 'edit']"
+                    >
+                      Edit
+                    </a>
+                  } @else {
+                    <a
+                      uiButton
+                      variant="link"
+                      size="sm"
+                      [routerLink]="['/company/monitoring']"
+                      [queryParams]="{ challenge: challenge.id }"
+                    >
+                      Monitoring
+                    </a>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </ui-table>
+      </ui-card>
+    </div>
+
+    <ui-dialog
+      [open]="decisionOpen()"
+      (openChange)="decisionOpen.set($event)"
+      [title]="decisionTitle()"
+      [description]="decisionDescription()"
+      [confirmLabel]="decisionConfirmLabel()"
+      [tone]="decision()?.action === 'reject' ? 'danger' : 'primary'"
+      (confirmed)="confirmDecision()"
+      (cancelled)="cancelDecision()"
+    />
   `,
 })
 export class CompanyDashboardComponent {
-  private readonly api = inject(ChallengesApi);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  readonly state = signal<ViewState>('loading');
-  readonly error = signal<ApiError | null>(null);
-  readonly challenges = signal<Challenge[]>([]);
-  readonly enterpriseId = signal<string | null>(
-    this.route.snapshot.queryParamMap.get('enterpriseId'),
+  readonly challenges = COMPANY_CHALLENGES;
+  readonly view = signal<'overview' | 'challenges'>('overview');
+  readonly applications = signal<readonly ApplicationRow[]>(
+    COMPANY_APPLICATIONS.map(row => ({ ...row })),
   );
+  readonly decision = signal<Decision | null>(null);
+  readonly decisionOpen = signal(false);
+  readonly notice = signal<DashboardNotice | null>(null);
 
-  readonly visibleChallenges = computed(() => {
-    const enterpriseId = this.enterpriseId();
-    const challenges = this.challenges();
-    return enterpriseId
-      ? challenges.filter((challenge) => challenge.enterpriseId === enterpriseId)
-      : challenges;
+  readonly decisionTitle = computed(() => {
+    const row = this.decisionRow();
+    const decision = this.decision();
+    if (!row || !decision) {
+      return '';
+    }
+    return `${decision.action === 'accept' ? 'Accept' : 'Reject'} ${row.applicant}?`;
   });
 
-  constructor() {
-    void this.load();
-  }
-
-  async load(): Promise<void> {
-    this.state.set('loading');
-    this.error.set(null);
-
-    try {
-      const page = await firstValueFrom(this.api.list());
-      this.challenges.set(page.content);
-      this.state.set(this.visibleChallenges().length ? 'success' : 'empty');
-    } catch (unknownError) {
-      this.error.set(toApiError(unknownError));
-      this.challenges.set([]);
-      this.state.set('error');
+  readonly decisionDescription = computed(() => {
+    const row = this.decisionRow();
+    const decision = this.decision();
+    if (!row || !decision) {
+      return '';
     }
+    const challenge = row.detail.split(' · ')[0] ?? row.detail;
+    return decision.action === 'accept'
+      ? `${row.applicant} will be accepted for ${challenge} and can start submitting.`
+      : `${row.applicant} will be rejected for ${challenge}. This decision is recorded on the application.`;
+  });
+
+  readonly decisionConfirmLabel = computed(() =>
+    this.decision()?.action === 'reject' ? 'Reject' : 'Accept',
+  );
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.view.set(params.get('view') === 'challenges' ? 'challenges' : 'overview');
+    });
   }
 
-  create(): void {
-    void this.router.navigate(['/company/challenges/new']);
+  private readonly decisionRow = computed(() => {
+    const decision = this.decision();
+    return decision ? this.applications()[decision.index] : undefined;
+  });
+
+  openDecision(index: number, action: 'accept' | 'reject'): void {
+    this.decision.set({ index, action });
+    this.decisionOpen.set(true);
+  }
+
+  cancelDecision(): void {
+    this.decision.set(null);
+  }
+
+  confirmDecision(): void {
+    const decision = this.decision();
+    const row = this.decisionRow();
+    if (!decision || !row) {
+      this.decision.set(null);
+      return;
+    }
+
+    const status: ApplicationStatus = decision.action === 'accept' ? 'accepted' : 'rejected';
+    this.applications.update(rows =>
+      rows.map((current, index) => (index === decision.index ? { ...current, status } : current)),
+    );
+
+    const challenge = row.detail.split(' · ')[0] ?? row.detail;
+    this.notice.set(
+      decision.action === 'accept'
+        ? { text: `${row.applicant} accepted for ${challenge}.`, tone: 'success' }
+        : { text: `${row.applicant} rejected for ${challenge}.`, tone: 'neutral' },
+    );
+    this.decision.set(null);
   }
 }
