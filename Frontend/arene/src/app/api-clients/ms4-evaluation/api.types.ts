@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/experts": {
+    "/experts/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -27,7 +27,7 @@ export interface paths {
                 };
             };
             responses: {
-                201: {
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -43,22 +43,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/challenges/{challengeId}/jury": {
+    "/experts/getAll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les experts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expert"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experts/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                challengeId: string;
+                id: string;
             };
             cookie?: never;
         };
-        /** Lire le jury d'un défi */
+        /** Consulter un expert */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    challengeId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -69,114 +104,134 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Jury"];
+                        "application/json": components["schemas"]["Expert"];
                     };
+                };
+                /** @description Introuvable */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
         put?: never;
-        /** Constituer le jury d'un défi */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    challengeId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        expertIds: string[];
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Jury"];
-                    };
-                };
-            };
-        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rubrics": {
+    "/experts/update/{id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Grilles d'un défi */
-        get: {
-            parameters: {
-                query: {
-                    challengeId: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
+            path: {
+                id: string;
             };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Rubric"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Créer une grille pondérée */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RubricCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Rubric"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/evaluations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         get?: never;
+        /** Mettre à jour un expert */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpertCreate"];
+                };
+            };
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expert"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experts/delete/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer un expert */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprimé */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister toutes les évaluations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Evaluation"][];
+                    };
+                };
+            };
+        };
         put?: never;
         /** Noter une soumission (experts) */
         post: {
@@ -200,7 +255,14 @@ export interface paths {
                         "application/json": components["schemas"]["Evaluation"];
                     };
                 };
-                /** @description Soumission non retenue (verdict != PASS) */
+                /** @description Critères manquants ou invalides */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Soumission déjà évaluée par cet expert ou grille incohérente */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -215,11 +277,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/challenges/{challengeId}/leaderboard": {
+    "/evaluations/rubrics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        /** Grille d'un défi */
+        get: {
+            parameters: {
+                query: {
+                    challengeId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Rubric"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Créer une grille pondérée (somme des poids = 100) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RubricCreate"];
+                };
+            };
+            responses: {
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Rubric"];
+                    };
+                };
+                /** @description Grille invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Une grille existe déjà pour ce défi */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluations/leaderboard/{challengeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challengeId: string;
+            };
             cookie?: never;
         };
         /** Classement d'un défi (moyenne pondérée) */
@@ -252,17 +390,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/challenges/{challengeId}/declare-winners": {
+    "/evaluations/winners/{challengeId}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                challengeId: string;
+            };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Désigner les gagnants (top 3) — émet winners.declared */
-        post: {
+        /** Consulter les gagnants */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -274,6 +412,29 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Winner"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Désigner les gagnants (top 3) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    challengeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -296,6 +457,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Consulter une évaluation */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Evaluation"];
+                    };
+                };
+                /** @description Introuvable */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Modifier le commentaire / la date d'une évaluation */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EvaluationUpdate"];
+                };
+            };
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Evaluation"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Supprimer une évaluation */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprimée */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluations/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Évaluation enrichie (soumission + défi via OpenFeign) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            evaluation?: components["schemas"]["Evaluation"];
+                            submission?: components["schemas"]["SubmissionDTO"];
+                            challenge?: components["schemas"]["ChallengeDTO"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -309,51 +604,80 @@ export interface components {
             /** Format: uuid */
             id?: string;
         };
-        Jury: {
+        RubricCriterionInput: {
+            label: string;
+            /**
+             * Format: double
+             * @description Poids en pourcentage (somme = 100)
+             */
+            weight: number;
+            /** Format: double */
+            maxScore: number;
+        };
+        RubricCriterion: components["schemas"]["RubricCriterionInput"] & {
             /** Format: uuid */
-            challengeId?: string;
-            expertIds?: string[];
+            id?: string;
         };
         RubricCreate: {
             /** Format: uuid */
             challengeId: string;
             name: string;
-            criteria: {
-                label: string;
-                /** Format: double */
-                weight: number;
-                /**
-                 * Format: double
-                 * @default 10
-                 */
-                maxScore: number;
-            }[];
+            criteria: components["schemas"]["RubricCriterionInput"][];
         };
-        Rubric: components["schemas"]["RubricCreate"] & {
+        Rubric: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            challengeId?: string;
+            name?: string;
+            criteria?: components["schemas"]["RubricCriterion"][];
+        };
+        ScoreInput: {
+            criterionLabel: string;
+            /** Format: double */
+            score: number;
+        };
+        Score: components["schemas"]["ScoreInput"] & {
             /** Format: uuid */
             id?: string;
         };
         EvaluationCreate: {
             /** Format: uuid */
             submissionId: string;
-            /** Format: uuid */
-            expertId: string;
-            /** Format: uuid */
-            rubricId: string;
-            scores: {
-                criterionLabel: string;
-                /** Format: double */
-                score: number;
-            }[];
             comment?: string;
+            /** Format: date-time */
+            evaluatedAt?: string;
+            expert: {
+                /** Format: uuid */
+                id: string;
+            };
+            rubric: {
+                /** Format: uuid */
+                id: string;
+            };
+            scores: components["schemas"]["ScoreInput"][];
         };
-        Evaluation: components["schemas"]["EvaluationCreate"] & {
+        EvaluationUpdate: {
+            comment?: string;
+            /** Format: date-time */
+            evaluatedAt?: string;
+        };
+        Evaluation: {
             /** Format: uuid */
             id?: string;
-            /** Format: double */
+            /** Format: uuid */
+            submissionId?: string;
+            comment?: string;
+            /**
+             * Format: double
+             * @description Note pondérée sur 100
+             */
             weightedScore?: number;
             /** Format: date-time */
             evaluatedAt?: string;
+            expert?: components["schemas"]["Expert"];
+            rubric?: components["schemas"]["Rubric"];
+            scores?: components["schemas"]["Score"][];
         };
         LeaderboardEntry: {
             rank?: number;
@@ -366,15 +690,49 @@ export interface components {
             evaluationsCount?: number;
         };
         Winner: {
-            rank?: number;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            challengeId?: string;
             /** Format: uuid */
             submissionId?: string;
             /** Format: uuid */
             applicantId?: string;
+            rank?: number;
             /** Format: double */
             score?: number;
             /** Format: double */
             prizeAmount?: number;
+        };
+        SubmissionDTO: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            challengeId?: string;
+            /** Format: uuid */
+            applicantId?: string;
+            repoUrl?: string;
+            branch?: string;
+            status?: string;
+            commitSha?: string | null;
+            /** Format: date-time */
+            submittedAt?: string | null;
+        };
+        ChallengeDTO: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            description?: string;
+            /** Format: uuid */
+            enterpriseId?: string;
+            /** Format: date-time */
+            deadline?: string;
+            tags?: string[];
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            publishedAt?: string | null;
         };
     };
     responses: never;

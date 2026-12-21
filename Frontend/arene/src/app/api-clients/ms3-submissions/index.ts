@@ -13,6 +13,11 @@ export type Submission = components['schemas']['Submission'];
 export type Verdict = components['schemas']['Verdict'];
 export type VerdictResult = NonNullable<components['schemas']['Verdict']['result']>;
 
+export type SubmitParams = {
+  commitSha?: string;
+  deadline?: string;
+};
+
 @Injectable({ providedIn: 'root' })
 export class SubmissionsApi {
   private readonly http = inject(HttpClient);
@@ -32,8 +37,10 @@ export class SubmissionsApi {
     return this.http.get<Submission>(`${this.baseUrl}/${encodeURIComponent(id)}`);
   }
 
-  submit(id: string): Observable<Submission> {
-    return this.http.post<Submission>(`${this.baseUrl}/${encodeURIComponent(id)}/submit`, null);
+  submit(id: string, params: SubmitParams = {}): Observable<Submission> {
+    return this.http.post<Submission>(`${this.baseUrl}/${encodeURIComponent(id)}/submit`, null, {
+      params: toHttpParams({ commitSha: params.commitSha, deadline: params.deadline }),
+    });
   }
 
   getVerdict(id: string): Observable<Verdict> {

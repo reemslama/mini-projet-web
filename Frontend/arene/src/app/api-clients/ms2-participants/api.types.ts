@@ -4,16 +4,35 @@
  */
 
 export interface paths {
-    "/api/developers": {
+    "/api/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Lister les utilisateurs */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Utilisateur"][];
+                    };
+                };
+            };
+        };
         put?: never;
-        /** Créer un profil développeur (idempotent sur keycloakId) */
+        /** Créer un profil développeur */
         post: {
             parameters: {
                 query?: never;
@@ -23,7 +42,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DeveloperCreate"];
+                    "application/json": components["schemas"]["UtilisateurCreate"];
                 };
             };
             responses: {
@@ -32,10 +51,198 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Developer"];
+                        "application/json": components["schemas"]["Utilisateur"];
                     };
                 };
-                /** @description Profil déjà existant */
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Consulter un utilisateur */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Utilisateur"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /** Modifier un utilisateur */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UtilisateurCreate"];
+                };
+            };
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Utilisateur"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Supprimer un utilisateur */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprimé */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Équipes dont l'utilisateur est membre */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Equipe"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les candidatures (filtres optionnels challengeId, deposantId, equipeId) */
+        get: {
+            parameters: {
+                query?: {
+                    challengeId?: string;
+                    deposantId?: string;
+                    equipeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Candidature"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Postuler à un défi */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CandidatureCreate"];
+                };
+            };
+            responses: {
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Candidature"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                /** @description Déjà candidat ou défi clos */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -50,14 +257,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/developers/{id}": {
+    "/api/applications/{id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        /** Profil développeur */
+        /** Consulter une candidature */
         get: {
             parameters: {
                 query?: never;
@@ -74,11 +283,54 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Developer"];
+                        "application/json": components["schemas"]["Candidature"];
                     };
                 };
-                /** @description Introuvable */
-                404: {
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /** Modifier la motivation, la date ou le statut d'une candidature */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CandidatureUpdate"];
+                };
+            };
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Candidature"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        post?: never;
+        /** Retirer / supprimer une candidature */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprimée */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -86,85 +338,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/teams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Créer une équipe */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TeamCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Team"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/teams/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Détail d'une équipe */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Team"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -196,13 +369,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Application"][];
+                        "application/json": components["schemas"]["Candidature"][];
                     };
                 };
             };
         };
         put?: never;
-        /** S'inscrire à un défi (déclenche application.registered) */
+        /** Postuler à un défi via son URI hiérarchique */
         post: {
             parameters: {
                 query?: never;
@@ -214,7 +387,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ApplicationCreate"];
+                    "application/json": components["schemas"]["CandidatureCreate"];
                 };
             };
             responses: {
@@ -223,15 +396,8 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Application"];
+                        "application/json": components["schemas"]["Candidature"];
                     };
-                };
-                /** @description Déjà inscrit ou défi clos */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -245,50 +411,127 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DeveloperCreate: {
-            keycloakId: string;
-            displayName: string;
+        /** @enum {string} */
+        Niveau: "DEBUTANT" | "JUNIOR" | "INTERMEDIAIRE" | "SENIOR" | "EXPERT";
+        /** @enum {string} */
+        StatutCompte: "ACTIF" | "VERIFIE" | "SUSPENDU";
+        /** @enum {string} */
+        TypeCandidature: "SOLO" | "EQUIPE";
+        /** @enum {string} */
+        StatutCandidature: "EN_ATTENTE" | "VALIDEE" | "REJETEE" | "VERIFIEE" | "GAGNANTE";
+        UtilisateurCreate: {
+            prenom: string;
+            nom: string;
             /** Format: email */
-            email?: string;
-            skills?: string[];
+            email: string;
+            pseudo: string;
+            githubUsername?: string;
+            telephone?: string;
+            pays?: string;
+            ville?: string;
+            bio?: string;
+            niveau?: components["schemas"]["Niveau"];
+            competences?: string[];
+            disponible?: boolean;
         };
-        Developer: components["schemas"]["DeveloperCreate"] & {
+        Utilisateur: components["schemas"]["UtilisateurCreate"] & {
             /** Format: uuid */
             id?: string;
+            nomComplet?: string;
+            statut?: components["schemas"]["StatutCompte"];
             /** Format: date-time */
-            createdAt?: string;
+            dateInscription?: string;
         };
-        TeamCreate: {
-            name: string;
+        MembreEquipe: {
+            /** Format: uuid */
+            id?: string;
+            utilisateur?: components["schemas"]["Utilisateur"];
+            /** @enum {string} */
+            role?: "CHEF" | "MEMBRE";
+            /** Format: date-time */
+            dateAdhesion?: string;
+        };
+        Equipe: {
+            /** Format: uuid */
+            id?: string;
+            nom?: string;
+            description?: string;
+            tailleMax?: number;
+            chef?: components["schemas"]["Utilisateur"];
+            membres?: components["schemas"]["MembreEquipe"][];
+            /** Format: date-time */
+            dateCreation?: string;
+        };
+        CandidatureCreate: {
             /**
              * Format: uuid
-             * @description developerId du chef d'équipe
+             * @description Requis hors route scopée /api/challenges/{challengeId}/applications
              */
-            ownerId: string;
-            memberIds?: string[];
-        };
-        Team: components["schemas"]["TeamCreate"] & {
+            challengeId?: string;
+            type: components["schemas"]["TypeCandidature"];
             /** Format: uuid */
-            id?: string;
-        };
-        ApplicationCreate: {
-            /** @enum {string} */
-            applicantType: "DEVELOPER" | "TEAM";
+            deposantId: string;
             /** Format: uuid */
-            applicantId: string;
+            equipeId?: string;
+            motivation: string;
+            /** Format: date */
+            applicationDate?: string;
         };
-        Application: components["schemas"]["ApplicationCreate"] & {
+        CandidatureUpdate: {
+            motivation?: string;
+            /** Format: date */
+            applicationDate?: string;
+            statut?: components["schemas"]["StatutCandidature"];
+        };
+        Candidature: {
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
             challengeId?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+            type?: components["schemas"]["TypeCandidature"];
+            /** Format: uuid */
+            deposantId?: string;
+            deposantNomComplet?: string;
+            /** Format: uuid */
+            equipeId?: string;
+            equipeNom?: string;
+            statut?: components["schemas"]["StatutCandidature"];
+            motivation?: string;
             /** Format: date-time */
-            registeredAt?: string;
+            dateCandidature?: string;
+            /** Format: date-time */
+            dateMiseAJour?: string;
+        };
+        ErrorResponse: {
+            /** Format: date-time */
+            timestamp?: string;
+            status?: number;
+            error?: string;
+            message?: string;
+            path?: string;
+            details?: string[];
         };
     };
-    responses: never;
+    responses: {
+        /** @description Requête invalide */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Ressource introuvable */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;

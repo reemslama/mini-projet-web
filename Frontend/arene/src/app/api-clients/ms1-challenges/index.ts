@@ -65,8 +65,18 @@ export class ChallengesApi {
     return this.http.put<Challenge>(`${this.baseUrl}/${encodeURIComponent(id)}`, body);
   }
 
+  remove(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${encodeURIComponent(id)}`);
+  }
+
   publish(id: string): Observable<Challenge> {
     return this.http.post<Challenge>(`${this.baseUrl}/${encodeURIComponent(id)}/publish`, null);
+  }
+
+  setStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
+    return this.http.patch<Challenge>(`${this.baseUrl}/${encodeURIComponent(id)}/status`, null, {
+      params: toHttpParams({ status }),
+    });
   }
 
   criteria(id: string): Observable<AcceptanceCriterion[]> {

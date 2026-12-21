@@ -121,7 +121,10 @@ export interface paths {
         /** Soumettre définitivement (fige le commit, vérifie la date limite, émet submission.submitted) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    commitSha?: string;
+                    deadline?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
