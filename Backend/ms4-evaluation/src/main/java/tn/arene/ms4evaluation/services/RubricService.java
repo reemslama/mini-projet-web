@@ -12,12 +12,21 @@ import tn.arene.ms4evaluation.entities.RubricCriterion;
 import tn.arene.ms4evaluation.feignClient.ChallengeClient;
 import tn.arene.ms4evaluation.repositories.RubricRepository;
 
+import java.util.List;
+import java.util.UUID;
+
 @Service
 @RequiredArgsConstructor
 public class RubricService {
 
     private final RubricRepository rubricRepository;
     private final ChallengeClient challengeClient;
+
+    public List<Rubric> findByChallengeId(UUID challengeId) {
+        return rubricRepository.findByChallengeId(challengeId)
+                .map(List::of)
+                .orElse(List.of());
+    }
 
     public Rubric addRubric(Rubric rubric) {
 

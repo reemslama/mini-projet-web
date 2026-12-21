@@ -167,18 +167,26 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         ReputationProfile: {
+            /**
+             * Format: int64
+             * @description Identifiant technique du profil de réputation
+             */
+            id?: number;
             /** Format: uuid */
             developerId?: string;
+            displayName?: string;
             /** @description Score global agrégé */
             score?: number;
             challengesWon?: number;
             submissionsPassed?: number;
             skills?: string[];
+            badges?: components["schemas"]["Badge"][];
             /** Format: date-time */
             updatedAt?: string;
         };
         Badge: {
-            id?: string;
+            /** Format: int64 */
+            id?: number;
             code?: string;
             label?: string;
             /** Format: date-time */

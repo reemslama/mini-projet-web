@@ -1,13 +1,17 @@
 openapi: 3.0.3
 info:
   title: Arène · MS4 Évaluation
-  version: 1.0.0
-  description: Experts, jury, grilles pondérées, scores, leaderboard, désignation des gagnants.
+  version: 1.1.0
+  description: >
+    Experts, grilles pondérées, évaluations, classement et désignation des gagnants.
+    Réconcilié avec les contrôleurs Spring réellement implémentés : /experts/* et
+    /evaluations/* (sans préfixe /api). La lecture des grilles par défi est exposée
+    via GET /evaluations/rubrics?challengeId=.
 servers:
   - url: http://localhost:8080/ms4
   - url: http://localhost:8084
 paths:
-  /api/experts:
+  /experts/add:
     post:
       tags: [Experts]
       summary: Créer un profil expert
@@ -18,67 +22,70 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ExpertCreate' }
       responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Expert' }
-  /api/challenges/{challengeId}/jury:
-    parameters:
-      - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      tags: [Jury]
-      summary: Constituer le jury d'un défi
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [expertIds]
-              properties:
-                expertIds: { type: array, items: { type: string, format: uuid } }
-      responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Jury' }
-    get:
-      tags: [Jury]
-      summary: Lire le jury d'un défi
-      responses:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Jury' }
-  /api/rubrics:
-    post:
-      tags: [Rubrics]
-      summary: Créer une grille pondérée
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RubricCreate' }
-      responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Rubric' }
+              schema: { $ref: '#/components/schemas/Expert' }
+  /experts/getAll:
     get:
-      tags: [Rubrics]
-      summary: Grilles d'un défi
-      parameters:
-        - { name: challengeId, in: query, required: true, schema: { type: string, format: uuid } }
+      tags: [Experts]
+      summary: Lister les experts
       responses:
         '200':
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Rubric' }
-  /api/evaluations:
+                items: { $ref: '#/components/schemas/Expert' }
+  /experts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Experts]
+      summary: Consulter un expert
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expert' }
+        '404': { description: Introuvable }
+  /experts/update/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Experts]
+      summary: Mettre à jour un expert
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpertCreate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expert' }
+  /experts/delete/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Experts]
+      summary: Supprimer un expert
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Supprimé }
+  /evaluations:
+    get:
+      tags: [Evaluations]
+      summary: Lister toutes les évaluations
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Evaluation' }
     post:
       tags: [Evaluations]
       summary: Noter une soumission (experts)
@@ -93,13 +100,43 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Evaluation' }
-        '409': { description: Soumission non retenue (verdict != PASS) }
-  /api/challenges/{challengeId}/leaderboard:
+        '400': { description: Critères manquants ou invalides }
+        '409': { description: Soumission déjà évaluée par cet expert ou grille incohérente }
+  /evaluations/rubrics:
+    get:
+      tags: [Rubrics]
+      summary: Grille d'un défi
+      parameters:
+        - { name: challengeId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Rubric' }
+    post:
+      tags: [Rubrics]
+      summary: Créer une grille pondérée (somme des poids = 100)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RubricCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rubric' }
+        '400': { description: Grille invalide }
+        '409': { description: Une grille existe déjà pour ce défi }
+  /evaluations/leaderboard/{challengeId}:
+    parameters:
+      - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       tags: [Leaderboard]
       summary: Classement d'un défi (moyenne pondérée)
-      parameters:
-        - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
           content:
@@ -107,13 +144,24 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/LeaderboardEntry' }
-  /api/challenges/{challengeId}/declare-winners:
+  /evaluations/winners/{challengeId}:
+    parameters:
+      - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       tags: [Winners]
-      summary: Désigner les gagnants (top 3) — émet winners.declared
+      summary: Désigner les gagnants (top 3)
       security: [{ bearerAuth: [] }]
-      parameters:
-        - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Winner' }
+        '409': { description: Notation incomplète ou défi déjà clôturé }
+    get:
+      tags: [Winners]
+      summary: Consulter les gagnants
       responses:
         '200':
           content:
@@ -121,7 +169,54 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Winner' }
-        '409': { description: Notation incomplète ou défi déjà clôturé }
+  /evaluations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Evaluations]
+      summary: Consulter une évaluation
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evaluation' }
+        '404': { description: Introuvable }
+    put:
+      tags: [Evaluations]
+      summary: Modifier le commentaire / la date d'une évaluation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvaluationUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evaluation' }
+    delete:
+      tags: [Evaluations]
+      summary: Supprimer une évaluation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Supprimée }
+  /evaluations/{id}/details:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Evaluations]
+      summary: Évaluation enrichie (soumission + défi via OpenFeign)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  evaluation: { $ref: '#/components/schemas/Evaluation' }
+                  submission: { $ref: '#/components/schemas/SubmissionDTO' }
+                  challenge: { $ref: '#/components/schemas/ChallengeDTO' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -139,11 +234,19 @@ components:
         - type: object
           properties:
             id: { type: string, format: uuid }
-    Jury:
+    RubricCriterionInput:
       type: object
+      required: [label, weight, maxScore]
       properties:
-        challengeId: { type: string, format: uuid }
-        expertIds: { type: array, items: { type: string, format: uuid } }
+        label: { type: string }
+        weight: { type: number, format: double, description: "Poids en pourcentage (somme = 100)" }
+        maxScore: { type: number, format: double }
+    RubricCriterion:
+      allOf:
+        - $ref: '#/components/schemas/RubricCriterionInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
     RubricCreate:
       type: object
       required: [challengeId, name, criteria]
@@ -152,43 +255,66 @@ components:
         name: { type: string }
         criteria:
           type: array
-          items:
-            type: object
-            required: [label, weight, maxScore]
-            properties:
-              label: { type: string }
-              weight: { type: number, format: double }
-              maxScore: { type: number, format: double, default: 10 }
+          items: { $ref: '#/components/schemas/RubricCriterionInput' }
     Rubric:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        challengeId: { type: string, format: uuid }
+        name: { type: string }
+        criteria:
+          type: array
+          items: { $ref: '#/components/schemas/RubricCriterion' }
+    ScoreInput:
+      type: object
+      required: [criterionLabel, score]
+      properties:
+        criterionLabel: { type: string }
+        score: { type: number, format: double }
+    Score:
       allOf:
-        - $ref: '#/components/schemas/RubricCreate'
+        - $ref: '#/components/schemas/ScoreInput'
         - type: object
           properties:
             id: { type: string, format: uuid }
     EvaluationCreate:
       type: object
-      required: [submissionId, expertId, rubricId, scores]
+      required: [submissionId, expert, rubric, scores]
       properties:
         submissionId: { type: string, format: uuid }
-        expertId: { type: string, format: uuid }
-        rubricId: { type: string, format: uuid }
-        scores:
-          type: array
-          items:
-            type: object
-            required: [criterionLabel, score]
-            properties:
-              criterionLabel: { type: string }
-              score: { type: number, format: double }
         comment: { type: string }
-    Evaluation:
-      allOf:
-        - $ref: '#/components/schemas/EvaluationCreate'
-        - type: object
+        evaluatedAt: { type: string, format: date-time }
+        expert:
+          type: object
+          required: [id]
           properties:
             id: { type: string, format: uuid }
-            weightedScore: { type: number, format: double }
-            evaluatedAt: { type: string, format: date-time }
+        rubric:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+        scores:
+          type: array
+          items: { $ref: '#/components/schemas/ScoreInput' }
+    EvaluationUpdate:
+      type: object
+      properties:
+        comment: { type: string }
+        evaluatedAt: { type: string, format: date-time }
+    Evaluation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        submissionId: { type: string, format: uuid }
+        comment: { type: string }
+        weightedScore: { type: number, format: double, description: "Note pondérée sur 100" }
+        evaluatedAt: { type: string, format: date-time }
+        expert: { $ref: '#/components/schemas/Expert' }
+        rubric: { $ref: '#/components/schemas/Rubric' }
+        scores:
+          type: array
+          items: { $ref: '#/components/schemas/Score' }
     LeaderboardEntry:
       type: object
       properties:
@@ -200,8 +326,33 @@ components:
     Winner:
       type: object
       properties:
-        rank: { type: integer }
+        id: { type: string, format: uuid }
+        challengeId: { type: string, format: uuid }
         submissionId: { type: string, format: uuid }
         applicantId: { type: string, format: uuid }
+        rank: { type: integer }
         score: { type: number, format: double }
         prizeAmount: { type: number, format: double }
+    SubmissionDTO:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        challengeId: { type: string, format: uuid }
+        applicantId: { type: string, format: uuid }
+        repoUrl: { type: string }
+        branch: { type: string }
+        status: { type: string }
+        commitSha: { type: string, nullable: true }
+        submittedAt: { type: string, format: date-time, nullable: true }
+    ChallengeDTO:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        enterpriseId: { type: string, format: uuid }
+        deadline: { type: string, format: date-time }
+        tags: { type: array, items: { type: string } }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }

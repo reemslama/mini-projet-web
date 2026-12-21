@@ -39,7 +39,7 @@ export class ReputationApi {
     });
   }
 
-  recordEvent(body: ReputationEvent): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/reputation/events`, body);
+  recordEvent(body: ReputationEvent): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(`${this.baseUrl}/reputation/events`, body);
   }
 }

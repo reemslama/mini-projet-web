@@ -117,6 +117,12 @@ public class EvaluationRestController {
         return evaluationService.findAll();
     }
 
+    // READ RUBRIC BY CHALLENGE (grille pondérée du défi)
+    @GetMapping("/rubrics")
+    public List<Rubric> getRubrics(@RequestParam UUID challengeId) {
+        return rubricService.findByChallengeId(challengeId);
+    }
+
     // READ BY ID
     @GetMapping("/{id}")
     public Evaluation getById(@PathVariable UUID id) {
