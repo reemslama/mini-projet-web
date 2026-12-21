@@ -1,356 +1,197 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { ZardBadgeComponent } from '@/shared/components/badge';
-import { ZardSkeletonComponent } from '@/shared/components/skeleton';
-import { EmptyStateComponent, ErrorStateComponent, PageHeaderComponent } from '@/shared/ui';
-
-import { ParticipantsApi, type Developer } from '@/api-clients/ms2-participants';
-import { ReputationApi, type ReputationProfile } from '@/api-clients/ms6-reputation';
-import { AuthService } from '@/core/auth/auth.service';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
-
-function toApiError(error: unknown, fallback: string): ApiError {
-  if (typeof error === 'object' && error !== null) {
-    const candidate = error as Partial<ApiError>;
-    return {
-      status: typeof candidate.status === 'number' ? candidate.status : 0,
-      message:
-        typeof candidate.message === 'string' && candidate.message.length > 0
-          ? candidate.message
-          : fallback,
-      ...(typeof candidate.timestamp === 'string' ? { timestamp: candidate.timestamp } : {}),
-      ...(typeof candidate.error === 'string' ? { error: candidate.error } : {}),
-      ...(typeof candidate.path === 'string' ? { path: candidate.path } : {}),
-    };
-  }
-  return { status: 0, message: fallback };
-}
-
-function hasFields(value: object | null | undefined): boolean {
-  return value != null && Object.keys(value).length > 0;
-}
+import { PROFILE } from '@/core/data/arena-fixtures';
+import {
+  UiAvatarComponent,
+  UiBadgeComponent,
+  UiButtonComponent,
+  UiCardComponent,
+  UiInputComponent,
+  UiMetricComponent,
+  UiNoticeComponent,
+} from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-profile',
-  standalone: true,
   imports: [
-    ZardBadgeComponent,
-    ZardSkeletonComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PageHeaderComponent,
+    ReactiveFormsModule,
+    UiAvatarComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCardComponent,
+    UiInputComponent,
+    UiMetricComponent,
+    UiNoticeComponent,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="arena-container py-10">
-      <app-page-header
-        title="Profile"
-        description="Your account details and optional participant data."
-      />
+    <div class="space-y-4">
+      <header>
+        <h1 class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Your profile
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Manage how other builders see you.</p>
+      </header>
 
-      <section class="arena-card p-5" aria-labelledby="account-heading">
-        <h2 id="account-heading" class="font-heading text-lg font-semibold">Account</h2>
-        @if (auth.user(); as user) {
-          <dl class="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt class="text-xs font-medium text-muted-foreground">Keycloak id</dt>
-              <dd class="arena-mono mt-1 break-all text-sm">{{ user.keycloakId }}</dd>
+      <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <ui-card>
+          <div class="flex flex-col items-start gap-4 sm:flex-row">
+            <ui-avatar [initials]="profile.initials" size="xl" />
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-semibold text-foreground">{{ savedName() }}</h2>
+                <ui-badge tone="violet">{{ profile.role }}</ui-badge>
+              </div>
+              <p class="mt-1 text-sm text-muted-foreground">{{ savedBio() }}</p>
             </div>
-            <div>
-              <dt class="text-xs font-medium text-muted-foreground">Display name</dt>
-              <dd class="mt-1 text-sm">{{ user.displayName }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs font-medium text-muted-foreground">Email</dt>
-              <dd class="mt-1 break-all text-sm">{{ user.email ?? 'Not provided' }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs font-medium text-muted-foreground">Roles</dt>
-              <dd class="mt-1 flex flex-wrap gap-1.5">
-                @for (role of user.roles; track role) {
-                  <z-badge zType="secondary" class="arena-mono">{{ role }}</z-badge>
-                }
-              </dd>
-            </div>
-          </dl>
-        } @else {
-          <p class="mt-4 text-sm text-muted-foreground">Sign in to see your account details.</p>
-        }
-      </section>
+          </div>
+          <div class="mt-4 grid grid-cols-3 gap-2">
+            <ui-metric value="03" label="Wins" />
+            <ui-metric value="26" label="Evaluations" />
+            <ui-metric value="842" label="Reputation" tone="primary" />
+          </div>
+        </ui-card>
 
-      @if (developerId(); as id) {
-        <div class="mt-8 grid gap-6 lg:grid-cols-2">
-          <section aria-labelledby="participant-heading">
-            <h2 id="participant-heading" class="font-heading text-lg font-semibold">
-              Participant profile
-            </h2>
-            <div class="arena-card mt-4 p-5">
-              @switch (developerState()) {
-                @case ('loading') {
-                  <div aria-busy="true" aria-label="Loading participant profile">
-                    <z-skeleton class="h-4 w-1/2" />
-                    <z-skeleton class="mt-3 h-4 w-3/4" />
-                    <z-skeleton class="mt-3 h-4 w-2/3" />
-                  </div>
-                }
-                @case ('error') {
-                  <app-error-state
-                    [error]="developerError()"
-                    title="Participant profile could not be loaded"
-                    (retry)="loadDeveloper()"
-                  />
-                }
-                @case ('empty') {
-                  <app-empty-state
-                    title="No participant profile"
-                    message="No developer data was returned for this developerId."
-                  />
-                }
-                @case ('success') {
-                  @if (developer(); as participant) {
-                    <dl class="grid gap-4">
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Developer id</dt>
-                        <dd class="arena-mono mt-1 break-all text-sm">
-                          {{ participant.id ?? 'Not provided' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Keycloak id</dt>
-                        <dd class="arena-mono mt-1 break-all text-sm">
-                          {{ participant.keycloakId }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Display name</dt>
-                        <dd class="mt-1 text-sm">{{ participant.displayName }}</dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Email</dt>
-                        <dd class="mt-1 break-all text-sm">
-                          {{ participant.email ?? 'Not provided' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Skills</dt>
-                        <dd class="mt-1 flex flex-wrap gap-1.5">
-                          @for (skill of participant.skills ?? []; track skill) {
-                            <z-badge zType="secondary">{{ skill }}</z-badge>
-                          }
-                          @if (!participant.skills?.length) {
-                            <span class="text-sm text-muted-foreground">No skills supplied.</span>
-                          }
-                        </dd>
-                      </div>
-                      @if (participant.createdAt) {
-                        <div>
-                          <dt class="text-xs font-medium text-muted-foreground">Created</dt>
-                          <dd class="arena-mono mt-1 break-all text-sm">
-                            <time [attr.datetime]="participant.createdAt">
-                              {{ participant.createdAt }}
-                            </time>
-                          </dd>
-                        </div>
-                      }
-                    </dl>
-                  }
-                }
+        <ui-card>
+          <h2 class="text-base font-semibold text-foreground">Account</h2>
+          <form class="mt-4 space-y-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+            <ui-input
+              label="Display name"
+              formControlName="displayName"
+              [error]="nameError()"
+              [required]="true"
+            />
+
+            <ui-input
+              label="Email"
+              type="email"
+              formControlName="email"
+              hint="Managed by Keycloak."
+            />
+
+            <div class="flex flex-col gap-1.5">
+              <label for="profile-bio" class="text-xs font-medium text-foreground">Bio</label>
+              <textarea
+                id="profile-bio"
+                formControlName="bio"
+                rows="3"
+                class="min-h-[84px] w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground transition-colors focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-outline"
+              ></textarea>
+              @if (bioError()) {
+                <p class="text-xs text-error-text" role="alert">{{ bioError() }}</p>
+              } @else {
+                <p class="text-xs text-muted-foreground">Shown on your builder profile.</p>
               }
             </div>
-          </section>
 
-          <section aria-labelledby="reputation-heading">
-            <h2 id="reputation-heading" class="font-heading text-lg font-semibold">Reputation</h2>
-            <div class="arena-card mt-4 p-5">
-              @switch (reputationState()) {
-                @case ('loading') {
-                  <div aria-busy="true" aria-label="Loading reputation profile">
-                    <z-skeleton class="h-4 w-1/2" />
-                    <z-skeleton class="mt-3 h-4 w-3/4" />
-                    <z-skeleton class="mt-3 h-4 w-2/3" />
-                  </div>
-                }
-                @case ('error') {
-                  <app-error-state
-                    [error]="reputationError()"
-                    title="Reputation could not be loaded"
-                    (retry)="loadReputation()"
-                  />
-                }
-                @case ('empty') {
-                  <app-empty-state
-                    title="No reputation profile"
-                    message="No reputation data was returned for this developerId."
-                  />
-                }
-                @case ('success') {
-                  @if (reputation(); as reputation) {
-                    <dl class="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Developer id</dt>
-                        <dd class="arena-mono mt-1 break-all text-sm">
-                          {{ reputation.developerId ?? 'Not provided' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Score</dt>
-                        <dd class="arena-mono mt-1 text-sm">
-                          {{ reputation.score ?? 'n/a' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Challenges won</dt>
-                        <dd class="arena-mono mt-1 text-sm">
-                          {{ reputation.challengesWon ?? 'n/a' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">
-                          Submissions passed
-                        </dt>
-                        <dd class="arena-mono mt-1 text-sm">
-                          {{ reputation.submissionsPassed ?? 'n/a' }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-xs font-medium text-muted-foreground">Skills</dt>
-                        <dd class="mt-1 flex flex-wrap gap-1.5">
-                          @for (skill of reputation.skills ?? []; track skill) {
-                            <z-badge zType="secondary">{{ skill }}</z-badge>
-                          }
-                          @if (!reputation.skills?.length) {
-                            <span class="text-sm text-muted-foreground">No skills supplied.</span>
-                          }
-                        </dd>
-                      </div>
-                      @if (reputation.updatedAt) {
-                        <div>
-                          <dt class="text-xs font-medium text-muted-foreground">Updated</dt>
-                          <dd class="arena-mono mt-1 break-all text-sm">
-                            <time [attr.datetime]="reputation.updatedAt">
-                              {{ reputation.updatedAt }}
-                            </time>
-                          </dd>
-                        </div>
-                      }
-                    </dl>
-                  }
-                }
-              }
+            @if (saved()) {
+              <ui-notice tone="success">Profile saved.</ui-notice>
+            }
+
+            <div class="pt-1">
+              <button uiButton variant="primary" type="submit">Save changes</button>
             </div>
-          </section>
+          </form>
+        </ui-card>
+      </div>
+
+      <ui-card [padded]="false" class="overflow-hidden">
+        <div class="px-5 pb-1 pt-4">
+          <h2 class="text-base font-semibold text-foreground">Earned badges</h2>
         </div>
-      } @else {
-        <aside role="note" class="arena-card mt-8 p-5">
-          <h2 class="font-heading text-sm font-semibold">Participant data</h2>
-          <p class="mt-1 text-sm text-muted-foreground">
-            Add a developerId query parameter to load participant and reputation data.
-          </p>
-        </aside>
-      }
-    </main>
+        <div class="grid grid-cols-2 gap-2.5 px-5 pb-5 pt-2 sm:grid-cols-4">
+          @for (badge of profile.badges; track badge.label) {
+            <div
+              [class]="
+                badge.locked
+                  ? 'flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-surface-dim p-3 text-center'
+                  : 'flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-card p-3 text-center'
+              "
+            >
+              @if (badge.locked) {
+                <ui-badge tone="neutral">Locked</ui-badge>
+                <p class="text-xs text-muted-foreground">{{ badge.meta }}</p>
+              } @else {
+                <strong class="text-xs font-semibold text-foreground">{{ badge.label }}</strong>
+                <p class="text-xs text-muted-foreground">{{ badge.meta }}</p>
+              }
+            </div>
+          }
+        </div>
+      </ui-card>
+    </div>
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileComponent {
-  readonly auth = inject(AuthService);
-  private readonly participantsApi = inject(ParticipantsApi);
-  private readonly reputationApi = inject(ReputationApi);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly developerId = signal<string | null>(null);
-  readonly developer = signal<Developer | null>(null);
-  readonly reputation = signal<ReputationProfile | null>(null);
+  readonly profile = PROFILE;
+  readonly saved = signal(false);
+  readonly savedName = signal<string>(PROFILE.name);
+  readonly savedBio = signal<string>(PROFILE.bio);
 
-  readonly developerState = signal<ViewState>('loading');
-  readonly reputationState = signal<ViewState>('loading');
-  readonly developerError = signal<ApiError | null>(null);
-  readonly reputationError = signal<ApiError | null>(null);
-
-  private developerRequestId = 0;
-  private reputationRequestId = 0;
+  readonly form = new FormGroup({
+    displayName: new FormControl<string>(PROFILE.name, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(80)],
+    }),
+    email: new FormControl({ value: PROFILE.email, disabled: true }, { nonNullable: true }),
+    bio: new FormControl<string>(PROFILE.bio, {
+      nonNullable: true,
+      validators: [Validators.maxLength(280)],
+    }),
+  });
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const id = params.get('developerId');
-      this.developerId.set(id);
-      if (!id) {
-        this.developerState.set('empty');
-        this.reputationState.set('empty');
-        return;
-      }
-      this.loadDeveloper();
-      this.loadReputation();
-    });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.saved.set(false));
   }
 
-  protected loadDeveloper(): void {
-    const id = this.developerId();
-    if (!id) {
-      return;
+  nameError(): string | null {
+    const control = this.form.controls.displayName;
+    if (!control.touched && !control.dirty) {
+      return null;
     }
-    this.developerRequestId += 1;
-    const request = this.developerRequestId;
-    this.developerState.set('loading');
-    this.developerError.set(null);
-    this.developer.set(null);
-
-    this.participantsApi
-      .getDeveloper(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (developer) => {
-          if (request !== this.developerRequestId) {
-            return;
-          }
-          this.developer.set(developer);
-          this.developerState.set(hasFields(developer) ? 'success' : 'empty');
-        },
-        error: (error: unknown) => {
-          if (request !== this.developerRequestId) {
-            return;
-          }
-          this.developerError.set(
-            toApiError(error, 'The participant profile could not be loaded.'),
-          );
-          this.developerState.set('error');
-        },
-      });
+    if (control.hasError('required')) {
+      return 'Display name is required.';
+    }
+    if (control.hasError('maxlength')) {
+      return 'Keep the display name under 80 characters.';
+    }
+    return null;
   }
 
-  protected loadReputation(): void {
-    const id = this.developerId();
-    if (!id) {
+  bioError(): string | null {
+    const control = this.form.controls.bio;
+    if (!control.touched && !control.dirty) {
+      return null;
+    }
+    return control.hasError('maxlength') ? 'Keep the bio under 280 characters.' : null;
+  }
+
+  save(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
-    this.reputationRequestId += 1;
-    const request = this.reputationRequestId;
-    this.reputationState.set('loading');
-    this.reputationError.set(null);
-    this.reputation.set(null);
-
-    this.reputationApi
-      .profile(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (profile) => {
-          if (request !== this.reputationRequestId) {
-            return;
-          }
-          this.reputation.set(profile);
-          this.reputationState.set(hasFields(profile) ? 'success' : 'empty');
-        },
-        error: (error: unknown) => {
-          if (request !== this.reputationRequestId) {
-            return;
-          }
-          this.reputationError.set(
-            toApiError(error, 'The reputation profile could not be loaded.'),
-          );
-          this.reputationState.set('error');
-        },
-      });
+    const value = this.form.getRawValue();
+    const nextName = value.displayName.trim();
+    if (!nextName) {
+      this.form.controls.displayName.setValue('');
+      this.form.controls.displayName.markAsTouched();
+      return;
+    }
+    this.savedName.set(nextName);
+    this.savedBio.set(value.bio.trim());
+    this.saved.set(true);
   }
 }

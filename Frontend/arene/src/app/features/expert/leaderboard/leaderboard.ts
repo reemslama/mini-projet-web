@@ -1,191 +1,84 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { firstValueFrom } from 'rxjs';
-
-import { EvaluationApi, type LeaderboardEntry } from '@/api-clients/ms4-evaluation';
-import { AuthService } from '@/core/auth/auth.service';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
-import { ZardSonnerService } from '@/shared/components/sonner';
-import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog/confirm-dialog';
-import { EmptyStateComponent } from '@/shared/ui/empty-state/empty-state';
-import { ErrorStateComponent } from '@/shared/ui/error-state/error-state';
-import { LeaderboardTableComponent } from '@/shared/ui/leaderboard-table/leaderboard-table';
-import { PageHeaderComponent } from '@/shared/ui/page-header/page-header';
-
-function toApiError(error: unknown): ApiError {
-  if (typeof error === 'object' && error !== null && 'status' in error && 'message' in error) {
-    const candidate = error as Partial<ApiError>;
-    if (typeof candidate.status === 'number' && typeof candidate.message === 'string') {
-      return { status: candidate.status, message: candidate.message };
-    }
-  }
-
-  return {
-    status: 0,
-    message: error instanceof Error ? error.message : 'The leaderboard could not be loaded.',
-  };
-}
+import { CHALLENGE_WINNERS, EVALUATORS } from '@/core/data/arena-fixtures';
+import { UiCardComponent, UiTableComponent } from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-expert-leaderboard',
   standalone: true,
-  imports: [
-    ConfirmDialogComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    LeaderboardTableComponent,
-    PageHeaderComponent,
-  ],
+  imports: [UiCardComponent, UiTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header
-      title="Leaderboard"
-      description="Rankings calculated by the evaluation service."
-      [backLink]="'/expert'"
-      backLabel="Review queue"
-    />
+    <header class="mb-5">
+      <h1 class="text-2xl font-bold tracking-tight text-foreground">Evaluation leaderboard</h1>
+      <p class="mt-1 text-sm text-muted-foreground">Top evaluators across all judged challenges.</p>
+    </header>
 
-    <div
-      role="note"
-      class="arena-surface mb-5 border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground"
-    >
-      <p class="font-medium text-foreground">Contract gap: no display names on rankings</p>
-      <p class="mt-1">
-        applicantId is the only identity field in the contract. The response has no displayName,
-        team name or profile link.
-      </p>
+    <ui-card [padded]="false">
+      <ui-table caption="Evaluator leaderboard">
+        <thead>
+          <tr>
+            <th scope="col">Rank</th>
+            <th scope="col">Evaluator</th>
+            <th scope="col">Evaluations</th>
+            <th scope="col">Avg score</th>
+            <th scope="col">Accuracy</th>
+            <th scope="col">Last active</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (evaluator of evaluators; track evaluator.rank) {
+            <tr>
+              <td [class]="rankClass(evaluator.rank)">{{ evaluator.rank }}</td>
+              <td class="font-medium text-foreground">{{ evaluator.name }}</td>
+              <td class="font-mono">{{ evaluator.evaluations }}</td>
+              <td class="font-mono">{{ evaluator.average }}</td>
+              <td class="font-mono">{{ evaluator.accuracy }}</td>
+              <td class="text-muted-foreground">{{ evaluator.lastActive }}</td>
+            </tr>
+          }
+        </tbody>
+      </ui-table>
+    </ui-card>
+
+    <div class="mt-4">
+      <ui-card>
+        <h2 class="text-base font-semibold text-foreground">Challenge winners</h2>
+        <ul class="mt-2 divide-y divide-border-subtle">
+          @for (winner of winners; track winner.challenge) {
+            <li class="flex items-center justify-between gap-4 py-3">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-foreground">{{ winner.challenge }}</p>
+                <p class="text-xs text-muted-foreground">{{ winner.winner }}</p>
+              </div>
+              <strong
+                class="shrink-0 font-mono text-sm"
+                [class.text-warning]="winner.highlight"
+                [class.text-foreground]="!winner.highlight"
+              >
+                {{ winner.prize }}
+              </strong>
+            </li>
+          }
+        </ul>
+      </ui-card>
     </div>
-
-    @switch (state()) {
-      @case ('loading') {
-        <app-leaderboard-table [entries]="entries()" [state]="state()" />
-      }
-      @case ('error') {
-        <app-error-state
-          [error]="error()"
-          title="The leaderboard could not be loaded"
-          (retry)="load()"
-        />
-      }
-      @case ('empty') {
-        <app-empty-state
-          title="No rankings yet"
-          message="Rankings appear after evaluations are submitted for this challenge."
-        />
-      }
-      @case ('success') {
-        @if (declareError()) {
-          <div
-            class="mb-4 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            role="alert"
-          >
-            {{ declareError() }}
-          </div>
-        }
-
-        <app-leaderboard-table
-          [entries]="entries()"
-          [state]="state()"
-          [showDeclare]="canDeclare()"
-          [declarePending]="declaring()"
-          (declareWinners)="openDeclare()"
-        />
-      }
-    }
-
-    <app-confirm-dialog
-      [open]="confirmOpen()"
-      title="Declare winners?"
-      message="Declaring winners is irreversible and closes the challenge for scoring."
-      confirmLabel="Declare winners"
-      (confirm)="confirmDeclare()"
-      (cancel)="closeDeclare()"
-    />
   `,
 })
 export class ExpertLeaderboardComponent {
-  private readonly api = inject(EvaluationApi);
-  private readonly auth = inject(AuthService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly sonner = inject(ZardSonnerService);
+  readonly evaluators = EVALUATORS;
+  readonly winners = CHALLENGE_WINNERS;
 
-  readonly state = signal<ViewState>('loading');
-  readonly error = signal<ApiError | null>(null);
-  readonly entries = signal<LeaderboardEntry[]>([]);
-  readonly declaring = signal(false);
-  readonly confirmOpen = signal(false);
-  readonly declareError = signal<string | null>(null);
-
-  readonly challengeId = signal<string | null>(
-    this.route.snapshot.queryParamMap.get('challengeId'),
-  );
-  readonly canDeclare = computed(() => this.auth.hasRole('EXPERT') || this.auth.hasRole('ADMIN'));
-
-  constructor() {
-    void this.load();
-  }
-
-  async load(): Promise<void> {
-    const challengeId = this.challengeId();
-    if (!challengeId) {
-      this.error.set({
-        status: 0,
-        message: 'Missing challengeId query parameter. Open the leaderboard from a challenge link.',
-      });
-      this.state.set('error');
-      return;
+  rankClass(rank: number): string {
+    if (rank === 1) {
+      return 'font-mono font-bold text-warning';
     }
-
-    this.state.set('loading');
-    this.error.set(null);
-    this.declareError.set(null);
-
-    try {
-      const entries = await firstValueFrom(this.api.leaderboard(challengeId));
-      this.entries.set(entries);
-      this.state.set(entries.length ? 'success' : 'empty');
-    } catch (unknownError) {
-      this.error.set(toApiError(unknownError));
-      this.entries.set([]);
-      this.state.set('error');
+    if (rank === 2) {
+      return 'font-mono font-bold text-primary';
     }
-  }
-
-  openDeclare(): void {
-    this.confirmOpen.set(true);
-  }
-
-  closeDeclare(): void {
-    this.confirmOpen.set(false);
-  }
-
-  async confirmDeclare(): Promise<void> {
-    this.closeDeclare();
-    const challengeId = this.challengeId();
-    if (!challengeId || !this.canDeclare()) {
-      return;
+    if (rank === 3) {
+      return 'font-mono font-bold text-secondary-text';
     }
-
-    this.declaring.set(true);
-    this.declareError.set(null);
-
-    try {
-      const winners = await firstValueFrom(this.api.declareWinners(challengeId));
-      this.sonner.success('Winners declared.', {
-        description: `${winners.length} winner records returned.`,
-      });
-      await this.load();
-    } catch (unknownError) {
-      const apiError = toApiError(unknownError);
-      this.declareError.set(
-        apiError.status === 409
-          ? 'Winners could not be declared. Scoring may be incomplete or the challenge may already be closed.'
-          : apiError.message,
-      );
-      this.sonner.error(apiError.message, { description: 'Winners were not declared.' });
-    } finally {
-      this.declaring.set(false);
-    }
+    return 'font-mono font-semibold text-muted-foreground';
   }
 }

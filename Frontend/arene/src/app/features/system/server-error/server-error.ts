@@ -1,22 +1,34 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@/shared/components/button';
-import { PageHeaderComponent } from '@/shared/ui';
+import { UiButtonComponent } from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-server-error',
   standalone: true,
-  imports: [RouterLink, ZardButtonComponent, PageHeaderComponent],
+  imports: [RouterLink, UiButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="arena-container py-16">
-      <app-page-header
-        title="Something went wrong"
-        description="The server could not complete the request. Please try again."
-      />
-      <a z-button routerLink="/">Back to home</a>
+    <main
+      class="arena-container flex min-h-[70vh] flex-col items-center justify-center py-16 text-center"
+      aria-labelledby="server-error-title"
+    >
+      <p class="font-mono text-5xl font-bold tracking-tight text-primary" aria-hidden="true">500</p>
+      <h1 id="server-error-title" class="mt-4 text-xl font-semibold text-foreground">
+        Server error
+      </h1>
+      <p class="mt-2 text-sm text-muted-foreground">Something went wrong. Try again.</p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <button uiButton type="button" (click)="retry()">Retry</button>
+        <a uiButton variant="secondary" routerLink="/">Go home</a>
+      </div>
     </main>
   `,
 })
-export class ServerErrorComponent {}
+export class ServerErrorComponent {
+  protected retry(): void {
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }
+}

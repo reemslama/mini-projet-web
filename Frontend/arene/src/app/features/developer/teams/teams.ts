@@ -1,264 +1,248 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { catchError, finalize, of } from 'rxjs';
 
-import { ParticipantsApi, type Team } from '@/api-clients/ms2-participants';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
-import { ZardSonnerService } from '@/shared/components/sonner';
-import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardCardComponent } from '@/shared/components/card';
-import { ZardInputComponent } from '@/shared/components/input';
+import { CHALLENGES, INVITATIONS, PROFILE, TEAMS } from '@/core/data/arena-fixtures';
 import {
-  AppEmptyStateComponent,
-  AppErrorStateComponent,
-  AppPageHeaderComponent,
-} from '@/shared/ui';
+  UiAvatarComponent,
+  UiBadgeComponent,
+  UiButtonComponent,
+  UiCardComponent,
+  UiInputComponent,
+  UiNoticeComponent,
+  type UiNoticeTone,
+  type UiTone,
+} from '@/shared/ui/kit';
+
+interface TeamRow {
+  readonly name: string;
+  readonly role: 'Owner' | 'Member';
+  readonly roleTone: UiTone;
+  readonly members: number;
+  readonly challenge?: string;
+  readonly avatars: readonly string[];
+}
+
+interface InvitationRow {
+  readonly team: string;
+  readonly invitedBy: string;
+  readonly date: string;
+}
+
+interface NoticeState {
+  readonly tone: UiNoticeTone;
+  readonly message: string;
+}
 
 @Component({
   selector: 'app-developer-teams',
   imports: [
     ReactiveFormsModule,
-    ZardButtonComponent,
-    ZardCardComponent,
-    ZardInputComponent,
-    AppEmptyStateComponent,
-    AppErrorStateComponent,
-    AppPageHeaderComponent,
+    UiAvatarComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCardComponent,
+    UiInputComponent,
+    UiNoticeComponent,
   ],
   template: `
-    <app-page-header
-      title="Teams"
-      description="Create a team and review team details."
-    />
-
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section>
-        <z-card class="p-5">
-          <h2 class="text-lg font-semibold text-foreground">Create team</h2>
+    <div class="space-y-4">
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            My teams
+          </h1>
           <p class="mt-1 text-sm text-muted-foreground">
-            Create a team for challenge registration.
+            Build and compete with other developers.
           </p>
-
-          <form class="mt-5 space-y-4" [formGroup]="form" (ngSubmit)="createTeam()">
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-foreground" for="teamName">Team name</label>
-              <input
-                z-input
-                id="teamName"
-                type="text"
-                formControlName="name"
-                placeholder="Team name"
-                class="w-full"
-              />
-              @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-                <p class="text-xs text-destructive">Team name is required.</p>
-              }
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-foreground" for="ownerId">Owner ID</label>
-              <input
-                z-input
-                id="ownerId"
-                type="text"
-                formControlName="ownerId"
-                placeholder="Developer UUID"
-                class="w-full"
-              />
-              <p class="text-xs text-muted-foreground">
-                developerId of the team owner.
-              </p>
-              @if (form.controls.ownerId.touched && form.controls.ownerId.hasError('required')) {
-                <p class="text-xs text-destructive">Owner ID is required.</p>
-              }
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-foreground" for="memberIds">
-                Member IDs
-              </label>
-              <input
-                z-input
-                id="memberIds"
-                type="text"
-                formControlName="memberIds"
-                placeholder="uuid-1, uuid-2"
-                class="w-full"
-              />
-              <p class="text-xs text-muted-foreground">
-                Comma-separated developer UUIDs.
-              </p>
-            </div>
-
-            <button
-              z-button
-              type="submit"
-              [zDisabled]="creating()"
-              [zLoading]="creating()"
-            >
-              Create team
-            </button>
-          </form>
-
-          @if (createdTeamId()) {
-            <div class="mt-5 rounded-md border border-border bg-muted/30 p-4">
-              <p class="text-sm text-foreground">
-                Team created.
-              </p>
-              <p class="mt-1 font-mono text-xs text-muted-foreground">
-                {{ createdTeamId() }}
-              </p>
-            </div>
-          }
-        </z-card>
-      </section>
-
-      <section class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-semibold text-foreground">Team detail</h2>
-            <p class="text-sm text-muted-foreground">
-              Load a team by id query parameter.
-            </p>
-          </div>
-          @if (teamId()) {
-            <button z-button zType="outline" type="button" (click)="loadTeam()">
-              Refresh
-            </button>
-          }
         </div>
+        <button
+          uiButton
+          variant="primary"
+          type="button"
+          class="self-start"
+          aria-controls="create-team-form"
+          [attr.aria-expanded]="creating()"
+          (click)="toggleCreate()"
+        >
+          Create team
+        </button>
+      </header>
 
-        @if (!teamId()) {
-          <z-card class="p-5">
-            <p class="text-sm text-muted-foreground">
-              Provide an <span class="font-medium text-foreground">id</span> query parameter
-              to load a team detail.
-            </p>
-          </z-card>
-        } @else {
-          @switch (detailState()) {
-            @case ('loading') {
-              <z-card class="p-5">
-                <p class="text-sm text-muted-foreground" aria-live="polite">
-                  Loading team...
+      @if (notice(); as current) {
+        <ui-notice [tone]="current.tone">{{ current.message }}</ui-notice>
+      }
+
+      @if (creating()) {
+        <ui-card id="create-team-form">
+          <h2 class="text-base font-semibold text-foreground">Create team</h2>
+          <form class="mt-4 space-y-4" [formGroup]="form" (ngSubmit)="createTeam()" novalidate>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <ui-input
+                label="Team name"
+                formControlName="name"
+                [error]="nameError()"
+                [required]="true"
+              />
+
+              <div class="flex flex-col gap-1.5">
+                <label for="team-challenge" class="text-xs font-medium text-foreground">
+                  Challenge
+                </label>
+                <select
+                  id="team-challenge"
+                  formControlName="challenge"
+                  class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-outline"
+                >
+                  @for (challenge of challenges; track challenge.id) {
+                    <option [value]="challenge.title">{{ challenge.title }}</option>
+                  }
+                </select>
+                <p class="text-xs text-muted-foreground">
+                  The challenge this team is being formed for.
                 </p>
-              </z-card>
-            }
-            @case ('error') {
-              <app-error-state
-                [message]="detailError()?.message ?? 'Unable to load team.'"
-                (retry)="loadTeam()"
-              />
-            }
-            @case ('empty') {
-              <app-empty-state
-                title="Team not found"
-                description="No team data was returned for this id."
-              />
-            }
-            @case ('success') {
-              @if (team(); as currentTeam) {
-                <z-card class="p-5">
-                  <dl class="space-y-4 text-sm">
-                    <div>
-                      <dt class="text-muted-foreground">Team ID</dt>
-                      <dd class="mt-1 font-mono text-xs text-foreground">{{ currentTeam.id }}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-muted-foreground">Name</dt>
-                      <dd class="mt-1 text-foreground">{{ currentTeam.name }}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-muted-foreground">Owner ID</dt>
-                      <dd class="mt-1 font-mono text-xs text-foreground">{{ currentTeam.ownerId }}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-muted-foreground">Members</dt>
-                      <dd class="mt-1 text-foreground">
-                        @if (currentTeam.memberIds?.length) {
-                          <ul class="space-y-1">
-                            @for (memberId of currentTeam.memberIds; track memberId) {
-                              <li class="font-mono text-xs text-muted-foreground">{{ memberId }}</li>
-                            }
-                          </ul>
-                        } @else {
-                          <span class="text-muted-foreground">No members listed.</span>
-                        }
-                      </dd>
-                    </div>
-                  </dl>
-                </z-card>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button uiButton variant="primary" type="submit">Create team</button>
+              <button uiButton variant="secondary" type="button" (click)="closeCreate()">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </ui-card>
+      }
+
+      <div class="grid gap-4 md:grid-cols-2">
+        @for (team of teams(); track team.name) {
+          <ui-card>
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-base font-semibold text-foreground">{{ team.name }}</h2>
+              <ui-badge [tone]="team.roleTone">{{ team.role }}</ui-badge>
+            </div>
+            <p class="mt-1 text-xs text-muted-foreground">{{ teamMeta(team) }}</p>
+            <div class="mt-3 flex flex-wrap items-center gap-1.5">
+              @for (avatar of team.avatars; track $index) {
+                @if (avatar.startsWith('+')) {
+                  <ui-badge tone="neutral">{{ avatar }}</ui-badge>
+                } @else {
+                  <ui-avatar [initials]="avatar" size="sm" />
+                }
               }
-            }
-          }
+            </div>
+          </ui-card>
         }
-      </section>
+      </div>
+
+      <ui-card [padded]="false" class="overflow-hidden">
+        <div class="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+          <h2 class="text-base font-semibold text-foreground">Pending invitations</h2>
+          <span class="text-xs text-muted-foreground">{{ invitations().length }} pending</span>
+        </div>
+        <ul class="px-5">
+          @for (invitation of invitations(); track invitation.team) {
+            <li
+              class="flex flex-col gap-2 border-b border-border-subtle py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="min-w-0">
+                <strong class="block text-sm font-semibold text-foreground">
+                  {{ invitation.team }}
+                </strong>
+                <span class="mt-0.5 block text-xs text-muted-foreground">
+                  Invited by {{ invitation.invitedBy }} · {{ invitation.date }}
+                </span>
+              </div>
+              <div class="flex shrink-0 items-center gap-3">
+                <button uiButton variant="link" type="button" (click)="accept(invitation)">
+                  Accept
+                </button>
+                <button
+                  uiButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="decline(invitation)"
+                >
+                  Decline
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="py-4 text-sm text-muted-foreground">No pending invitations.</li>
+          }
+        </ul>
+      </ui-card>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeamsComponent {
-  private readonly route = inject(ActivatedRoute);
-  private readonly participantsApi = inject(ParticipantsApi);
-  private readonly sonner = inject(ZardSonnerService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly teamId = signal<string | null>(null);
-  readonly team = signal<Team | null>(null);
-  readonly detailState = signal<ViewState>('loading');
-  readonly detailError = signal<ApiError | null>(null);
+  readonly challenges = CHALLENGES;
   readonly creating = signal(false);
-  readonly createdTeamId = signal<string | null>(null);
+  readonly notice = signal<NoticeState | null>(null);
+
+  readonly teams = signal<TeamRow[]>(
+    TEAMS.map((team) => ({ ...team, avatars: [...team.avatars] })),
+  );
+  readonly invitations = signal<InvitationRow[]>(
+    INVITATIONS.map((invitation) => ({ ...invitation })),
+  );
 
   readonly form = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    ownerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    memberIds: new FormControl('', { nonNullable: true }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(60)],
+    }),
+    challenge: new FormControl(CHALLENGES[0]!.title, {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
   });
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const id = params.get('id');
-      this.teamId.set(id);
-      if (id) {
-        this.loadTeam(id);
-      } else {
-        this.team.set(null);
-        this.detailError.set(null);
-        this.detailState.set('loading');
-      }
-    });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.notice()) {
+          this.notice.set(null);
+        }
+      });
   }
 
-  loadTeam(id = this.teamId()): void {
-    if (!id) {
-      return;
-    }
-    this.detailState.set('loading');
-    this.detailError.set(null);
+  teamMeta(team: TeamRow): string {
+    const members = `${team.members} ${team.members === 1 ? 'member' : 'members'}`;
+    return team.challenge ? `${members} · ${team.challenge}` : members;
+  }
 
-    this.participantsApi
-      .getTeam(id)
-      .pipe(
-        catchError((err: unknown) => {
-          this.detailError.set(this.toApiError(err, 'Unable to load team.'));
-          this.detailState.set('error');
-          return of(null);
-        }),
-      )
-      .subscribe((result) => {
-        if (result === null) {
-          return;
-        }
-        this.team.set(result);
-        this.detailState.set(result ? 'success' : 'empty');
-      });
+  toggleCreate(): void {
+    this.creating.update((value) => !value);
+  }
+
+  closeCreate(): void {
+    this.creating.set(false);
+  }
+
+  nameError(): string | null {
+    const control = this.form.controls.name;
+    if (!control.touched && !control.dirty) {
+      return null;
+    }
+    if (control.hasError('required')) {
+      return 'Team name is required.';
+    }
+    if (control.hasError('maxlength')) {
+      return 'Keep the team name under 60 characters.';
+    }
+    return null;
   }
 
   createTeam(): void {
@@ -268,56 +252,47 @@ export class TeamsComponent {
     }
 
     const raw = this.form.getRawValue();
-    const memberIds = raw.memberIds
-      .split(',')
-      .map((value) => value.trim())
-      .filter((value) => value.length > 0);
+    const name = raw.name.trim();
+    if (!name) {
+      this.form.controls.name.setValue('');
+      this.form.controls.name.markAsTouched();
+      return;
+    }
 
-    this.creating.set(true);
-    this.createdTeamId.set(null);
-
-    this.participantsApi
-      .createTeam({
-        name: raw.name.trim(),
-        ownerId: raw.ownerId.trim(),
-        memberIds,
-      })
-      .pipe(
-        finalize(() => this.creating.set(false)),
-        catchError((err: unknown) => {
-          const apiError = this.toApiError(err, 'Unable to create team.');
-          this.sonner.error(apiError.message);
-          return of(null);
-        }),
-      )
-      .subscribe((result) => {
-        if (result === null) {
-          return;
-        }
-        this.createdTeamId.set(result.id ?? null);
-        this.sonner.success('Team created.');
-        this.form.reset({ name: '', ownerId: '', memberIds: '' });
-      });
+    this.teams.update((list) => [
+      ...list,
+      {
+        name,
+        role: 'Owner',
+        roleTone: 'violet',
+        members: 1,
+        challenge: raw.challenge,
+        avatars: [PROFILE.initials],
+      },
+    ]);
+    this.form.controls.name.setValue('');
+    this.form.controls.challenge.setValue(CHALLENGES[0]!.title);
+    this.creating.set(false);
+    this.notice.set({ tone: 'success', message: 'Team created.' });
   }
 
-  private toApiError(err: unknown, fallback: string): ApiError {
-    if (err && typeof err === 'object') {
-      const maybe = err as Partial<ApiError> & { error?: { message?: string } };
-      const nestedMessage =
-        typeof maybe.error === 'object' && maybe.error && 'message' in maybe.error
-          ? String((maybe.error as { message?: string }).message ?? '')
-          : '';
-      return {
-        status: typeof maybe.status === 'number' ? maybe.status : 0,
-        message:
-          typeof maybe.message === 'string' && maybe.message
-            ? maybe.message
-            : nestedMessage || fallback,
-        timestamp: typeof maybe.timestamp === 'string' ? maybe.timestamp : undefined,
-        error: typeof maybe.error === 'string' ? maybe.error : undefined,
-        path: typeof maybe.path === 'string' ? maybe.path : undefined,
-      };
-    }
-    return { status: 0, message: fallback };
+  accept(invitation: InvitationRow): void {
+    this.invitations.update((list) => list.filter((item) => item.team !== invitation.team));
+    this.teams.update((list) => [
+      ...list,
+      {
+        name: invitation.team,
+        role: 'Member',
+        roleTone: 'pink',
+        members: 1,
+        avatars: [PROFILE.initials],
+      },
+    ]);
+    this.notice.set({ tone: 'success', message: 'Invitation accepted.' });
+  }
+
+  decline(invitation: InvitationRow): void {
+    this.invitations.update((list) => list.filter((item) => item.team !== invitation.team));
+    this.notice.set({ tone: 'neutral', message: 'Invitation declined.' });
   }
 }

@@ -1,32 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideMenu } from '@ng-icons/lucide';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '@/core/auth';
-import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardSheetImports } from '@/shared/components/sheet/sheet.imports';
-
-import { ThemeToggleComponent } from '../theme-toggle/theme-toggle';
+import { UiTopbarComponent } from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-public-shell',
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    NgIcon,
-    ZardButtonComponent,
-    ...ZardSheetImports,
-    ThemeToggleComponent,
-  ],
-  viewProviders: [provideIcons({ lucideMenu })],
+  imports: [RouterLink, RouterOutlet, UiTopbarComponent],
   templateUrl: './public-shell.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PublicShellComponent {
   protected readonly auth = inject(AuthService);
-  protected readonly menuOpen = signal(false);
+  protected readonly displayName = computed(() => this.auth.user()?.displayName || 'Account');
 
   protected login(): void {
     void this.auth.login();

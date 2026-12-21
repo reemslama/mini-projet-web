@@ -1,261 +1,149 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { SubmissionsApi, type Submission } from '@/api-clients/ms3-submissions';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
+import { AuthService } from '@/core/auth';
 import {
-  AppEmptyStateComponent,
-  AppErrorStateComponent,
-  AppPageHeaderComponent,
-  AppStatusBadgeComponent,
-} from '@/shared/ui';
-import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardCardComponent } from '@/shared/components/card';
-
-interface ActionTile {
-  title: string;
-  description: string;
-  route: string;
-  queryParams?: Record<string, string>;
-}
+  DEV_ACTIVE_CHALLENGES,
+  DEV_ATTENTION,
+  RECENT_SUBMISSIONS,
+} from '@/core/data/arena-fixtures';
+import {
+  UiBadgeComponent,
+  UiButtonComponent,
+  UiCardComponent,
+  UiMetricComponent,
+  UiMetricRailComponent,
+} from '@/shared/ui/kit';
 
 @Component({
   selector: 'app-developer-dashboard',
   imports: [
     RouterLink,
-    AppEmptyStateComponent,
-    AppErrorStateComponent,
-    AppPageHeaderComponent,
-    AppStatusBadgeComponent,
-    ZardButtonComponent,
-    ZardCardComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCardComponent,
+    UiMetricComponent,
+    UiMetricRailComponent,
   ],
   template: `
-    <app-page-header
-      title="Developer dashboard"
-      description="Manage your challenge activity, submissions, and reputation."
-    />
-
-    <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      @for (tile of tiles; track tile.route) {
-        <z-card class="flex h-full flex-col justify-between gap-4 p-5">
-          <div class="space-y-2">
-            <h2 class="text-base font-semibold text-foreground">{{ tile.title }}</h2>
-            <p class="text-sm text-muted-foreground">{{ tile.description }}</p>
-          </div>
-          <a
-            z-button
-            zType="outline"
-            [routerLink]="tile.route"
-            [queryParams]="tile.queryParams"
-          >
-            Open
-          </a>
-        </z-card>
-      }
-    </section>
-
-    <section class="mt-8 space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-foreground">Challenge submissions</h2>
-          <p class="text-sm text-muted-foreground">
-            Recent submissions for the selected challenge context.
-          </p>
-        </div>
-        @if (challengeId()) {
-          <button z-button zType="outline" type="button" (click)="loadSubmissions()">
-            Refresh
-          </button>
-        }
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-secondary-text">Dashboard</p>
+        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Welcome back, {{ displayName() }}
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Here is what needs your attention.</p>
       </div>
+      <a uiButton variant="primary" routerLink="/challenges" class="self-start">Browse challenges</a>
+    </header>
 
-      @if (!challengeId()) {
-        <z-card class="p-5">
-          <p class="text-sm text-muted-foreground">
-            Provide a <span class="font-medium text-foreground">challengeId</span> query
-            parameter to load submissions for a specific challenge. This dashboard does not
-            infer challenge context automatically.
-          </p>
-        </z-card>
-      } @else {
-        @switch (state()) {
-          @case ('loading') {
-            <z-card class="p-5">
-              <p class="text-sm text-muted-foreground" aria-live="polite">
-                Loading submissions...
-              </p>
-            </z-card>
+    <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
+      <ui-card [padded]="false" class="overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+          <h2 class="text-base font-semibold text-foreground">Needs your attention</h2>
+          <span class="text-xs text-muted-foreground">{{ attention.length }} items</span>
+        </div>
+        <ul class="px-5">
+          @for (item of attention; track item.title) {
+            <li class="border-b border-border-subtle last:border-b-0">
+              <a
+                [routerLink]="item.route"
+                class="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-soft"
+              >
+                <span class="min-w-0 flex-1">
+                  <strong class="block text-sm font-semibold text-foreground group-hover:text-primary">
+                    {{ item.title }}
+                  </strong>
+                  <span class="mt-0.5 block text-xs text-muted-foreground">{{ item.detail }}</span>
+                </span>
+                <ui-badge [tone]="item.tone">{{ item.status }}</ui-badge>
+              </a>
+            </li>
           }
-          @case ('error') {
-            <app-error-state
-              [message]="error()?.message ?? 'Unable to load submissions.'"
-              (retry)="loadSubmissions()"
-            />
+        </ul>
+      </ui-card>
+
+      <section aria-label="Your metrics">
+        <ui-metric-rail>
+          <ui-metric value="06" label="Registrations" />
+          <ui-metric value="03" label="Active submissions" />
+          <ui-metric value="78%" label="Pass rate" />
+          <ui-metric value="€1.5k" label="Prize earned" />
+        </ui-metric-rail>
+      </section>
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <ui-card [padded]="false" class="overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+          <h2 class="text-base font-semibold text-foreground">Active challenges</h2>
+          <span class="text-xs text-muted-foreground">{{ activeChallenges.length }} open</span>
+        </div>
+        <ul class="px-5">
+          @for (challenge of activeChallenges; track challenge.challengeId) {
+            <li class="border-b border-border-subtle last:border-b-0">
+              <a
+                [routerLink]="['/challenges', challenge.challengeId]"
+                class="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-soft"
+              >
+                <span class="min-w-0 flex-1">
+                  <strong class="block text-sm font-semibold text-foreground group-hover:text-primary">
+                    {{ challenge.title }}
+                  </strong>
+                  <span class="mt-0.5 block text-xs text-muted-foreground">{{ challenge.detail }}</span>
+                </span>
+                <ui-badge [tone]="challenge.tone">{{ challenge.status }}</ui-badge>
+              </a>
+            </li>
           }
-          @case ('empty') {
-            <app-empty-state
-              title="No submissions found"
-              description="There are no submissions for this challenge yet."
-            />
+        </ul>
+      </ui-card>
+
+      <ui-card [padded]="false" class="overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+          <h2 class="text-base font-semibold text-foreground">Recent submissions</h2>
+          <a
+            routerLink="/dev/registrations"
+            class="text-xs font-medium text-primary hover:underline"
+          >
+            View all
+          </a>
+        </div>
+        <ul class="px-5">
+          @for (submission of recentSubmissions; track submission.id) {
+            <li class="border-b border-border-subtle last:border-b-0">
+              <a
+                [routerLink]="['/dev/submissions', submission.id]"
+                class="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-soft"
+              >
+                <span class="min-w-0 flex-1">
+                  <strong class="block text-sm font-semibold text-foreground group-hover:text-primary">
+                    {{ submission.repo }} / {{ submission.branch }}
+                  </strong>
+                  <span class="mt-0.5 block font-mono text-xs text-muted-foreground">
+                    {{ submission.sha }}
+                  </span>
+                </span>
+                <span class="flex shrink-0 items-center gap-2.5">
+                  <ui-badge [tone]="submission.tone">{{ submission.status }}</ui-badge>
+                  <span class="text-xs font-medium text-primary underline-offset-4 group-hover:underline">
+                    View
+                  </span>
+                </span>
+              </a>
+            </li>
           }
-          @case ('success') {
-            <div class="overflow-x-auto rounded-lg border border-border">
-              <table class="min-w-full text-left text-sm">
-                <thead class="bg-muted/40 text-muted-foreground">
-                  <tr>
-                    <th class="px-4 py-3 font-medium">Submission</th>
-                    <th class="px-4 py-3 font-medium">Status</th>
-                    <th class="px-4 py-3 font-medium">Branch</th>
-                    <th class="px-4 py-3 font-medium">Submitted at</th>
-                    <th class="px-4 py-3 font-medium">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (submission of submissions(); track submission.id ?? $index) {
-                    <tr class="border-t border-border">
-                      <td class="px-4 py-3 font-mono text-xs text-foreground">
-                        {{ submission.id }}
-                      </td>
-                      <td class="px-4 py-3">
-                        <app-status-badge
-                          kind="submission"
-                          [value]="submission.status ?? 'DRAFT'"
-                        />
-                      </td>
-                      <td class="px-4 py-3 text-muted-foreground">
-                        {{ submission.branch || 'main' }}
-                      </td>
-                      <td class="px-4 py-3 text-muted-foreground">
-                        {{ submission.submittedAt ?? 'Not submitted' }}
-                      </td>
-                      <td class="px-4 py-3">
-                        @if (submission.id) {
-                          <a
-                            z-button
-                            zType="ghost"
-                            zSize="sm"
-                            [routerLink]="['/dev/submissions', submission.id]"
-                          >
-                            View
-                          </a>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-        }
-      }
-    </section>
+        </ul>
+      </ui-card>
+    </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeveloperDashboardComponent {
-  private readonly route = inject(ActivatedRoute);
-  private readonly submissionsApi = inject(SubmissionsApi);
+  private readonly auth = inject(AuthService);
 
-  readonly challengeId = signal<string | null>(null);
-  readonly submissions = signal<Submission[]>([]);
-  readonly state = signal<ViewState>('loading');
-  readonly error = signal<ApiError | null>(null);
-
-  readonly tiles: ActionTile[] = [
-    {
-      title: 'Browse challenges',
-      description: 'Explore available challenges and pick one to work on.',
-      route: '/challenges',
-    },
-    {
-      title: 'My registrations',
-      description: 'Register as a developer or team for a challenge.',
-      route: '/dev/registrations',
-    },
-    {
-      title: 'My teams',
-      description: 'Create teams and review team details.',
-      route: '/dev/teams',
-    },
-    {
-      title: 'My submissions',
-      description: 'Start a new submission for a challenge.',
-      route: '/dev/submissions/new',
-    },
-    {
-      title: 'Reputation',
-      description: 'Open a reputation profile by developer id at /reputation/:id.',
-      route: '/dev',
-    },
-  ];
-
-
-  constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const challengeId = params.get('challengeId');
-      this.challengeId.set(challengeId);
-      if (challengeId) {
-        this.loadSubmissions(challengeId);
-      } else {
-        this.submissions.set([]);
-        this.error.set(null);
-        this.state.set('loading');
-      }
-    });
-  }
-
-  loadSubmissions(challengeId = this.challengeId()): void {
-    if (!challengeId) {
-      return;
-    }
-
-    this.state.set('loading');
-    this.error.set(null);
-
-    this.submissionsApi
-      .list(challengeId)
-      .pipe(
-        catchError((err: unknown) => {
-          this.error.set(this.toApiError(err, 'Unable to load submissions.'));
-          this.state.set('error');
-          return of(null);
-        }),
-      )
-      .subscribe((result) => {
-        if (result === null) {
-          return;
-        }
-        this.submissions.set(result);
-        this.state.set(result.length === 0 ? 'empty' : 'success');
-      });
-  }
-
-  private toApiError(err: unknown, fallback: string): ApiError {
-    if (err && typeof err === 'object') {
-      const maybe = err as Partial<ApiError> & { error?: { message?: string } };
-      const nestedMessage =
-        typeof maybe.error === 'object' && maybe.error && 'message' in maybe.error
-          ? String((maybe.error as { message?: string }).message ?? '')
-          : '';
-      return {
-        status: typeof maybe.status === 'number' ? maybe.status : 0,
-        message:
-          typeof maybe.message === 'string' && maybe.message
-            ? maybe.message
-            : nestedMessage || fallback,
-        timestamp: typeof maybe.timestamp === 'string' ? maybe.timestamp : undefined,
-        error: typeof maybe.error === 'string' ? maybe.error : undefined,
-        path: typeof maybe.path === 'string' ? maybe.path : undefined,
-      };
-    }
-    return { status: 0, message: fallback };
-  }
+  readonly displayName = computed(() => this.auth.user()?.displayName?.trim() || 'Ameen');
+  readonly attention = DEV_ATTENTION;
+  readonly activeChallenges = DEV_ACTIVE_CHALLENGES;
+  readonly recentSubmissions = RECENT_SUBMISSIONS;
 }

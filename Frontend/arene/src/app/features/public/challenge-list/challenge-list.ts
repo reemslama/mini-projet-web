@@ -1,432 +1,297 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardInputComponent } from '@/shared/components/input';
-import { ZardNativeSelectDirective } from '@/shared/components/native-select';
-import { ZardSkeletonComponent } from '@/shared/components/skeleton';
-import { ZardSonnerService } from '@/shared/components/sonner';
+import { CHALLENGES, PAGE_SIZE, type FixtureChallenge } from '@/core/data/arena-fixtures';
 import {
-  ChallengeCardComponent,
-  EmptyStateComponent,
-  ErrorStateComponent,
-  PageHeaderComponent,
-} from '@/shared/ui';
+  UiBadgeComponent,
+  UiButtonComponent,
+  UiCardComponent,
+  UiEmptyStateComponent,
+  UiInputComponent,
+} from '@/shared/ui/kit';
 
-import {
-  ChallengesApi,
-  type Challenge,
-  type ChallengeStatus,
-  type ChallengeListParams,
-} from '@/api-clients/ms1-challenges';
-import type { ApiError, ViewState } from '@/core/models/arena.models';
-
-interface StatusOption {
-  readonly value: ChallengeStatus | '';
-  readonly label: string;
+interface AppliedFilters {
+  readonly search: string;
+  readonly tag: string;
+  readonly status: string;
+  readonly minPrize: number | null;
 }
 
-interface ListQuery {
-  tag: string;
-  status: ChallengeStatus | '';
-  minPrize: number | null;
-  page: number;
-  size: number;
-}
-
-const STATUSES: readonly ChallengeStatus[] = [
-  'DRAFT',
-  'PUBLISHED',
-  'IN_PROGRESS',
-  'JUDGING',
-  'CLOSED',
-  'CANCELLED',
-];
-
-function isChallengeStatus(value: string | null): value is ChallengeStatus {
-  return value !== null && STATUSES.includes(value as ChallengeStatus);
-}
-
-function toApiError(error: unknown): ApiError {
-  if (typeof error === 'object' && error !== null) {
-    const candidate = error as Partial<ApiError>;
-    return {
-      status: typeof candidate.status === 'number' ? candidate.status : 0,
-      message:
-        typeof candidate.message === 'string' && candidate.message.length > 0
-          ? candidate.message
-          : 'The challenge list could not be loaded.',
-      ...(typeof candidate.timestamp === 'string' ? { timestamp: candidate.timestamp } : {}),
-      ...(typeof candidate.error === 'string' ? { error: candidate.error } : {}),
-      ...(typeof candidate.path === 'string' ? { path: candidate.path } : {}),
-    };
-  }
-  return { status: 0, message: 'The challenge list could not be loaded.' };
-}
+const STATUS_OPTIONS: readonly string[] = ['Open', 'Judging', 'In progress', 'Draft'];
 
 @Component({
   selector: 'app-challenge-list',
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    ZardButtonComponent,
-    ZardInputComponent,
-    ZardNativeSelectDirective,
-    ZardSkeletonComponent,
-    ChallengeCardComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PageHeaderComponent,
+    RouterLink,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCardComponent,
+    UiEmptyStateComponent,
+    UiInputComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="arena-container py-10">
-      <app-page-header
-        title="Challenges"
-        description="Browse challenges filtered by tag, status and minimum prize."
-      />
+      <nav aria-label="Breadcrumb" class="text-xs text-muted-foreground">
+        <a routerLink="/" class="hover:text-primary">Home</a>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">Challenges</span>
+      </nav>
+      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-foreground">Explore challenges</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        Find a challenge that matches your skills and timeline.
+      </p>
 
       <form
-        class="arena-card mt-8 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3"
+        class="mt-8"
         [formGroup]="filters"
         (ngSubmit)="applyFilters()"
         aria-label="Challenge filters"
       >
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-tag" class="text-xs font-medium text-foreground">Tag</label>
-          <input
-            id="filter-tag"
-            z-input
-            type="text"
-            formControlName="tag"
-            autocomplete="off"
-            placeholder="Single tag"
-          />
-          <p class="text-xs text-muted-foreground">One tag is sent to the challenges API.</p>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-status" class="text-xs font-medium text-foreground">Status</label>
-          <select id="filter-status" z-native-select formControlName="status">
-            @for (option of statusOptions; track option.value) {
-              <option [value]="option.value">{{ option.label }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-prize" class="text-xs font-medium text-foreground"
-            >Minimum prize</label
-          >
-          <input
-            id="filter-prize"
-            z-input
-            type="number"
-            min="0"
-            step="1"
-            formControlName="minPrize"
-          />
-          <p class="text-xs text-muted-foreground">Left empty means no minimum.</p>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-page" class="text-xs font-medium text-foreground">Page</label>
-          <input id="filter-page" z-input type="number" min="0" step="1" formControlName="page" />
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-size" class="text-xs font-medium text-foreground">Page size</label>
-          <select id="filter-size" z-native-select formControlName="size">
-            <option [ngValue]="12">12</option>
-            <option [ngValue]="24">24</option>
-            <option [ngValue]="48">48</option>
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="filter-search" class="text-xs font-medium text-foreground">Text search</label>
-          <input
-            id="filter-search"
-            z-input
-            type="search"
-            disabled
-            title="Text search is not available in the challenges contract yet."
-            placeholder="Unavailable"
-            aria-describedby="filter-search-note"
-          />
-          <p id="filter-search-note" class="text-xs text-muted-foreground">
-            Text search is not available in the challenges contract yet.
-          </p>
-        </div>
-
-        <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-          <button z-button type="submit">Apply filters</button>
-          <button z-button zType="outline" type="button" (click)="resetFilters()">Reset</button>
-        </div>
-      </form>
-
-      @switch (state()) {
-        @case ('loading') {
-          <div
-            class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-            aria-busy="true"
-            aria-label="Loading challenges"
-          >
-            @for (placeholder of skeletonItems; track $index) {
-              <div class="arena-card flex flex-col gap-3 p-5">
-                <z-skeleton class="h-5 w-3/4" />
-                <z-skeleton class="h-4 w-1/2" />
-                <z-skeleton class="h-16 w-full" />
-                <z-skeleton class="h-8 w-24" />
-              </div>
-            }
-          </div>
-        }
-        @case ('error') {
-          <div class="mt-8">
-            <app-error-state
-              [error]="error()"
-              title="Challenges could not be loaded"
-              (retry)="retry()"
+        <ui-card>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ui-input
+              label="Search"
+              type="search"
+              formControlName="search"
+              placeholder="Title, category or tag"
+              autocomplete="off"
             />
-          </div>
-        }
-        @case ('empty') {
-          <div class="mt-8">
-            <app-empty-state
-              title="No challenges match these filters"
-              message="Try another tag, status or minimum prize."
-              actionLabel="Reset filters"
-              (action)="resetFilters()"
-            />
-          </div>
-        }
-        @case ('success') {
-          <section class="mt-8" aria-label="Challenge results">
-            <p class="mb-4 text-sm text-muted-foreground" aria-live="polite">
-              {{ totalElements() }} challenges returned by the API
-            </p>
-            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              @for (challenge of challenges(); track challenge.id ?? $index) {
-                <app-challenge-card
-                  [challenge]="challenge"
-                  actionLabel="View details"
-                  (action)="openChallenge(challenge)"
-                />
-              }
+
+            <div class="flex flex-col gap-1.5">
+              <label for="filter-tag" class="text-xs font-medium text-foreground">Tag</label>
+              <select
+                id="filter-tag"
+                formControlName="tag"
+                class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors duration-150 focus:border-primary focus:outline-2 focus:outline-outline"
+              >
+                <option value="">All tags</option>
+                @for (tag of tags; track tag) {
+                  <option [value]="tag">{{ tag }}</option>
+                }
+              </select>
             </div>
 
-            <nav
-              class="mt-8 flex flex-wrap items-center justify-between gap-3"
-              aria-label="Challenge pagination"
+            <div class="flex flex-col gap-1.5">
+              <label for="filter-status" class="text-xs font-medium text-foreground">Status</label>
+              <select
+                id="filter-status"
+                formControlName="status"
+                class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors duration-150 focus:border-primary focus:outline-2 focus:outline-outline"
+              >
+                <option value="">Any status</option>
+                @for (status of statusOptions; track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+              </select>
+            </div>
+
+            <ui-input
+              label="Min prize (€)"
+              type="number"
+              formControlName="minPrize"
+              [min]="0"
+              [step]="100"
+              placeholder="Any"
+            />
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center gap-2">
+            <button uiButton variant="primary" type="submit">Apply filters</button>
+            <button uiButton variant="secondary" type="button" (click)="resetFilters()">Reset</button>
+          </div>
+        </ui-card>
+      </form>
+
+      @if (filtered().length === 0) {
+        <div class="mt-8">
+          <ui-empty-state
+            title="No challenges match these filters"
+            message="Try a different search, tag, status or minimum prize."
+            actionLabel="Reset filters"
+            (action)="resetFilters()"
+          />
+        </div>
+      } @else {
+        <section class="mt-8" aria-labelledby="results-heading">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="results-heading" class="sr-only">Challenge results</h2>
+            <p class="text-sm text-muted-foreground" aria-live="polite">
+              Showing {{ pageItems().length }} of {{ filtered().length }} challenges
+            </p>
+            <p class="text-xs text-muted-foreground">
+              Page {{ currentPage() }} of {{ totalPages() }}
+            </p>
+          </div>
+
+          <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            @for (challenge of pageItems(); track challenge.id) {
+              <ui-card class="h-full">
+                <div class="flex h-full flex-col">
+                  <div class="flex items-start justify-between gap-3">
+                    <h3 class="text-base font-semibold leading-snug text-foreground">
+                      {{ challenge.title }}
+                    </h3>
+                    <ui-badge [tone]="challenge.statusTone">{{ challenge.status }}</ui-badge>
+                  </div>
+                  <p class="mt-2 text-sm text-muted-foreground">{{ challenge.summary }}</p>
+                  <ul class="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
+                    @for (tag of challenge.tags; track tag) {
+                      <li
+                        class="rounded-full border border-primary/20 bg-soft px-2 py-0.5 text-xs font-medium text-primary-pressed"
+                      >
+                        {{ tag }}
+                      </li>
+                    }
+                  </ul>
+                  <div class="mt-auto pt-4">
+                    <a
+                      uiButton
+                      variant="link"
+                      class="text-sm"
+                      [routerLink]="['/challenges', challenge.id]"
+                    >
+                      View details
+                    </a>
+                  </div>
+                </div>
+              </ui-card>
+            }
+          </div>
+
+          <nav
+            class="mt-8 flex flex-wrap items-center justify-center gap-2"
+            aria-label="Challenge pagination"
+          >
+            <button
+              uiButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="currentPage() === 1"
+              (click)="goToPage(currentPage() - 1)"
             >
+              Previous
+            </button>
+            @for (page of pages(); track page) {
               <button
-                z-button
-                zType="outline"
+                uiButton
+                [variant]="page === currentPage() ? 'primary' : 'secondary'"
+                size="sm"
                 type="button"
-                [zDisabled]="currentPage() <= 0"
-                (click)="goToPage(currentPage() - 1)"
+                [attr.aria-current]="page === currentPage() ? 'page' : null"
+                [attr.aria-label]="'Page ' + page"
+                (click)="goToPage(page)"
               >
-                Previous
+                {{ page }}
               </button>
-              <p class="text-sm text-muted-foreground">
-                Page {{ currentPage() + 1 }} of {{ totalPages() || 1 }}
-              </p>
-              <button
-                z-button
-                zType="outline"
-                type="button"
-                [zDisabled]="currentPage() + 1 >= totalPages()"
-                (click)="goToPage(currentPage() + 1)"
-              >
-                Next
-              </button>
-            </nav>
-          </section>
-        }
+            }
+            <button
+              uiButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="currentPage() === totalPages()"
+              (click)="goToPage(currentPage() + 1)"
+            >
+              Next
+            </button>
+          </nav>
+        </section>
       }
     </main>
   `,
 })
 export class ChallengeListComponent {
-  private readonly api = inject(ChallengesApi);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly sonner = inject(ZardSonnerService);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
 
   protected readonly filters = this.formBuilder.group({
+    search: [''],
     tag: [''],
-    status: ['' as ChallengeStatus | ''],
-    minPrize: [null as number | null],
-    page: [0],
-    size: [12],
+    status: [''],
+    minPrize: [''],
   });
 
-  protected readonly statusOptions: readonly StatusOption[] = [
-    { value: '', label: 'All statuses' },
-    { value: 'DRAFT', label: 'Draft' },
-    { value: 'PUBLISHED', label: 'Published' },
-    { value: 'IN_PROGRESS', label: 'In progress' },
-    { value: 'JUDGING', label: 'Judging' },
-    { value: 'CLOSED', label: 'Closed' },
-    { value: 'CANCELLED', label: 'Cancelled' },
-  ];
+  protected readonly statusOptions = STATUS_OPTIONS;
 
-  protected readonly skeletonItems = [0, 1, 2, 3, 4, 5];
+  protected readonly tags: readonly string[] = Array.from(
+    new Set(CHALLENGES.flatMap((challenge) => challenge.tags)),
+  ).sort();
 
-  readonly state = signal<ViewState>('loading');
-  readonly error = signal<ApiError | null>(null);
-  readonly challenges = signal<readonly Challenge[]>([]);
-  readonly totalElements = signal(0);
-  readonly totalPages = signal(0);
-  readonly currentPage = signal(0);
+  protected readonly applied = signal<AppliedFilters>({
+    search: '',
+    tag: '',
+    status: '',
+    minPrize: null,
+  });
 
-  private requestId = 0;
+  protected readonly currentPage = signal(1);
 
-  constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const query = this.fromParams(params);
-
-      if (!this.isCanonical(params, query)) {
-        void this.writeQuery(query, true);
-        return;
+  protected readonly filtered = computed<readonly FixtureChallenge[]>(() => {
+    const { search, tag, status, minPrize } = this.applied();
+    const needle = search.trim().toLowerCase();
+    return CHALLENGES.filter((challenge) => {
+      if (tag && !challenge.tags.includes(tag)) {
+        return false;
       }
-
-      this.filters.patchValue(query, { emitEvent: false });
-      this.load(query);
+      if (status && challenge.status !== status) {
+        return false;
+      }
+      if (minPrize !== null && challenge.prizeValue < minPrize) {
+        return false;
+      }
+      if (needle) {
+        const haystack = [challenge.title, challenge.category, ...challenge.tags]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(needle)) {
+          return false;
+        }
+      }
+      return true;
     });
-  }
+  });
+
+  protected readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filtered().length / PAGE_SIZE)),
+  );
+
+  protected readonly pages = computed(() =>
+    Array.from({ length: this.totalPages() }, (_, index) => index + 1),
+  );
+
+  protected readonly pageItems = computed<readonly FixtureChallenge[]>(() => {
+    const page = Math.min(this.currentPage(), this.totalPages());
+    const start = (page - 1) * PAGE_SIZE;
+    return this.filtered().slice(start, start + PAGE_SIZE);
+  });
 
   protected applyFilters(): void {
     const raw = this.filters.getRawValue();
-    const query: ListQuery = {
-      tag: raw.tag.trim(),
+    const parsedPrize = raw.minPrize.trim() === '' ? Number.NaN : Number(raw.minPrize);
+    const minPrize = Number.isFinite(parsedPrize) && parsedPrize >= 0 ? parsedPrize : null;
+    this.applied.set({
+      search: raw.search.trim(),
+      tag: raw.tag,
       status: raw.status,
-      minPrize: raw.minPrize,
-      page: 0,
-      size: raw.size > 0 ? raw.size : 12,
-    };
-    this.filters.patchValue({ page: 0, size: query.size }, { emitEvent: false });
-    void this.writeQuery(query);
+      minPrize,
+    });
+    this.currentPage.set(1);
   }
 
   protected resetFilters(): void {
-    const query: ListQuery = { tag: '', status: '', minPrize: null, page: 0, size: 12 };
-    this.filters.patchValue(query, { emitEvent: false });
-    void this.writeQuery(query);
+    this.filters.reset({ search: '', tag: '', status: '', minPrize: '' });
+    this.applied.set({ search: '', tag: '', status: '', minPrize: null });
+    this.currentPage.set(1);
   }
 
   protected goToPage(page: number): void {
-    if (page < 0) {
+    if (page < 1 || page > this.totalPages()) {
       return;
     }
-    const raw = this.filters.getRawValue();
-    const query: ListQuery = {
-      tag: raw.tag.trim(),
-      status: raw.status,
-      minPrize: raw.minPrize,
-      page,
-      size: raw.size > 0 ? raw.size : 12,
-    };
-    this.filters.patchValue({ page }, { emitEvent: false });
-    void this.writeQuery(query);
-  }
-
-  protected retry(): void {
-    this.load(this.filters.getRawValue());
-  }
-
-  protected openChallenge(challenge: Challenge): void {
-    if (challenge.id) {
-      void this.router.navigate(['/challenges', challenge.id]);
-      return;
-    }
-    this.sonner.error('This challenge has no id.');
-  }
-
-  private load(query: ListQuery): void {
-    const params: ChallengeListParams = {
-      ...(query.tag ? { tag: query.tag } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.minPrize !== null ? { minPrize: query.minPrize } : {}),
-      page: query.page,
-      size: query.size,
-    };
-
-    this.requestId += 1;
-    const request = this.requestId;
-    this.state.set('loading');
-    this.error.set(null);
-    this.challenges.set([]);
-
-    this.api
-      .list(params)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          if (request !== this.requestId) {
-            return;
-          }
-          this.challenges.set(page.content);
-          this.totalElements.set(page.totalElements);
-          this.totalPages.set(page.totalPages);
-          this.currentPage.set(page.number);
-          this.state.set(page.content.length === 0 ? 'empty' : 'success');
-        },
-        error: (error: unknown) => {
-          if (request !== this.requestId) {
-            return;
-          }
-          this.error.set(toApiError(error));
-          this.state.set('error');
-        },
-      });
-  }
-
-  private writeQuery(query: ListQuery, replaceUrl = false): Promise<boolean> {
-    return this.router.navigate([], {
-      relativeTo: this.route,
-      replaceUrl,
-      queryParams: {
-        tag: query.tag || null,
-        status: query.status || null,
-        minPrize: query.minPrize !== null ? String(query.minPrize) : null,
-        page: String(query.page),
-        size: String(query.size),
-      },
-    });
-  }
-
-  private fromParams(params: ParamMap): ListQuery {
-    const tag = params.get('tag') ?? '';
-    const status = isChallengeStatus(params.get('status'))
-      ? (params.get('status') as ChallengeStatus)
-      : '';
-    const rawPrize = params.get('minPrize');
-    const parsedPrize = rawPrize === null || rawPrize === '' ? Number.NaN : Number(rawPrize);
-    const minPrize = Number.isFinite(parsedPrize) && parsedPrize >= 0 ? parsedPrize : null;
-    const rawPage = Number(params.get('page') ?? '0');
-    const rawSize = Number(params.get('size') ?? '12');
-    return {
-      tag,
-      status,
-      minPrize,
-      page: Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0,
-      size: Number.isInteger(rawSize) && rawSize > 0 ? rawSize : 12,
-    };
-  }
-
-  private isCanonical(params: ParamMap, query: ListQuery): boolean {
-    return (
-      params.get('tag') === (query.tag || null) &&
-      params.get('status') === (query.status || null) &&
-      params.get('minPrize') === (query.minPrize !== null ? String(query.minPrize) : null) &&
-      params.get('page') === String(query.page) &&
-      params.get('size') === String(query.size)
-    );
+    this.currentPage.set(page);
   }
 }

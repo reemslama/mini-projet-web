@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arène — UX Screens (Neo Violet)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Figtree,Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#eee9f6;color:#1e1b2e;--brand:#7c3aed;--brand-hover:#6d28d9;--brand-pressed:#5b21b6;--secondary:#ec4899;--secondary-text:#9d174d;--accent:#fbbf24;--bg:#faf5ff;--surface:#fff;--surface2:#f3e8ff;--soft:#ede9fe;--ink:#1e1b2e;--muted:#71677f;--border:#e9d5ff;--onbrand:#fff;--success:#15803d;--warning:#b45309;--error:#dc2626;--error-text:#b91c1c;--info:#0369a1}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 18px 60px}
+.catalog{max-width:1360px;margin:auto;display:grid;gap:34px}
+.catalog-head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}.catalog-head h1{font-size:28px;font-weight:600;letter-spacing:-.8px;margin:0 0 6px}.catalog-head p{margin:0;color:var(--muted);font-size:14px}.theme-badge{padding:9px 13px;border-radius:999px;background:var(--soft);color:var(--brand);font-size:12px;font-weight:600}
+.screen-wrap{background:#fff;border:1px solid #ddd4eb;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px #32146b10}.screen-label{padding:11px 16px;background:#1e1b2e;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;letter-spacing:.2px}.screen-label span{color:#cbb9e8;font-weight:400}
+.screen{background:var(--bg);color:var(--ink);min-height:620px}
+.top{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;background:var(--surface);border-bottom:1px solid var(--border)}.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.4px;font-size:18px}.mark{width:30px;height:30px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}.topright{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}.avatar{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--brand);display:grid;place-items:center;font-size:12px;font-weight:600}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:558px}.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:18px 12px}.side-label{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;padding:10px}.nav{display:flex;align-items:center;padding:10px;border-radius:8px;color:var(--ink);font-size:12px;font-weight:500;margin:2px 0;white-space:nowrap}.nav.active{background:var(--soft);color:var(--brand);font-weight:600}
+.content{padding:24px 28px;min-width:0}.pagehead{display:flex;align-items:start;justify-content:space-between;gap:18px;margin-bottom:20px}.pagehead h1{font-size:28px;letter-spacing:-.8px;font-weight:600;margin:0 0 5px}.pagehead p{margin:0;color:var(--muted);font-size:14px}.crumbs{font-size:12px;color:var(--muted);margin-bottom:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-block;border:0;border-radius:8px;padding:9px 13px;background:var(--brand);color:var(--onbrand);font-size:12px;font-weight:600;font-family:inherit;text-decoration:none}.btn.secondary{background:var(--surface);color:var(--ink);border:1px solid var(--border)}.btn.soft{background:var(--soft);color:var(--brand)}.btn.amber{background:var(--accent);color:var(--ink)}.btn.danger{background:#fff1f2;color:var(--error-text);border:1px solid #fecdd3}.btn.disabled{background:var(--soft);color:var(--muted);box-shadow:none}
+.link{color:var(--brand);font-weight:600;font-size:12px}.link.secondary{color:var(--muted)}.link.danger{color:var(--error-text)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}.stack{display:grid;gap:14px}
+.workgrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(210px,.55fr);gap:14px;margin-bottom:14px;align-items:start}.metricrail{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.metricrail .metric{text-align:left;padding:11px}.metricrail .metric b{font-size:18px}.inline-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.inline-metrics .metric{padding:11px}.inline-metrics .metric b{font-size:18px}
+.stat{padding:14px}.stathead{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.number{font-size:24px;font-weight:700;letter-spacing:-.8px;margin:9px 0 3px}.change{font-size:12px;color:var(--success);font-weight:600}
+.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.cardhead h2,.cardhead h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.2px}.subtle{font-size:12px;color:var(--muted)}.leadnote{font-size:12px;color:var(--muted);margin:0 0 12px}
+.row{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--border)}.row:last-child{border-bottom:0}.rowinfo{min-width:0;flex:1}.rowinfo strong{display:block;font-size:14px;font-weight:600;margin-bottom:3px}.rowinfo span{font-size:12px;color:var(--muted)}
+.pill{font-size:12px;font-weight:600;padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--brand);white-space:nowrap}.pill.green{background:#ecfdf3;color:var(--success)}.pill.amber{background:#fffbeb;color:var(--warning)}.pill.red{background:#fff1f2;color:var(--error-text)}.pill.blue{background:#f0f9ff;color:var(--info)}.pill.pink{background:#fdf2f8;color:var(--secondary-text)}
+table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:9px 8px;border-bottom:1px solid var(--border);background:var(--surface)}td{padding:11px 8px;border-bottom:1px solid var(--border)}tr:last-child td{border-bottom:0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.avatarline{display:flex;align-items:center;gap:9px}.avatarline .avatar{width:28px;height:28px;font-size:12px}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--border);margin-bottom:16px;font-size:14px;color:var(--muted)}.tab{padding-bottom:10px}.tab.active{color:var(--brand);font-weight:600;border-bottom:2px solid var(--brand)}
+.field{margin-bottom:14px}.field label{display:block;font-size:12px;font-weight:600;margin-bottom:6px}.input{width:100%;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:10px 11px;font-size:14px;color:var(--ink)}.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.notice{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:12px;color:var(--muted)}.notice.warn{background:#fffbeb;border-color:#fde68a;color:var(--warning)}
+.progressrow{margin:12px 0}.progresslabel{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px}.progress{height:7px;background:var(--surface2);border-radius:9px;overflow:hidden}.progress span{display:block;height:100%;background:var(--brand);border-radius:9px}.progress.pink span{background:var(--secondary)}
+.stepper{display:flex;gap:8px;align-items:center;margin-bottom:18px;font-size:12px}.step{display:flex;align-items:center;gap:7px;padding:8px 11px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted)}.step.active{background:var(--soft);color:var(--brand);border-color:var(--border);font-weight:600}.step b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);font-size:12px}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:50px 34px}.hero h1{font-size:48px;line-height:1.2;letter-spacing:-2px;font-weight:700;margin:12px 0 14px}.hero p{font-size:16px;line-height:1.5;color:var(--muted);max-width:520px;margin:0 0 22px}.deadlineboard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:0 6px 18px #32146b0d}.boardtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.boardtop .amount{font-size:22px;font-weight:700;letter-spacing:-.6px;color:var(--brand)}.deadlineboard h2{font-size:16px;font-weight:600;margin:0 0 6px}.deadlineboard p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.sect{padding:22px 34px}.footer{padding:22px 34px;background:#1e1b2e;color:#c4b5fd;font-size:12px}.challenge-list{display:grid}.challenge-row{display:grid;grid-template-columns:92px minmax(0,1fr) 78px 76px auto;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--border);font-size:14px}.challenge-row:last-child{border-bottom:0}.challenge-row .when{font-size:12px;color:var(--warning);font-weight:600}.challenge-row .who{font-size:12px;color:var(--muted);margin-top:3px}.challenge-row .money{font-weight:700;font-size:14px}.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.flowstep{padding-left:14px;border-left:2px solid var(--border)}.flowstep .n{display:block;font-size:12px;font-weight:700;color:var(--brand);margin-bottom:6px}.flowstep:nth-child(2) .n{color:var(--secondary-text)}.flowstep:nth-child(3) .n{color:var(--warning)}.flowstep h3{font-size:14px;font-weight:600;margin:0 0 5px}.flowstep p{margin:0;font-size:12px;color:var(--muted);line-height:1.5}
+.chiprow{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.chip{padding:6px 11px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--muted)}.chip.active{background:var(--soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.place{padding:16px;text-align:center}.place:first-child{border-color:#fcd34d;background:#fffbeb}.place .rank{font-size:24px;font-weight:700;color:var(--brand)}.place:first-child .rank{color:var(--warning)}.place .amount{font-size:16px;font-weight:700;margin-top:6px}
+.badgegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.badge{padding:13px;text-align:center;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:12px}.badge.locked{opacity:.5;border-style:dashed}
+.timeline{border-left:2px solid var(--border);padding-left:14px;margin-left:5px}.tlitem{position:relative;padding:0 0 16px;font-size:12px}.tlitem:before{content:"";position:absolute;left:-20px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--brand);border:2px solid var(--surface)}.tlitem span{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.codeblock{background:#f8f5ff;border:1px solid var(--border);border-radius:9px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;white-space:pre-wrap;color:#4c1d95;max-height:150px;overflow:hidden}
+.metric{text-align:center;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}.metric b{display:block;font-size:24px;font-weight:700}.metric span{font-size:12px;color:var(--muted)}
+.empty{padding:26px;text-align:center;border:1px dashed var(--border);border-radius:11px;color:var(--muted);font-size:14px}.empty strong{display:block;color:var(--ink);font-size:16px;font-weight:600;margin-bottom:5px}
+.errpage{min-height:520px;display:grid;place-items:center;text-align:center}.errcode{font-size:48px;font-weight:700;letter-spacing:-2px;color:var(--brand);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-bottom:8px}.errvariants{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.errvariants .errcode{font-size:36px}.errpage h2{font-size:24px;font-weight:600;margin:0 0 8px}
+@media(max-width:1000px){.grid4,.podium,.badgegrid,.flow{grid-template-columns:repeat(2,1fr)}.grid2,.hero,.workgrid{grid-template-columns:1fr}.inline-metrics{grid-template-columns:repeat(2,1fr)}.app{grid-template-columns:1fr}.sidebar{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--border)}.side-label{display:none}.nav{margin:0;padding:8px 10px}.content{padding:18px}.challenge-row{grid-template-columns:1fr auto}.challenge-row .when,.challenge-row .who,.challenge-row .teamcount{display:none}.hero h1{font-size:36px}}
+</style>
+</head>
+<body>
+<div class="catalog">
+  <header class="catalog-head">
+    <div><h1>Arène — UX screen catalog</h1><p>Static layouts. Neo Violet only. No interactivity, no complex behavior.</p></div>
+    <div class="theme-badge">Neo Violet · #7c3aed</div>
+  </header>
+
+  <!-- 1 LANDING -->
+  <div class="screen-wrap"><div class="screen-label">01 · Landing <span>/ (public)</span></div>
+    <div class="screen">
+      <div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Login</div></div>
+      <div class="hero">
+  <div><div class="pill">Hackathons &amp; bounties</div><h1>Build something that matters.</h1><p>Join builders, solve real challenges, and win prizes with teams that share your ambition.</p><div class="actions"><span class="btn">Browse challenges</span><span class="btn secondary">View leaderboard</span></div></div>
+  <div class="deadlineboard"><div class="boardtop"><span class="pill amber">Next deadline</span><span class="amount">€1,200</span></div><h2>Build in Public Weekend</h2><p>Open innovation · 42 teams · Closes Dec 23</p><div class="progress" style="margin-top:14px"><span style="width:78%"></span></div><p class="leadnote" style="margin:8px 0 0">Submissions close in 2 days.</p></div>
+</div>
+<div class="sect"><div class="cardhead"><h2>Open challenges</h2><span class="subtle">See all</span></div><div class="challenge-list">
+  <div class="challenge-row"><span class="when">Jan 4</span><div><strong>AI for Tomorrow</strong><div class="who">AI &amp; Machine Learning</div></div><span class="money">€5,000</span><span class="subtle teamcount">14 teams</span><span class="link">View</span></div>
+  <div class="challenge-row"><span class="when">Jan 4</span><div><strong>GreenTech Challenge</strong><div class="who">Sustainability</div></div><span class="money">€2,500</span><span class="subtle teamcount">18 teams</span><span class="link">View</span></div>
+  <div class="challenge-row"><span class="when">Dec 23</span><div><strong>Build in Public Weekend</strong><div class="who">Open innovation</div></div><span class="money">€1,200</span><span class="subtle teamcount">42 teams</span><span class="link">View</span></div>
+</div></div>
+<div class="sect" style="padding-top:0"><div class="cardhead"><h2>From brief to result</h2></div><div class="flow">
+  <div class="flowstep"><span class="n">01</span><h3>Publish the brief</h3><p>Companies set the challenge, criteria and prize.</p></div>
+  <div class="flowstep"><span class="n">02</span><h3>Submit a repository</h3><p>Builders register solo or as a team, then freeze a commit.</p></div>
+  <div class="flowstep"><span class="n">03</span><h3>Get an evaluated result</h3><p>Automated checks run first, then the jury reviews passing work.</p></div>
+</div></div>
+<div class="footer">© 2026 Arène · Build, compete, win.</div>
+    </div>
+  </div>
+
+  <!-- 2 CHALLENGE LIST -->
+  <div class="screen-wrap"><div class="screen-label">02 · Challenge list <span>/challenges · search not in scope</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Challenges&nbsp;&nbsp; Leaderboards&nbsp;&nbsp; Login</div></div>
+      <div class="content"><div class="pagehead"><div><div class="crumbs">Home / Challenges</div><h1>Explore challenges</h1><p>Find a challenge that matches your skills and timeline.</p></div></div>
+        <div class="card" style="margin-bottom:16px"><div class="actions"><span class="input" style="width:170px">All tags</span><span class="input" style="width:150px">Any status</span><span class="input" style="width:150px">Min prize (€)</span><span class="btn">Apply filters</span></div></div>
+        <div class="grid3">
+          <div class="card"><div class="cardhead"><h3>Real-time fraud detection API</h3><span class="pill green">Open</span></div><p class="subtle">Backend · ML · €5,000 · 14 days left</p><div class="chiprow" style="margin-top:12px"><span class="chip">api</span><span class="chip">python</span><span class="chip">ml</span></div><span class="link">View details</span></div>
+          <div class="card"><div class="cardhead"><h3>Accessible design system audit</h3><span class="pill green">Open</span></div><p class="subtle">Frontend · a11y · €2,800 · 21 days left</p><div class="chiprow" style="margin-top:12px"><span class="chip">a11y</span><span class="chip">react</span></div><span class="link">View details</span></div>
+          <div class="card"><div class="cardhead"><h3>Edge caching simulator</h3><span class="pill amber">Judging</span></div><p class="subtle">Infra · €3,200 · Closes today</p><div class="chiprow" style="margin-top:12px"><span class="chip">go</span><span class="chip">networking</span></div><span class="link">View details</span></div>
+          <div class="card"><div class="cardhead"><h3>Open-source CLI for build metrics</h3><span class="pill green">Open</span></div><p class="subtle">Tooling · €1,500 · 9 days left</p><div class="chiprow" style="margin-top:12px"><span class="chip">cli</span><span class="chip">typescript</span></div><span class="link">View details</span></div>
+          <div class="card"><div class="cardhead"><h3>Sustainable routing algorithm</h3><span class="pill blue">In progress</span></div><p class="subtle">Algorithms · €4,400 · 5 days left</p><div class="chiprow" style="margin-top:12px"><span class="chip">graphs</span><span class="chip">java</span></div><span class="link">View details</span></div>
+          <div class="card"><div class="cardhead"><h3>Community health dashboard</h3><span class="pill green">Open</span></div><p class="subtle">Data · €2,000 · 18 days left</p><div class="chiprow" style="margin-top:12px"><span class="chip">sql</span><span class="chip">viz</span></div><span class="link">View details</span></div>
+        </div>
+        <div class="actions" style="justify-content:center;margin-top:18px"><span class="btn secondary">Previous</span><span class="link">1</span><span class="btn secondary">2</span><span class="btn secondary">3</span><span class="btn secondary">Next</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 CHALLENGE DETAIL -->
+  <div class="screen-wrap"><div class="screen-label">03 · Challenge detail <span>/challenges/:id</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Challenges&nbsp;&nbsp; Leaderboards&nbsp;&nbsp; Login</div></div>
+      <div class="content"><div class="pagehead"><div><div class="crumbs">Challenges / Real-time fraud detection API</div><h1>Real-time fraud detection API</h1><p><span class="pill green">Open</span> · Closes in 14 days</p></div><span class="btn">Register</span></div>
+        <div class="tabs"><span class="tab active">Overview</span><span class="tab">Requirements</span><span class="tab">Acceptance criteria</span><span class="tab">Prizes</span><span class="tab">Submissions</span></div>
+        <div class="grid2"><div class="stack">
+          <div class="card"><div class="cardhead"><h2>Overview</h2><span class="subtle">Posted Dec 1</span></div><p class="subtle" style="line-height:1.7">Build an API that detects suspicious payment patterns in real time. The solution must handle streaming events, expose a documented endpoint, and meet the acceptance criteria defined by the jury.</p></div>
+          <div class="card"><div class="cardhead"><h2>Requirements</h2></div><div class="row"><div class="rowinfo"><strong>Low-latency detection endpoint</strong><span>Respond under 200ms on the evaluation dataset.</span></div></div><div class="row"><div class="rowinfo"><strong>Documented API contract</strong><span>OpenAPI specification included in the repository.</span></div></div><div class="row"><div class="rowinfo"><strong>Reproducible test suite</strong><span>Single command to run all acceptance tests.</span></div></div></div>
+          <div class="card"><div class="cardhead"><h2>Acceptance criteria</h2><span class="subtle">testCommand in mono</span></div><div class="row"><div class="rowinfo"><strong>Detection precision above 92%</strong><span class="mono">npm test -- precision</span></div></div><div class="row"><div class="rowinfo"><strong>p95 latency below 200ms</strong><span class="mono">npm test -- latency</span></div></div></div>
+        </div><div class="stack">
+          <div class="card podium"><div class="place"><div class="rank">2</div><div class="amount">€1,500</div><p class="subtle">Runner up</p></div><div class="place" style="order:-1"><div class="rank">1</div><div class="amount">€5,000</div><p class="subtle">Winner</p></div><div class="place"><div class="rank">3</div><div class="amount">€750</div><p class="subtle">Third place</p></div></div>
+          <div class="card"><div class="cardhead"><h3>Deadline</h3><span class="pill amber">14 days</span></div><p class="subtle">Submissions close on Jan 4, 2026 at 23:59.</p><div class="progress" style="margin-top:12px"><span style="width:62%"></span></div></div>
+          <div class="notice">Registered teams: 14 · Submissions: 8 · Status: Open</div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 LEADERBOARD -->
+  <div class="screen-wrap"><div class="screen-label">04 · Public leaderboard <span>/leaderboard</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Challenges&nbsp;&nbsp; Leaderboards&nbsp;&nbsp; Login</div></div>
+      <div class="content"><div class="pagehead"><div><h1>Global leaderboard</h1><p>Rankings across all published challenges and evaluations.</p></div></div>
+        <div class="chiprow"><span class="chip active">All skills</span><span class="chip">Backend</span><span class="chip">Frontend</span><span class="chip">ML</span><span class="chip">Security</span></div>
+        <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>Rank</th><th>Builder</th><th>Average score</th><th>Evaluations</th><th>Badges</th></tr></thead><tbody>
+          <tr><td style="font-weight:800;color:var(--warning)">1</td><td><div class="avatarline"><span class="avatar">LA</span><span>Lea Amrani</span></div></td><td class="mono">94.8</td><td class="mono">26</td><td><span class="pill amber">Winner</span></td></tr>
+          <tr><td style="font-weight:800;color:var(--brand)">2</td><td><div class="avatarline"><span class="avatar">SK</span><span>Sami Kader</span></div></td><td class="mono">91.2</td><td class="mono">22</td><td><span class="pill">Top builder</span></td></tr>
+          <tr><td style="font-weight:800;color:var(--secondary)">3</td><td><div class="avatarline"><span class="avatar">NR</span><span>Nour Rached</span></div></td><td class="mono">89.7</td><td class="mono">19</td><td><span class="pill pink">Rising</span></td></tr>
+          <tr><td>4</td><td><div class="avatarline"><span class="avatar">YM</span><span>Yassine M.</span></div></td><td class="mono">86.4</td><td class="mono">17</td><td><span class="subtle">—</span></td></tr>
+          <tr><td>5</td><td><div class="avatarline"><span class="avatar">HB</span><span>Heba B.</span></div></td><td class="mono">84.1</td><td class="mono">15</td><td><span class="subtle">—</span></td></tr>
+        </tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 DEV DASHBOARD -->
+  <div class="screen-wrap"><div class="screen-label">05 · Developer dashboard <span>/dev</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav active">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="crumbs">Dashboard</div><h1>Welcome back, Ameen</h1><p>Here is what needs your attention.</p></div><span class="btn">Browse challenges</span></div>
+  <div class="workgrid"><div class="card"><div class="cardhead"><h2>Needs your attention</h2><span class="subtle">3 items</span></div>
+    <div class="row"><div class="rowinfo"><strong>Build in Public Weekend</strong><span>Submission closes Dec 23 · Team Nova</span></div><span class="pill amber">2 days</span></div>
+    <div class="row"><div class="rowinfo"><strong>fraud-api / main</strong><span>Verification running · 18 passed, 2 failed</span></div><span class="pill blue">VERIFYING</span></div>
+    <div class="row"><div class="rowinfo"><strong>AI for Tomorrow registration</strong><span>Company review pending</span></div><span class="pill">PENDING</span></div>
+  </div><div class="metricrail">
+    <div class="metric"><b>06</b><span>Registrations</span></div><div class="metric"><b>03</b><span>Active submissions</span></div>
+    <div class="metric"><b>78%</b><span>Pass rate</span></div><div class="metric"><b>€1.5k</b><span>Prize earned</span></div>
+  </div></div>
+  <div class="grid2"><div class="card"><div class="cardhead"><h2>Active challenges</h2><span class="subtle">3 open</span></div>
+    <div class="row"><div class="rowinfo"><strong>AI for Tomorrow</strong><span>AI · Team Atlas · Closes Jan 4</span></div><span class="pill">14 days</span></div>
+    <div class="row"><div class="rowinfo"><strong>GreenTech Challenge</strong><span>Sustainability · Solo · Closes Jan 4</span></div><span class="pill">14 days</span></div>
+    <div class="row"><div class="rowinfo"><strong>Build in Public Weekend</strong><span>Open innovation · Team Nova · Closes Dec 23</span></div><span class="pill amber">2 days</span></div>
+  </div><div class="card"><div class="cardhead"><h2>Recent submissions</h2><span class="subtle">View all</span></div>
+    <div class="row"><div class="rowinfo"><strong>fraud-api / main</strong><span class="mono">9f2c1ab7e4d0</span></div><span class="pill blue">VERIFYING</span></div>
+    <div class="row"><div class="rowinfo"><strong>green-router / main</strong><span class="mono">c81e02fa19bd</span></div><span class="pill green">PASSED</span></div>
+    <div class="row"><div class="rowinfo"><strong>cli-metrics / main</strong><span class="mono">7a4b9903dd21</span></div><span class="pill red">REJECTED</span></div>
+  </div></div></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 SUBMISSION FORM -->
+  <div class="screen-wrap"><div class="screen-label">06 · New submission <span>/dev/submissions/new · summary not collected</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav active">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="crumbs">Dashboard / New submission</div><h1>Submit your solution</h1><p>The commit SHA is frozen after submission.</p></div></div>
+          <div class="grid2"><div class="card"><div class="cardhead"><h2>Repository details</h2></div><div class="field"><label>GitHub repository URL</label><div class="input">https://github.com/team/fraud-api</div></div><div class="field"><label>Branch</label><div class="input">main</div><div class="hint">Default branch is main.</div></div><div class="row"><input type="checkbox" style="accent-color:var(--brand)"><span class="subtle">I understand the commit SHA is frozen after submission.</span></div><div class="actions" style="margin-top:16px"><span class="btn disabled">Submit for verification</span><span class="btn secondary">Cancel</span></div></div>
+            <div class="stack"><div class="card"><div class="cardhead"><h3>Verification flow</h3></div><div class="row"><div class="rowinfo"><strong>Submit</strong><span>Your repository and branch are recorded.</span></div></div><div class="row"><div class="rowinfo"><strong>Automated tests</strong><span>Acceptance criteria run in a sandbox.</span></div></div><div class="row"><div class="rowinfo"><strong>Jury review</strong><span>Passed submissions enter the evaluation queue.</span></div></div></div></div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7 SUBMISSION DETAIL -->
+  <div class="screen-wrap"><div class="screen-label">07 · Submission detail <span>/dev/submissions/:id · verifying state</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav active">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="crumbs">Submissions / fraud-api</div><h1>fraud-api / main</h1><p>Real-time fraud detection API · <span class="pill blue">VERIFYING</span></p></div><span class="btn secondary">Refresh</span></div>
+          <div class="grid2"><div class="stack">
+            <div class="card"><div class="cardhead"><h2>Repository</h2><span class="subtle">Frozen commit</span></div><div class="row" style="padding-top:0"><div class="rowinfo"><strong>github.com/team/fraud-api</strong><span class="mono">9f2c1ab7e4d0c83e5a912d7f3b6c0e84a1d2f509</span></div></div></div>
+            <div class="card"><div class="cardhead"><h2>Verification</h2><span class="pill blue">RUNNING</span></div><div class="grid4" style="grid-template-columns:repeat(4,1fr);gap:8px"><div class="metric"><b>18</b><span>passed</span></div><div class="metric"><b>2</b><span>failed</span></div><div class="metric"><b>20</b><span>total</span></div><div class="metric"><b>92%</b><span>coverage</span></div></div><div class="progress" style="margin:14px 0"><span style="width:90%"></span></div><div class="codeblock">[09:41:02] installing dependencies
+[09:41:14] running acceptance suite
+[09:41:25] precision: 94.2% PASS
+[09:41:38] p95 latency: 182ms PASS
+[09:41:44] signature check: FAIL
+[09:41:51] 18 passed, 2 failed</div></div>
+            <div class="notice warn">Similarity flag: for jury review. This does not reject the submission.</div>
+          </div><div class="card"><div class="cardhead"><h3>Activity</h3></div><div class="timeline"><div class="tlitem">Submitted<span>Dec 21, 09:40</span></div><div class="tlitem">Verification started<span>Dec 21, 09:41</span></div><div class="tlitem">Verification running<span>Dec 21, 09:42</span></div></div></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8 CHALLENGE EDITOR -->
+  <div class="screen-wrap"><div class="screen-label">08 · Challenge editor <span>/company/challenges/new · publish needs confirmation</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav active">My challenges</div>
+<div class="nav">Create challenge</div>
+<div class="nav">Monitoring</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="crumbs">My challenges / New</div><h1>Create challenge</h1><p>Status: <span class="pill">DRAFT</span></p></div><div class="actions"><span class="btn secondary">Save draft</span><span class="btn">Publish</span></div></div>
+          <div class="stepper"><div class="step active"><b>1</b> Basics</div><div class="step"><b>2</b> Requirements</div><div class="step"><b>3</b> Deadline</div><div class="step"><b>4</b> Prizes</div><div class="step"><b>5</b> Review</div></div>
+          <div class="card"><div class="cardhead"><h2>Basics</h2><span class="subtle">Step 1 of 5</span></div><div class="field"><label>Title</label><div class="input">Real-time fraud detection API</div></div><div class="field"><label>Description</label><div class="input" style="height:82px">Build an API that detects suspicious payment patterns in real time.</div></div><div class="field"><label>Tags</label><div class="chiprow"><span class="chip active">api</span><span class="chip active">python</span><span class="chip">+ Add tag</span></div></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9 PROFILE -->
+  <div class="screen-wrap"><div class="screen-label">09 · Profile <span>/profile</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav active">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Your profile</h1><p>Manage how other builders see you.</p></div></div>
+          <div class="grid2"><div class="card"><div class="row" style="border:0"><div class="avatar" style="width:58px;height:58px;font-size:18px">AM</div><div class="rowinfo"><strong style="font-size:16px">Ameen M.</strong><span class="pill">Developer</span><p class="subtle" style="margin:7px 0 0">Builder focused on APIs and distributed systems.</p></div></div><div class="grid3" style="margin-top:12px"><div class="metric"><b>03</b><span>Wins</span></div><div class="metric"><b>26</b><span>Evaluations</span></div><div class="metric"><b>842</b><span>Reputation</span></div></div></div>
+            <div class="card"><div class="cardhead"><h2>Account</h2></div><div class="field"><label>Display name</label><div class="input">Ameen M.</div></div><div class="field"><label>Email</label><div class="input">ameen@example.com</div><div class="hint">Managed by Keycloak.</div></div><div class="field"><label>Bio</label><div class="input" style="height:70px">Builder focused on APIs and distributed systems.</div></div><span class="btn">Save changes</span></div>
+          </div>
+          <div class="card" style="margin-top:14px"><div class="cardhead"><h3>Earned badges</h3></div><div class="badgegrid"><div class="badge"><strong style="font-size:12px">First Win</strong><p class="subtle">Dec 2025</p></div><div class="badge"><strong style="font-size:12px">10 Submissions</strong><p class="subtle">Nov 2025</p></div><div class="badge"><strong style="font-size:12px">Team Player</strong><p class="subtle">Oct 2025</p></div><div class="badge locked"><strong style="font-size:12px">Locked</strong></div></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10 REGISTRATIONS -->
+  <div class="screen-wrap"><div class="screen-label">10 · My registrations <span>/dev/registrations</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav active">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>My registrations</h1><p>Challenges you applied to and their current status.</p></div></div>
+          <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>Challenge</th><th>Status</th><th>Applied</th><th>Action</th></tr></thead><tbody>
+            <tr><td><strong>AI for Tomorrow</strong></td><td><span class="pill amber">PENDING</span></td><td class="subtle">Dec 18</td><td><span class="link danger">Withdraw</span></td></tr>
+            <tr><td><strong>GreenTech Challenge</strong></td><td><span class="pill green">ACCEPTED</span></td><td class="subtle">Dec 12</td><td><span class="link">View</span></td></tr>
+            <tr><td><strong>Build in Public Weekend</strong></td><td><span class="pill red">REJECTED</span></td><td class="subtle">Dec 05</td><td><span class="link">View</span></td></tr>
+            <tr><td><strong>CLI Metrics Jam</strong></td><td><span class="pill">WITHDRAWN</span></td><td class="subtle">Nov 29</td><td><span class="link">View</span></td></tr>
+          </tbody></table></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11 TEAMS -->
+  <div class="screen-wrap"><div class="screen-label">11 · My teams <span>/dev/teams</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav active">Teams</div>
+<div class="nav">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>My teams</h1><p>Build and compete with other developers.</p></div><span class="btn">Create team</span></div>
+          <div class="grid2"><div class="card"><div class="cardhead"><h3>Team Atlas</h3><span class="pill">Owner</span></div><p class="subtle">4 members · AI for Tomorrow</p><div class="avatarline" style="margin-top:12px"><span class="avatar">AM</span><span class="avatar">SK</span><span class="avatar">NR</span><span class="avatar">+1</span></div></div><div class="card"><div class="cardhead"><h3>Team Nova</h3><span class="pill pink">Member</span></div><p class="subtle">3 members · Build in Public Weekend</p><div class="avatarline" style="margin-top:12px"><span class="avatar">YM</span><span class="avatar">HB</span><span class="avatar">AM</span></div></div></div>
+          <div class="card" style="margin-top:14px"><div class="cardhead"><h3>Pending invitations</h3></div><div class="row"><div class="rowinfo"><strong>Team Orbit</strong><span>Invited by Sami Kader · Dec 19</span></div><span class="link">Accept</span><span class="link secondary">Decline</span></div><div class="row"><div class="rowinfo"><strong>Team Vector</strong><span>Invited by Nour Rached · Dec 17</span></div><span class="link">Accept</span><span class="link secondary">Decline</span></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12 COMPANY DASHBOARD -->
+  <div class="screen-wrap"><div class="screen-label">12 · Company dashboard <span>/company</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav active">Dashboard</div>
+<div class="nav">My challenges</div>
+<div class="nav">Create challenge</div>
+<div class="nav">Monitoring</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Company dashboard</h1><p>Decisions waiting on you.</p></div><span class="btn">Create challenge</span></div>
+  <div class="workgrid"><div class="card"><div class="cardhead"><h2>Applications to decide</h2><span class="subtle">3 newest</span></div>
+    <div class="row"><div class="rowinfo"><strong>Team Atlas</strong><span>AI for Tomorrow · Dec 18</span></div><span class="link">Accept</span><span class="link secondary">Reject</span></div>
+    <div class="row"><div class="rowinfo"><strong>Nour Rached</strong><span>GreenTech · Dec 17</span></div><span class="pill green">ACCEPTED</span></div>
+    <div class="row"><div class="rowinfo"><strong>Team Vector</strong><span>CLI Metrics · Dec 16</span></div><span class="pill red">REJECTED</span></div>
+  </div><div class="metricrail">
+    <div class="metric"><b>05</b><span>Active challenges</span></div><div class="metric"><b>23</b><span>Pending applications</span></div>
+    <div class="metric"><b>11</b><span>To review</span></div><div class="metric"><b>€18k</b><span>Committed prizes</span></div>
+  </div></div>
+  <div class="card" style="padding:0;overflow:hidden"><div style="padding:14px 16px"><strong style="font-size:16px">My challenges</strong></div><table><thead><tr><th>Challenge</th><th>Status</th><th>Apps</th><th>Action</th></tr></thead><tbody>
+    <tr><td>AI for Tomorrow</td><td><span class="pill green">Open</span></td><td class="mono">14</td><td><span class="link">Monitoring</span></td></tr>
+    <tr><td>GreenTech</td><td><span class="pill green">Open</span></td><td class="mono">18</td><td><span class="link">Monitoring</span></td></tr>
+    <tr><td>CLI Metrics Jam</td><td><span class="pill">Draft</span></td><td class="mono">0</td><td><span class="link">Edit</span></td></tr>
+  </tbody></table></div></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 13 MONITORING -->
+  <div class="screen-wrap"><div class="screen-label">13 · Monitoring <span>/company/monitoring · jury names pending</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">My challenges</div>
+<div class="nav">Create challenge</div>
+<div class="nav active">Monitoring</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Challenge monitoring</h1><p>AI for Tomorrow · <span class="pill green">Open</span></p></div><span class="input" style="width:210px">AI for Tomorrow</span></div>
+  <div class="inline-metrics"><div class="metric"><b>14</b><span>Applications</span></div><div class="metric"><b>11</b><span>Accepted</span></div><div class="metric"><b>08</b><span>Submissions</span></div><div class="metric"><b>06</b><span>Passed</span></div></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="tabs"><span class="tab active">Applications</span><span class="tab">Submissions</span><span class="tab">Jury</span></div><table><thead><tr><th>Applicant</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+    <tr><td>Team Atlas</td><td class="subtle">Dec 18</td><td><span class="pill amber">PENDING</span></td><td><span class="link">Accept</span> <span class="link secondary">Reject</span></td></tr>
+    <tr><td>Sami Kader</td><td class="subtle">Dec 17</td><td><span class="pill green">ACCEPTED</span></td><td><span class="link">View</span></td></tr>
+    <tr><td>Team Orbit</td><td class="subtle">Dec 16</td><td><span class="pill red">REJECTED</span></td><td><span class="link">View</span></td></tr>
+  </tbody></table></div></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14 EXPERT QUEUE -->
+  <div class="screen-wrap"><div class="screen-label">14 · Expert queue <span>/expert</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav active">Evaluations</div>
+<div class="nav">Leaderboard</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Evaluation queue</h1><p>Only submissions with a passing verdict appear here.</p></div></div>
+          <div class="chiprow"><span class="chip active">All</span><span class="chip">Flagged</span><span class="chip">Mine</span></div>
+          <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>Challenge</th><th>Repository</th><th>Verdict</th><th>Similarity</th><th>Submitted</th><th>Action</th></tr></thead><tbody><tr><td>AI for Tomorrow</td><td class="mono">team/fraud-api</td><td><span class="pill green">PASS</span></td><td><span class="pill amber">Flagged</span></td><td class="subtle">Dec 21</td><td><span class="link">Review</span></td></tr><tr><td>GreenTech</td><td class="mono">team/green-router</td><td><span class="pill green">PASS</span></td><td class="subtle">—</td><td class="subtle">Dec 20</td><td><span class="link">Review</span></td></tr><tr><td>CLI Metrics Jam</td><td class="mono">team/cli-metrics</td><td><span class="pill green">PASS</span></td><td class="subtle">—</td><td class="subtle">Dec 19</td><td><span class="link">Review</span></td></tr></tbody></table></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 15 EXPERT REVIEW -->
+  <div class="screen-wrap"><div class="screen-label">15 · Expert review <span>/expert/review/:id</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav active">Evaluations</div>
+<div class="nav">Leaderboard</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="crumbs">Queue / Review</div><h1>Review submission</h1><p>team/fraud-api · <span class="mono">9f2c1ab7e4d0</span> · <span class="pill green">PASS</span></p></div><span class="btn danger">Declare winners</span></div>
+          <div class="grid2"><div class="stack"><div class="card"><div class="cardhead"><h2>Verification report</h2></div><div class="grid4" style="grid-template-columns:repeat(4,1fr);gap:8px"><div class="metric"><b>18</b><span>passed</span></div><div class="metric"><b>2</b><span>failed</span></div><div class="metric"><b>20</b><span>total</span></div><div class="metric"><b>92%</b><span>coverage</span></div></div><div class="codeblock" style="margin-top:12px">[09:41:25] precision: 94.2% PASS
+[09:41:38] latency: 182ms PASS
+[09:41:51] 18 passed, 2 failed</div></div><div class="notice warn">Similarity flag: for jury review. This does not reject the submission.</div></div>
+            <div class="card"><div class="cardhead"><h2>Evaluation</h2><span class="subtle">Preview total: 8.3 / 10</span></div><div class="row"><div class="rowinfo"><strong>Detection quality</strong><span class="subtle">Weight 40% · max 10</span></div><div class="input" style="width:70px;padding:6px">8</div></div><div class="row"><div class="rowinfo"><strong>API design</strong><span class="subtle">Weight 30% · max 10</span></div><div class="input" style="width:70px;padding:6px">9</div></div><div class="row"><div class="rowinfo"><strong>Test coverage</strong><span class="subtle">Weight 30% · max 10</span></div><div class="input" style="width:70px;padding:6px">8</div></div><div class="field" style="margin-top:14px"><label>Comment</label><div class="input" style="height:65px">Strong implementation with clear documentation.</div></div><div class="notice">Final weighted score is computed by the backend.</div><span class="btn" style="margin-top:12px">Submit evaluation</span></div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 16 EXPERT LEADERBOARD -->
+  <div class="screen-wrap"><div class="screen-label">16 · Expert leaderboard <span>/expert/leaderboard</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Evaluations</div>
+<div class="nav active">Leaderboard</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Evaluation leaderboard</h1><p>Top evaluators across all judged challenges.</p></div></div>
+          <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>Rank</th><th>Evaluator</th><th>Evaluations</th><th>Avg score</th><th>Accuracy</th><th>Last active</th></tr></thead><tbody><tr><td style="font-weight:800;color:var(--warning)">1</td><td>Rim S.</td><td class="mono">42</td><td class="mono">7.8</td><td class="mono">96%</td><td class="subtle">Today</td></tr><tr><td style="font-weight:800;color:var(--brand)">2</td><td>Jihed R.</td><td class="mono">36</td><td class="mono">8.1</td><td class="mono">94%</td><td class="subtle">Yesterday</td></tr><tr><td style="font-weight:800;color:var(--secondary)">3</td><td>Amine I.</td><td class="mono">31</td><td class="mono">7.6</td><td class="mono">92%</td><td class="subtle">2 days ago</td></tr></tbody></table></div>
+          <div class="card" style="margin-top:14px"><div class="cardhead"><h3>Challenge winners</h3></div><div class="row"><div class="rowinfo"><strong>AI for Tomorrow</strong><span>Team Atlas</span></div><strong style="color:var(--warning)">€5,000</strong></div><div class="row"><div class="rowinfo"><strong>GreenTech Challenge</strong><span>Nour Rached</span></div><strong>€2,500</strong></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 17 REPUTATION -->
+  <div class="screen-wrap"><div class="screen-label">17 · Reputation <span>/reputation/:id</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Workspace</div>
+<div class="nav">Dashboard</div>
+<div class="nav">Browse challenges</div>
+<div class="nav">Registrations</div>
+<div class="nav">Teams</div>
+<div class="nav">Submissions</div>
+<div class="side-label">Account</div>
+<div class="nav active">Reputation</div>
+<div class="nav">Profile</div></aside>
+        <main class="content"><div class="pagehead"><div><div class="avatarline"><span class="avatar" style="width:48px;height:48px;font-size:16px">AM</span><div><h1 style="margin:0">Ameen M.</h1><p>Developer · Rank #12 globally</p></div></div></div><div class="metric" style="min-width:120px"><b style="font-size:24px;color:var(--brand)">842</b><span>Reputation</span></div></div>
+          <div class="grid2"><div class="stack"><div class="card"><div class="cardhead"><h3>Earned badges</h3></div><div class="badgegrid"><div class="badge"><strong style="font-size:12px">First Win</strong></div><div class="badge"><strong style="font-size:12px">10 Submissions</strong></div><div class="badge locked"><strong style="font-size:12px">Locked</strong></div><div class="badge locked"><strong style="font-size:12px">Locked</strong></div></div></div><div class="card"><div class="cardhead"><h3>Skills</h3></div><div class="progressrow"><div class="progresslabel"><span>Backend</span><span class="mono">88</span></div><div class="progress"><span style="width:88%"></span></div></div><div class="progressrow"><div class="progresslabel"><span>Frontend</span><span class="mono">74</span></div><div class="progress pink"><span style="width:74%"></span></div></div></div></div>
+            <div class="stack"><div class="card"><div class="cardhead"><h3>Global ranking</h3><span class="input" style="width:120px;padding:5px 8px">All skills</span></div><div class="row"><div class="rowinfo"><strong>1. Lea Amrani</strong><span>Backend</span></div><span class="mono">94.8</span></div><div class="row"><div class="rowinfo"><strong>2. Sami Kader</strong><span>ML</span></div><span class="mono">91.2</span></div><div class="row"><div class="rowinfo"><strong>12. Ameen M.</strong><span>Backend</span></div><span class="mono">84.2</span></div></div><div class="card"><div class="cardhead"><h3>Challenge history</h3></div><div class="row"><div class="rowinfo"><strong>AI for Tomorrow</strong><span>3rd place</span></div><strong style="color:var(--warning)">€750</strong></div><div class="row"><div class="rowinfo"><strong>CLI Metrics Jam</strong><span>Participant</span></div><strong>—</strong></div></div></div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 18 ADMIN OVERVIEW -->
+  <div class="screen-wrap"><div class="screen-label">18 · Admin overview <span>/admin · sample data</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Workspace · <span class="avatar">AM</span></div></div>
+      <div class="app"><aside class="sidebar"><div class="side-label">Admin</div>
+<div class="nav active">Overview</div>
+<div class="nav">Users</div>
+<div class="nav">Disputes</div></aside>
+        <main class="content"><div class="pagehead"><div><h1>Administration</h1><p>Moderation queue and platform health.</p></div></div>
+  <div class="workgrid"><div class="card"><div class="cardhead"><h2>Open disputes</h2><span class="subtle">2 cases</span></div>
+    <div class="row"><div class="rowinfo"><strong>D-1043</strong><span>AI for Tomorrow · Plagiarism flag</span></div><span class="pill amber">Open</span></div>
+    <div class="row"><div class="rowinfo"><strong>D-1042</strong><span>GreenTech · Score appeal</span></div><span class="pill blue">Review</span></div>
+  </div><div class="stack"><div class="metricrail">
+    <div class="metric"><b>2,418</b><span>Users</span></div><div class="metric"><b>04</b><span>Open disputes</span></div>
+    <div class="metric"><b>37</b><span>Published</span></div><div class="metric"><b>02</b><span>Verify errors</span></div>
+  </div><div class="card"><div class="cardhead"><h3>System health</h3></div>
+    <div class="row"><div class="rowinfo"><strong>API Gateway</strong><span class="subtle">/ms1 … /ms6</span></div><span class="pill green">Healthy</span></div>
+    <div class="row"><div class="rowinfo"><strong>Keycloak</strong><span class="subtle">OIDC</span></div><span class="pill green">Healthy</span></div>
+    <div class="row"><div class="rowinfo"><strong>Verification workers</strong><span class="subtle">2 instances</span></div><span class="pill amber">Degraded</span></div>
+  </div></div></div></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- 19 ERROR PAGES -->
+  <div class="screen-wrap"><div class="screen-label">19 · System error pages <span>/forbidden · 404 · /500</span></div>
+    <div class="screen"><div class="top"><div class="logo"><div class="mark">A</div> arène</div><div class="topright">Challenges&nbsp;&nbsp; Leaderboards&nbsp;&nbsp; Login</div></div>
+      <div class="content"><div class="errvariants">
+        <div class="errpage"><div><div class="errcode">403</div><h2 style="margin:0 0 8px;font-size:16px">Access denied</h2><p class="subtle" style="margin-bottom:16px">You do not have permission for this page.</p><span class="btn">Back to challenges</span></div></div>
+        <div class="errpage"><div><div class="errcode">404</div><h2 style="margin:0 0 8px;font-size:16px">Page not found</h2><p class="subtle" style="margin-bottom:16px">This page does not exist or has moved.</p><span class="btn">Go home</span></div></div>
+        <div class="errpage"><div><div class="errcode">500</div><h2 style="margin:0 0 8px;font-size:16px">Server error</h2><p class="subtle" style="margin-bottom:16px">Something went wrong. Try again.</p><span class="btn">Retry</span></div></div>
+      </div></div>
+      <div class="footer" style="text-align:center">© 2026 Arène · Build, compete, win.</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
