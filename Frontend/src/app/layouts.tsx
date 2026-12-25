@@ -14,13 +14,17 @@ import {
   SideNavItem,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
+import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Section } from "@astryxdesign/core/Section";
+import { Selector } from "@astryxdesign/core/Selector";
 import { useAuth } from "../core/auth/auth";
 import type { AppRole } from "../core/models/arena.models";
+import { useThemeMode } from "./theme-mode-context";
+import { THEME_MODE_OPTIONS } from "./theme-mode";
 
 /** Routes every Astryx link through React Router for client-side navigation. */
 export const RouterLinkAdapter = forwardRef<
@@ -45,9 +49,26 @@ export function workspaceHome(roles: AppRole[]): string {
 function BrandHeading() {
   return (
     <TopNavHeading
+      logo={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={32} shape="rounded" />}
       heading="Arène"
       headingHref="/"
-      subheading="Hackathons & bounties"
+      subheading="Real challenges. Verified code."
+    />
+  );
+}
+
+function ThemeModeControl() {
+  const { mode, setMode } = useThemeMode();
+  return (
+    <Selector
+      label="Color mode"
+      isLabelHidden
+      size="sm"
+      value={mode}
+      onChange={(value) => {
+        if (value === "light" || value === "dark" || value === "system") setMode(value);
+      }}
+      options={THEME_MODE_OPTIONS}
     />
   );
 }
@@ -69,7 +90,7 @@ function PublicFooter() {
               Arène
             </Text>
             <Text type="supporting" color="secondary">
-              Hackathons &amp; bounties
+              Real challenges. Verified code.
             </Text>
           </VStack>
           <HStack gap={4} vAlign="center" wrap="wrap">
@@ -98,7 +119,7 @@ function PublicFooter() {
         </HStack>
         <Divider />
         <Text type="supporting" color="secondary">
-          Arène — hackathons and bounties
+          Built for developers and companies who value verified work.
         </Text>
       </VStack>
     </Section>
@@ -131,11 +152,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   href="/leaderboard"
                   isSelected={pathname === "/leaderboard"}
                 />
-                <TopNavItem label="How it works" href="/#how-it-works" />
               </>
             }
             endContent={
               <HStack gap={2} vAlign="center">
+                <ThemeModeControl />
                 {isAuthenticated ? (
                   <>
                     <Button
@@ -223,12 +244,21 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
           heading={<BrandHeading />}
           startContent={
             <>
-              <TopNavItem label="Challenges" href="/challenges" />
-              <TopNavItem label="Leaderboard" href="/leaderboard" />
+              <TopNavItem
+                label="Challenges"
+                href="/challenges"
+                isSelected={pathname.startsWith("/challenges")}
+              />
+              <TopNavItem
+                label="Leaderboard"
+                href="/leaderboard"
+                isSelected={pathname === "/leaderboard"}
+              />
             </>
           }
           endContent={
             <HStack gap={2} vAlign="center">
+              <ThemeModeControl />
               {isAuthenticated && user ? <Text type="supporting">{user.name}</Text> : null}
               {isAuthenticated ? (
                 <Button label="Sign out" variant="ghost" size="sm" clickAction={() => logout()} />
@@ -242,7 +272,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
       sideNav={
         <SideNav
           collapsible
-          header={<SideNavHeading heading="Arène" headingHref={workspaceHome(roles)} />}
+          header={<SideNavHeading icon={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={28} shape="rounded" />} heading="Arène" headingHref={workspaceHome(roles)} />}
         >
           {sections.map((section) => (
             <SideNavSection key={section.title} title={section.title}>

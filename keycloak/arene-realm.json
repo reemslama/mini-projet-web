@@ -6,10 +6,18 @@
   "loginWithEmailAllowed": true,
   "roles": {
     "realm": [
-      { "name": "DEVELOPER" },
-      { "name": "ADMIN" },
-      { "name": "EXPERT" },
-      { "name": "COMPANY" }
+      {
+        "name": "DEVELOPER"
+      },
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "EXPERT"
+      },
+      {
+        "name": "COMPANY"
+      }
     ]
   },
   "clients": [
@@ -42,7 +50,12 @@
       "enabled": true,
       "emailVerified": true,
       "email": "test@arene.local",
-      "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
+      "realmRoles": [
+        "DEVELOPER",
+        "ADMIN",
+        "EXPERT",
+        "COMPANY"
+      ],
       "firstName": "Test",
       "lastName": "Arène",
       "credentials": [
@@ -60,7 +73,12 @@
       "email": "amira.bensalah@arene.tn",
       "firstName": "Amira",
       "lastName": "Ben Salah",
-      "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
+      "realmRoles": [
+        "DEVELOPER",
+        "ADMIN",
+        "EXPERT",
+        "COMPANY"
+      ],
       "credentials": [
         {
           "type": "password",
@@ -69,5 +87,7 @@
         }
       ]
     }
-  ]
+  ],
+  "loginTheme": "arene",
+  "resetPasswordAllowed": true
 }

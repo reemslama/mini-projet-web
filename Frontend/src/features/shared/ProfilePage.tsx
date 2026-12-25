@@ -37,6 +37,18 @@ function parseSkills(value: string): string[] {
     .filter(Boolean);
 }
 
+function roleLabel(role: string): string {
+  const labels: Record<string, string> = {
+    DEVELOPER: "Developer",
+    COMPANY: "Company",
+    ADMIN: "Admin",
+    EXPERT: "Expert",
+  };
+  if (labels[role]) return labels[role];
+  const normalized = role.replaceAll("_", " ").toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
 function ParticipantForm({
   participant,
   userId,
@@ -161,13 +173,14 @@ export function ProfilePage() {
     return (
       <Layout
         height="auto"
-        contentWidth={1440}
+        contentWidth={1200}
         header={<PageHeader title="Profile" description="Your account and participant details." />}
         content={
           <LayoutContent role="main" padding={6}>
             <EmptyState
-              title="Not signed in"
-              description="Sign in to view and edit your profile."
+              title="You’re not signed in"
+              description="Sign in to view and manage your profile."
+              actions={<Button label="Go to home" variant="secondary" href="/" />}
             />
           </LayoutContent>
         }
@@ -178,11 +191,11 @@ export function ProfilePage() {
   return (
     <Layout
       height="auto"
-      contentWidth={1440}
+      contentWidth={1200}
       header={
         <PageHeader
           title="Profile"
-          description="Your Keycloak identity and linked participant record."
+          description="Manage your developer identity and the information shown for your participation."
           actions={
             backendId ? (
               <Button
@@ -197,11 +210,11 @@ export function ProfilePage() {
       content={
         <LayoutContent role="main" padding={6}>
           <VStack gap={6}>
-            <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
+            <Grid columns={{ minWidth: 320, max: 2 }} gap={10}>
               <VStack gap={1}>
                 <SectionHeading
-                  title="Keycloak identity"
-                  description="Details supplied by your authenticated Keycloak session."
+                  title="Account"
+                  description="Your signed-in account details."
                 />
               </VStack>
               <VStack gap={4}>
@@ -212,12 +225,12 @@ export function ProfilePage() {
                     description="Email address"
                   />
                   <ListItem
-                    label={user.roles.length > 0 ? user.roles.join(", ") : "No roles assigned"}
+                    label={
+                      user.roles.length > 0
+                        ? user.roles.map(roleLabel).join(", ")
+                        : "No roles assigned"
+                    }
                     description="Roles"
-                  />
-                  <ListItem
-                    label={backendId ?? "Not linked"}
-                    description="MS2 participant ID"
                   />
                 </List>
               </VStack>
@@ -226,11 +239,11 @@ export function ProfilePage() {
             <Divider />
 
             {backendId ? (
-              <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
+              <Grid columns={{ minWidth: 320, max: 2 }} gap={10}>
                 <VStack gap={1}>
                   <SectionHeading
-                    title="Participant profile"
-                    description="Edit the MS2 participant record linked to your account."
+                    title="Profile details"
+                    description="Edit the information used across your challenges and reputation."
                   />
                 </VStack>
                 <VStack gap={4}>
@@ -255,8 +268,8 @@ export function ProfilePage() {
             ) : (
               <Banner
                 status="warning"
-                title="Identity not linked to a participant record"
-                description="Your Keycloak account is not linked to an MS2 participant record, so there is no profile to load or edit. Ensure a participant record exists for your account before editing profile details."
+                title="Profile not linked yet"
+                description="Your account is signed in, but no participant profile is linked yet. Profile details will appear here once your account is linked."
               />
             )}
           </VStack>

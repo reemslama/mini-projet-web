@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Card } from "@astryxdesign/core/Card";
+import { Link } from "@astryxdesign/core/Link";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TabList, Tab } from "@astryxdesign/core/TabList";
@@ -32,6 +33,13 @@ type ChallengeData = {
   winners: Winner[];
 };
 
+function PlaceBadge({ rank }: { rank?: number }) {
+  if (rank === 1) return <Badge label="1st place" variant="success" />;
+  if (rank === 2) return <Badge label="2nd place" variant="warning" />;
+  if (rank === 3) return <Badge label="3rd place" variant="info" />;
+  return <Text hasTabularNumbers>{rank !== undefined ? `#${rank}` : "—"}</Text>;
+}
+
 const EXPERT_COLUMNS: TableColumn<Expert>[] = [
   {
     key: "displayName",
@@ -42,40 +50,20 @@ const EXPERT_COLUMNS: TableColumn<Expert>[] = [
     key: "domains",
     header: "Domains",
     renderCell: (expert) => (
-      <Text>
+      <Text color={expert.domains && expert.domains.length > 0 ? undefined : "secondary"}>
         {expert.domains && expert.domains.length > 0
           ? expert.domains.join(", ")
-          : "—"}
+          : "No domains listed"}
       </Text>
     ),
-  },
-  {
-    key: "keycloakId",
-    header: "Keycloak ID",
-    renderCell: (expert) => <Text type="code">{expert.keycloakId}</Text>,
-  },
-  {
-    key: "id",
-    header: "Expert ID",
-    renderCell: (expert) => <Text type="code">{expert.id ?? "—"}</Text>,
   },
 ];
 
 const SCORE_COLUMNS: TableColumn<LeaderboardEntry>[] = [
   {
     key: "rank",
-    header: "Rank",
-    renderCell: (entry) => <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>,
-  },
-  {
-    key: "submissionId",
-    header: "Submission",
-    renderCell: (entry) => <Text type="code">{entry.submissionId ?? "—"}</Text>,
-  },
-  {
-    key: "applicantId",
-    header: "Applicant",
-    renderCell: (entry) => <Text type="code">{entry.applicantId ?? "—"}</Text>,
+    header: "Place",
+    renderCell: (entry) => <PlaceBadge rank={entry.rank} />,
   },
   {
     key: "averageScore",
@@ -83,7 +71,7 @@ const SCORE_COLUMNS: TableColumn<LeaderboardEntry>[] = [
     align: "end",
     renderCell: (entry) => (
       <Text hasTabularNumbers>
-        {entry.averageScore !== undefined ? entry.averageScore.toFixed(2) : "—"}
+        {entry.averageScore !== undefined ? `${entry.averageScore.toFixed(2)} / 100` : "—"}
       </Text>
     ),
   },
@@ -95,23 +83,23 @@ const SCORE_COLUMNS: TableColumn<LeaderboardEntry>[] = [
       <Text hasTabularNumbers>{entry.evaluationsCount ?? "—"}</Text>
     ),
   },
+  {
+    key: "submission",
+    header: "Submission",
+    renderCell: (entry) =>
+      entry.submissionId ? (
+        <Link href={`/expert/review/${entry.submissionId}`}>Open review</Link>
+      ) : (
+        <Text color="secondary">Unavailable</Text>
+      ),
+  },
 ];
 
 const WINNER_COLUMNS: TableColumn<Winner>[] = [
   {
     key: "rank",
-    header: "Rank",
-    renderCell: (winner) => <Text hasTabularNumbers>{winner.rank ?? "—"}</Text>,
-  },
-  {
-    key: "submissionId",
-    header: "Submission",
-    renderCell: (winner) => <Text type="code">{winner.submissionId ?? "—"}</Text>,
-  },
-  {
-    key: "applicantId",
-    header: "Applicant",
-    renderCell: (winner) => <Text type="code">{winner.applicantId ?? "—"}</Text>,
+    header: "Place",
+    renderCell: (winner) => <PlaceBadge rank={winner.rank} />,
   },
   {
     key: "score",
@@ -119,7 +107,7 @@ const WINNER_COLUMNS: TableColumn<Winner>[] = [
     align: "end",
     renderCell: (winner) => (
       <Text hasTabularNumbers>
-        {winner.score !== undefined ? winner.score.toFixed(2) : "—"}
+        {winner.score !== undefined ? `${winner.score.toFixed(2)} / 100` : "—"}
       </Text>
     ),
   },
@@ -129,29 +117,34 @@ const WINNER_COLUMNS: TableColumn<Winner>[] = [
     align: "end",
     renderCell: (winner) => (
       <Text hasTabularNumbers>
-        {winner.prizeAmount !== undefined ? formatCurrency(winner.prizeAmount) : "—"}
+        {winner.prizeAmount !== undefined ? formatCurrency(winner.prizeAmount) : "No prize recorded"}
       </Text>
     ),
+  },
+  {
+    key: "submission",
+    header: "Submission",
+    renderCell: (winner) =>
+      winner.submissionId ? (
+        <Link href={`/expert/review/${winner.submissionId}`}>Open review</Link>
+      ) : (
+        <Text color="secondary">Unavailable</Text>
+      ),
   },
 ];
 
 const RANKING_COLUMNS: TableColumn<RankingEntry>[] = [
   {
     key: "rank",
-    header: "Rank",
-    renderCell: (entry) => <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>,
+    header: "Place",
+    renderCell: (entry) => <PlaceBadge rank={entry.rank} />,
   },
   {
     key: "displayName",
     header: "Developer",
     renderCell: (entry) => (
-      <Text>{entry.displayName ?? entry.developerId ?? "Unknown developer"}</Text>
+      <Text>{entry.displayName ?? "Unnamed developer"}</Text>
     ),
-  },
-  {
-    key: "developerId",
-    header: "Developer ID",
-    renderCell: (entry) => <Text type="code">{entry.developerId ?? "—"}</Text>,
   },
   {
     key: "score",
@@ -202,8 +195,8 @@ export function ExpertLeaderboardPage() {
       contentWidth={1440}
       header={
         <PageHeader
-          title="Expert leaderboard"
-          description="Evaluators, challenge scores and declared winners."
+          title="Leaderboard and scoring"
+          description="Review expert evaluators, challenge scores, and declared winners. Rankings use real platform data."
           actions={
             <HStack gap={3} vAlign="center" wrap="wrap">
               <StateView
@@ -237,7 +230,7 @@ export function ExpertLeaderboardPage() {
         />
       }
       content={
-        <LayoutContent role="main" padding={4}>
+        <LayoutContent role="main" padding={6}>
           <VStack gap={4}>
             <TabList value={tab} onChange={setTab} hasDivider>
               <Tab label="Evaluators" value="evaluators" />
@@ -249,7 +242,7 @@ export function ExpertLeaderboardPage() {
               <VStack gap={3}>
                 <SectionHeading
                   title="Evaluators"
-                  description="Registered MS4 expert profiles."
+                  description="Registered experts who can score submissions."
                 />
                 <StateView
                   state={dataState}
@@ -263,14 +256,12 @@ export function ExpertLeaderboardPage() {
                         isCompact
                       />
                     ) : (
-                      <Card padding={0}>
-                        <DataTable<Expert>
-                          data={data.experts}
-                          columns={EXPERT_COLUMNS}
-                          idKey={(expert) => expert.id ?? expert.keycloakId}
-                          emptyTitle="No evaluators"
-                        />
-                      </Card>
+                      <DataTable<Expert>
+                        data={data.experts}
+                        columns={EXPERT_COLUMNS}
+                        idKey={(expert) => expert.id ?? expert.keycloakId}
+                        emptyTitle="No evaluators"
+                      />
                     )
                   }
                 />
@@ -282,7 +273,7 @@ export function ExpertLeaderboardPage() {
                 <VStack gap={3}>
                   <SectionHeading
                     title="Challenge scores"
-                    description="Weighted average scores from expert evaluations."
+                    description="Average weighted scores from expert evaluations for the selected challenge."
                   />
                   <StateView
                     state={dataState}
@@ -294,23 +285,21 @@ export function ExpertLeaderboardPage() {
                           title="No scores yet"
                           description={
                             challengeId
-                              ? "No evaluations have produced leaderboard scores for this challenge yet."
+                              ? "No evaluations have produced scores for this challenge yet."
                               : "Select a challenge to see its scores."
                           }
                           isCompact
                         />
                       ) : (
-                        <Card padding={0}>
-                          <DataTable<LeaderboardEntry>
-                            data={data.leaderboard}
-                            columns={SCORE_COLUMNS}
-                            idKey={(entry) =>
-                              entry.submissionId ??
-                              `${entry.rank ?? 0}-${entry.applicantId ?? "row"}`
-                            }
-                            emptyTitle="No scores yet"
-                          />
-                        </Card>
+                        <DataTable<LeaderboardEntry>
+                          data={data.leaderboard}
+                          columns={SCORE_COLUMNS}
+                          idKey={(entry) =>
+                            entry.submissionId ??
+                            `${entry.rank ?? 0}-${entry.applicantId ?? "row"}`
+                          }
+                          emptyTitle="No scores yet"
+                        />
                       )
                     }
                   />
@@ -319,10 +308,10 @@ export function ExpertLeaderboardPage() {
                 <Divider />
 
                 <VStack gap={3}>
-                  <HStack gap={4} vAlign="center" wrap="wrap">
+                  <HStack gap={4} vAlign="end" wrap="wrap">
                     <SectionHeading
                       title="Reputation rankings"
-                      description="Developer reputation scores, optionally filtered by skill."
+                      description="Developer reputation scores from real platform activity. Filter by skill when needed."
                     />
                     <TextInput
                       label="Skill filter"
@@ -345,17 +334,15 @@ export function ExpertLeaderboardPage() {
                     }
                     skeletonRows={5}
                     render={(rankings) => (
-                      <Card padding={0}>
-                        <DataTable<RankingEntry>
-                          data={rankings}
-                          columns={RANKING_COLUMNS}
-                          idKey={(entry) =>
-                            entry.developerId ??
-                            `${entry.rank ?? 0}-${entry.displayName ?? "row"}`
-                          }
-                          emptyTitle="No rankings available"
-                        />
-                      </Card>
+                      <DataTable<RankingEntry>
+                        data={rankings}
+                        columns={RANKING_COLUMNS}
+                        idKey={(entry) =>
+                          entry.developerId ??
+                          `${entry.rank ?? 0}-${entry.displayName ?? "row"}`
+                        }
+                        emptyTitle="No rankings available"
+                      />
                     )}
                   />
                 </VStack>
@@ -365,8 +352,8 @@ export function ExpertLeaderboardPage() {
             {tab === "winners" ? (
               <VStack gap={3}>
                 <SectionHeading
-                  title="Winners"
-                  description="Winners declared for the selected challenge."
+                  title="Declared winners"
+                  description="Winners recorded for the selected challenge."
                 />
                 <StateView
                   state={dataState}
@@ -384,18 +371,16 @@ export function ExpertLeaderboardPage() {
                         isCompact
                       />
                     ) : (
-                      <Card padding={0}>
-                        <DataTable<Winner>
-                          data={data.winners}
-                          columns={WINNER_COLUMNS}
-                          idKey={(winner) =>
-                            winner.id ??
-                            winner.submissionId ??
-                            `${winner.rank ?? 0}-${winner.applicantId ?? "row"}`
-                          }
-                          emptyTitle="No winners declared"
-                        />
-                      </Card>
+                      <DataTable<Winner>
+                        data={data.winners}
+                        columns={WINNER_COLUMNS}
+                        idKey={(winner) =>
+                          winner.id ??
+                          winner.submissionId ??
+                          `${winner.rank ?? 0}-${winner.applicantId ?? "row"}`
+                        }
+                        emptyTitle="No winners declared"
+                      />
                     )
                   }
                 />

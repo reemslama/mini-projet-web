@@ -3,13 +3,13 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Card } from "@astryxdesign/core/Card";
-import { Text } from "@astryxdesign/core/Text";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Text, Heading } from "@astryxdesign/core/Text";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Link } from "@astryxdesign/core/Link";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Divider } from "@astryxdesign/core/Divider";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import {
   DataTable,
@@ -56,6 +56,40 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 const ACCEPTED_STATUSES = new Set(["VALIDEE", "VERIFIEE", "GAGNANTE"]);
+
+function applicationTypeLabel(type?: string | null): string {
+  if (type === "EQUIPE") return "Team";
+  if (type === "SOLO") return "Solo";
+  return type ?? "Unknown";
+}
+
+function applicationStatusLabel(status?: string | null): string {
+  const labels: Record<string, string> = {
+    EN_ATTENTE: "Pending review",
+    VALIDEE: "Validated",
+    REFUSEE: "Refused",
+    VERIFIEE: "Verified",
+    GAGNANTE: "Winner",
+    ANNULEE: "Cancelled",
+  };
+  if (!status) return "Unknown";
+  return labels[status] ?? status.replaceAll("_", " ").toLowerCase();
+}
+
+function submissionStatusLabel(status?: string | null): string {
+  const labels: Record<string, string> = {
+    DRAFT: "Draft",
+    SUBMITTED: "Submitted",
+    QUEUED: "Queued",
+    RUNNING: "Running",
+    VERIFYING: "Verifying",
+    PASSED: "Passed",
+    FAIL: "Failed",
+    ERROR: "Error",
+  };
+  if (!status) return "Unknown";
+  return labels[status] ?? status.replaceAll("_", " ").toLowerCase();
+}
 
 async function loadDashboard(backendUserId: string): Promise<DashboardData> {
   const applications = await participantsApi.listApplications({ deposantId: backendUserId });
@@ -154,21 +188,25 @@ export function DevDashboardPage() {
 
     data.applications.forEach((application, index) => {
       const challengeLabel = application.challengeId
-        ? challengeTitles[application.challengeId] ?? application.challengeId
-        : "an unknown challenge";
+        ? challengeTitles[application.challengeId] ?? "a challenge"
+        : "a challenge";
+      const typeLabel = applicationTypeLabel(application.type);
+      const statusLabel = applicationStatusLabel(application.statut);
       items.push({
         id: `application-${application.id ?? `${application.challengeId ?? "app"}-${index}`}`,
         label: `Registered for ${challengeLabel}`,
-        description: `Application status: ${application.statut ?? "unknown"}${application.type ? ` · ${application.type}` : ""}`,
+        description: `${typeLabel} application · ${statusLabel}`,
         at: application.dateCandidature ?? application.dateMiseAJour ?? null,
       });
     });
 
     data.submissions.forEach((submission, index) => {
+      const statusLabel = submissionStatusLabel(submission.status);
+      const shortCommit = submission.commitSha ? ` · commit ${submission.commitSha.slice(0, 7)}` : "";
       items.push({
         id: `submission-${submission.id ?? `${submission.repoUrl}-${index}`}`,
-        label: `Submission ${submission.status ?? "DRAFT"} — ${submission.repoUrl}`,
-        description: `Branch ${submission.branch}${submission.commitSha ? ` · commit ${submission.commitSha.slice(0, 7)}` : ""}`,
+        label: `Submission ${statusLabel}`,
+        description: `${submission.repoUrl} · branch ${submission.branch}${shortCommit}`,
         at: submission.submittedAt ?? null,
       });
     });
@@ -176,7 +214,7 @@ export function DevDashboardPage() {
     if (data.profile?.updatedAt) {
       items.push({
         id: "reputation-updated",
-        label: "Reputation profile updated",
+        label: "Reputation updated",
         description: `Score ${data.profile.score ?? "—"} · ${data.profile.challengesWon ?? 0} challenges won`,
         at: data.profile.updatedAt,
       });
@@ -191,19 +229,19 @@ export function DevDashboardPage() {
     return (
       <Layout
         height="fill"
-        contentWidth={1440}
+        contentWidth={1200}
         header={
           <PageHeader
-            title="Developer overview"
-            description="Your Arène developer workspace."
+            title="Developer workspace"
+            description="Track your registrations, submissions, and reputation."
           />
         }
         content={
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so registrations, submissions and reputation cannot be loaded. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile to load registrations, submissions, and reputation."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -216,7 +254,7 @@ export function DevDashboardPage() {
 
   const challengeLabel = (challengeId?: string | null): string => {
     if (!challengeId) return "—";
-    return challengeTitles[challengeId] ?? challengeId;
+    return challengeTitles[challengeId] ?? "Challenge";
   };
 
   const applicationColumns: TableColumn<Candidature>[] = [
@@ -239,7 +277,7 @@ export function DevDashboardPage() {
       header: "Type",
       renderCell: (application) => (
         <Text type="body" color="secondary">
-          {application.type ?? "—"}
+          {applicationTypeLabel(application.type)}
         </Text>
       ),
     },
@@ -259,26 +297,55 @@ export function DevDashboardPage() {
     },
   ];
 
-  const submissionsSupporting = (() => {
-    if (data?.submissionsError) return "Submissions unavailable";
-    if (!data?.submissionsChallengeId) {
-      return "No challenge linked from your applications yet";
-    }
-    const count = data.submissions.length;
-    return `Your submissions for ${challengeLabel(data.submissionsChallengeId)}${count === 0 ? " — none yet" : ""}`;
-  })();
+  const submissionColumns: TableColumn<Submission>[] = [
+    {
+      key: "repo",
+      header: "Repository",
+      renderCell: (submission) => (
+        <Text type="body" maxLines={1}>
+          {submission.repoUrl}
+        </Text>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      renderCell: (submission) => <StatusBadge status={submission.status} />,
+    },
+    {
+      key: "submittedAt",
+      header: "Submitted",
+      renderCell: (submission) => (
+        <Text type="supporting" color="secondary">
+          {formatDateTime(submission.submittedAt)}
+        </Text>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      renderCell: (submission) =>
+        submission.id ? (
+          <Link href={`/dev/submissions/${submission.id}`}>Open</Link>
+        ) : (
+          <Text type="body" color="secondary">
+            —
+          </Text>
+        ),
+    },
+  ];
 
   return (
     <Layout
       height="fill"
-      contentWidth={1440}
+      contentWidth={1200}
       header={
         <PageHeader
-          title="Developer overview"
-          description="Registrations, submissions and reputation from your Arène participant account."
+          title="Developer workspace"
+          description="Find a challenge, track your registrations, and submit work when it is ready."
           actions={
-            <HStack gap={2} vAlign="center" wrap="wrap">
-              <Button label="Registrations" variant="secondary" href="/dev/registrations" />
+            <HStack gap={2} wrap="wrap">
+              <Button label="Find challenges" variant="secondary" href="/challenges" />
               <Button label="New submission" variant="primary" href="/dev/submissions/new" />
             </HStack>
           }
@@ -289,120 +356,214 @@ export function DevDashboardPage() {
           <StateView
             state={state}
             onRetry={state.reload}
-            emptyTitle="No developer data yet"
-            emptyDescription="Register for a challenge to populate your overview."
             skeletonRows={6}
+            emptyTitle="No developer data yet"
+            emptyDescription="Register for a challenge to populate your workspace."
+            emptyActions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
             render={(dashboard) => {
               if (!dashboard) return null;
+              const hasAcceptedApplication = dashboard.applications.some(
+                (application) => application.statut && ACCEPTED_STATUSES.has(application.statut),
+              );
               return (
                 <VStack gap={6}>
+                  <Grid columns={{ minWidth: 260, max: 3, repeat: "fit" }} gap={4}>
+                    <Card padding={4}>
+                      <VStack gap={2}>
+                        <Text type="label" color="secondary">
+                          Next step
+                        </Text>
+                        <Heading level={3}>Find a challenge</Heading>
+                        <Text type="supporting" color="secondary">
+                          Browse open challenges and pick one that matches your skills.
+                        </Text>
+                        <HStack>
+                          <Button label="Browse challenges" variant="secondary" size="sm" href="/challenges" />
+                        </HStack>
+                      </VStack>
+                    </Card>
+                    <Card padding={4}>
+                      <VStack gap={2}>
+                        <Text type="label" color="secondary">
+                          Registration
+                        </Text>
+                        <Heading level={3}>
+                          {dashboard.applications.length > 0 ? "Track your applications" : "Register when ready"}
+                        </Heading>
+                        <Text type="supporting" color="secondary">
+                          {dashboard.applications.length > 0
+                            ? "Check status updates and withdraw an application if needed."
+                            : "Register from a challenge page to enter as a solo developer."}
+                        </Text>
+                        <HStack>
+                          <Button label="View registrations" variant="secondary" size="sm" href="/dev/registrations" />
+                        </HStack>
+                      </VStack>
+                    </Card>
+                    <Card padding={4}>
+                      <VStack gap={2}>
+                        <Text type="label" color="secondary">
+                          Submission
+                        </Text>
+                        <Heading level={3}>
+                          {hasAcceptedApplication ? "Submit your solution" : "Submit after validation"}
+                        </Heading>
+                        <Text type="supporting" color="secondary">
+                          {hasAcceptedApplication
+                            ? "Create a draft, then freeze the commit you want evaluated."
+                            : "You can submit once a registration is validated."}
+                        </Text>
+                        <HStack>
+                          <Button
+                            label="New submission"
+                            variant={hasAcceptedApplication ? "primary" : "secondary"}
+                            size="sm"
+                            href="/dev/submissions/new"
+                          />
+                        </HStack>
+                      </VStack>
+                    </Card>
+                  </Grid>
+
                   {dashboard.challengesError ? (
                     <Banner
                       status="warning"
-                      title="Challenge catalog unavailable"
-                      description={`${dashboard.challengesError} Challenge titles fall back to challenge ids.`}
+                      title="Challenge names unavailable"
+                      description="Some challenge names may be missing right now. Your records are still shown below."
                     />
                   ) : null}
                   {dashboard.profileError ? (
                     <Banner
                       status="warning"
-                      title="Reputation profile unavailable"
-                      description={dashboard.profileError}
+                      title="Reputation unavailable"
+                      description="We could not load your reputation profile right now."
                     />
                   ) : null}
                   {dashboard.submissionsError ? (
                     <Banner
                       status="warning"
                       title="Submissions unavailable"
-                      description={dashboard.submissionsError}
+                      description="We could not load your submissions for this challenge."
+                      endContent={<Button label="Retry" variant="secondary" size="sm" onClick={state.reload} />}
                     />
                   ) : null}
 
-                  <VStack gap={4}>
-                    <SectionHeading
-                      title="Scorecard"
-                      description="Headline numbers for your participant account."
-                    />
-                    <Grid columns={{ minWidth: 220, repeat: "fit", max: 3 }} gap={3}>
-                      <Card padding={4}>
-                        <VStack gap={1}>
-                          <Text type="supporting" color="secondary">
-                            Applications
-                          </Text>
-                          <Heading level={3}>{dashboard.applications.length}</Heading>
-                          <Text type="supporting" color="secondary">
-                            Registered challenges
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card padding={4}>
-                        <VStack gap={1}>
-                          <Text type="supporting" color="secondary">
-                            Submissions
-                          </Text>
-                          <Heading level={3}>
-                            {dashboard.submissionsError || !dashboard.submissionsChallengeId
-                              ? "—"
-                              : dashboard.submissions.length}
-                          </Heading>
-                          <Text type="supporting" color="secondary">
-                            {submissionsSupporting}
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card padding={4}>
-                        <VStack gap={1}>
-                          <Text type="supporting" color="secondary">
-                            Reputation score
-                          </Text>
-                          <Heading level={3}>
-                            {dashboard.profile?.score !== undefined &&
-                            dashboard.profile?.score !== null
-                              ? dashboard.profile.score
-                              : "—"}
-                          </Heading>
-                          <Text type="supporting" color="secondary">
-                            {dashboard.profile
-                              ? `${dashboard.profile.challengesWon ?? 0} challenges won · ${dashboard.profile.submissionsPassed ?? 0} submissions passed`
-                              : "Reputation profile unavailable"}
-                          </Text>
-                        </VStack>
-                      </Card>
-                    </Grid>
-                  </VStack>
+                  <Grid columns={{ minWidth: 200, max: 4, repeat: "fit" }} gap={3}>
+                    <Card padding={4}>
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">
+                          Reputation score
+                        </Text>
+                        <Heading level={2}>{dashboard.profile?.score ?? "—"}</Heading>
+                      </VStack>
+                    </Card>
+                    <Card padding={4}>
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">
+                          Challenges won
+                        </Text>
+                        <Heading level={2}>{dashboard.profile?.challengesWon ?? "—"}</Heading>
+                      </VStack>
+                    </Card>
+                    <Card padding={4}>
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">
+                          Applications
+                        </Text>
+                        <Heading level={2}>{dashboard.applications.length}</Heading>
+                      </VStack>
+                    </Card>
+                    <Card padding={4}>
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">
+                          Submissions shown
+                        </Text>
+                        <Heading level={2}>{dashboard.submissions.length}</Heading>
+                        <Text type="supporting" color="secondary">
+                          {dashboard.submissionsChallengeId
+                            ? "For your latest registered challenge."
+                            : "No registered challenge selected yet."}
+                        </Text>
+                      </VStack>
+                    </Card>
+                  </Grid>
+
+                  <Divider />
 
                   <VStack gap={4}>
                     <SectionHeading
                       title="Recent registrations"
                       description="Your latest challenge applications."
-                      actions={
-                        <Link href="/dev/registrations">View all registrations</Link>
-                      }
+                      actions={<Link href="/dev/registrations">View all registrations</Link>}
                     />
-                    <DataTable
-                      data={recentApplications}
-                      columns={applicationColumns}
-                      idKey={(application) =>
-                        application.id ??
-                        `${application.challengeId ?? "application"}-${application.dateCandidature ?? ""}`
-                      }
-                      emptyTitle="No applications yet"
-                    />
+                    {recentApplications.length > 0 ? (
+                      <DataTable
+                        data={recentApplications}
+                        columns={applicationColumns}
+                        idKey={(application) =>
+                          application.id ??
+                          `${application.challengeId ?? "application"}-${application.dateCandidature ?? ""}`
+                        }
+                        emptyTitle="No applications yet"
+                      />
+                    ) : (
+                      <EmptyState
+                        title="No applications yet"
+                        description="Register for a challenge to start building your track record."
+                        actions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
+                      />
+                    )}
                   </VStack>
+
+                  <Divider />
+
+                  <VStack gap={4}>
+                    <SectionHeading
+                      title="Submissions"
+                      description={
+                        dashboard.submissionsChallengeId
+                          ? `Latest submissions for ${challengeLabel(dashboard.submissionsChallengeId)}.`
+                          : "Submissions appear after you register for a challenge."
+                      }
+                      actions={<Button label="New submission" variant="secondary" size="sm" href="/dev/submissions/new" />}
+                    />
+                    {dashboard.submissionsError ? (
+                      <EmptyState
+                        title="Could not load submissions"
+                        description="Try again to load your submissions."
+                        actions={<Button label="Retry" variant="secondary" onClick={state.reload} />}
+                      />
+                    ) : !dashboard.submissionsChallengeId ? (
+                      <EmptyState
+                        title="No submissions yet"
+                        description="Register for a challenge first. After your application is validated, you can submit your work."
+                        actions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
+                      />
+                    ) : dashboard.submissions.length > 0 ? (
+                      <DataTable
+                        data={dashboard.submissions}
+                        columns={submissionColumns}
+                        idKey={(submission) => submission.id ?? `${submission.repoUrl}-${submission.branch}`}
+                        emptyTitle="No submissions yet"
+                      />
+                    ) : (
+                      <EmptyState
+                        title="No submissions yet"
+                        description="Create a submission when your solution is ready."
+                        actions={<Button label="Create submission" variant="primary" href="/dev/submissions/new" />}
+                      />
+                    )}
+                  </VStack>
+
+                  <Divider />
 
                   <VStack gap={4}>
                     <SectionHeading
                       title="Recent activity"
-                      description="Built from your real registrations, submissions and reputation updates."
+                      description="Your latest registrations, submissions, and reputation updates."
                     />
-                    {recentActivity.length === 0 ? (
-                      <EmptyState
-                        title="No recent activity"
-                        description="Your registrations, submissions and reputation updates will appear here."
-                        isCompact
-                      />
-                    ) : (
-                      <List hasDividers>
+                    {recentActivity.length > 0 ? (
+                      <List>
                         {recentActivity.map((item) => (
                           <ListItem
                             key={item.id}
@@ -416,6 +577,11 @@ export function DevDashboardPage() {
                           />
                         ))}
                       </List>
+                    ) : (
+                      <EmptyState
+                        title="No activity yet"
+                        description="Your registrations and submissions will appear here."
+                      />
                     )}
                   </VStack>
                 </VStack>

@@ -88,7 +88,9 @@ export function ErrorNotice({
       title="Could not load this content"
       description={message}
       endContent={
-        onRetry ? <Button label="Retry" variant="secondary" size="sm" onClick={onRetry} /> : undefined
+        onRetry ? (
+          <Button label="Try again" variant="secondary" size="sm" clickAction={onRetry} />
+        ) : undefined
       }
     />
   );
@@ -140,9 +142,10 @@ export function DataTable<T>({
   emptyTitle?: string;
   hasHover?: boolean;
 }) {
+  const rows = Array.isArray(data) ? data : [];
   return (
     <Table
-      data={data as unknown as Record<string, unknown>[]}
+      data={rows as unknown as Record<string, unknown>[]}
       columns={columns as unknown as TableColumn<Record<string, unknown>>[]}
       idKey={idKey as unknown as (keyof Record<string, unknown> & string) | ((item: Record<string, unknown>) => string | number)}
       hasHover={hasHover}
@@ -202,15 +205,59 @@ const STATUS_VARIANTS: Record<string, "neutral" | "info" | "success" | "warning"
   RUNNING: "info",
   COMPLETED: "success",
   FAIL: "error",
+  FAILED: "error",
   PASS: "success",
   ERROR: "error",
   ACTIVE: "success",
   SUSPENDED: "error",
+  EQUIPE: "info",
+  SOLO: "info",
+  VALIDEE: "success",
+  REFUSEE: "error",
+  EN_ATTENTE: "warning",
+  GAGNANTE: "success",
+  UNKNOWN: "neutral",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  IN_PROGRESS: "In progress",
+  JUDGING: "Judging",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+  PENDING: "Pending",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
+  SUBMITTED: "Submitted",
+  VERIFYING: "Verifying",
+  PASSED: "Passed",
+  QUEUED: "Queued",
+  RUNNING: "Running",
+  COMPLETED: "Completed",
+  FAIL: "Failed",
+  FAILED: "Failed",
+  PASS: "Passed",
+  ERROR: "Error",
+  ACTIVE: "Active",
+  SUSPENDED: "Suspended",
+  EQUIPE: "Team",
+  SOLO: "Solo",
+  VALIDEE: "Validated",
+  REFUSEE: "Refused",
+  EN_ATTENTE: "Pending",
+  GAGNANTE: "Winner",
+  UNKNOWN: "Unknown",
+};
+
+function humanizeStatus(status: string): string {
+  return STATUS_LABELS[status] ?? status.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function StatusBadge({ status }: { status?: string | null }) {
-  const label = status ?? "UNKNOWN";
-  return <Badge label={label} variant={STATUS_VARIANTS[label] ?? "neutral"} />;
+  const raw = status && status.trim() ? status.trim() : "UNKNOWN";
+  return <Badge label={humanizeStatus(raw)} variant={STATUS_VARIANTS[raw] ?? "neutral"} />;
 }
 
 export function formatDate(value?: string | null): string {

@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useToast } from "@astryxdesign/core/Toast";
@@ -201,8 +202,8 @@ export function SubmissionNewPage() {
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so a submission cannot be created. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile before creating a submission."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -227,7 +228,8 @@ export function SubmissionNewPage() {
       header={
         <PageHeader
           title="New submission"
-          description="Create a submission from a validated challenge registration and freeze its commit."
+          description="Create a draft from a validated registration, then submit it to freeze the commit for review."
+          actions={<Button label="Back to workspace" variant="secondary" href="/dev" />}
         />
       }
       content={
@@ -285,8 +287,8 @@ export function SubmissionNewPage() {
                     {created ? (
                       <Banner
                         status="success"
-                        title="Draft created"
-                        description={`Submission ${created.id ?? "(id not returned)"} is saved. Confirm the commit freeze to submit it.`}
+                        title="Draft saved"
+                        description="Your submission draft is saved. Review the details, then submit to freeze the commit for verification."
                         endContent={
                           <Button
                             label="Submit and freeze commit"
@@ -302,9 +304,14 @@ export function SubmissionNewPage() {
                       <VStack gap={4}>
                         <SectionHeading
                           title="Submission details"
-                          description="Step 1 saves a draft. Step 2 confirms and freezes the commit."
+                          description="Step 1 saves a draft. Step 2 submits it and freezes the commit for verification."
                           level={2}
                         />
+                        {!created ? (
+                          <Text type="supporting" color="secondary">
+                            You can review everything before the final submit step.
+                          </Text>
+                        ) : null}
 
                         <Selector
                           label="Challenge"

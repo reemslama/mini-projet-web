@@ -45,6 +45,15 @@ const CHALLENGE_STATUSES: ChallengeStatus[] = [
   "CANCELLED",
 ];
 
+const CHALLENGE_STATUS_LABELS: Record<ChallengeStatus, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  IN_PROGRESS: "In progress",
+  JUDGING: "Judging",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+};
+
 const CHALLENGE_COLUMNS: TableColumn<Challenge>[] = [
   {
     key: "title",
@@ -64,11 +73,6 @@ const CHALLENGE_COLUMNS: TableColumn<Challenge>[] = [
     renderCell: (challenge) => <StatusBadge status={challenge.status} />,
   },
   {
-    key: "enterprise",
-    header: "Enterprise ID",
-    renderCell: (challenge) => <Text>{challenge.enterpriseId ?? "—"}</Text>,
-  },
-  {
     key: "deadline",
     header: "Deadline",
     renderCell: (challenge) => <Text>{formatDate(challenge.deadline)}</Text>,
@@ -77,7 +81,9 @@ const CHALLENGE_COLUMNS: TableColumn<Challenge>[] = [
     key: "tags",
     header: "Tags",
     renderCell: (challenge) => (
-      <Text>{(challenge.tags ?? []).length > 0 ? (challenge.tags ?? []).join(", ") : "—"}</Text>
+      <Text color={(challenge.tags ?? []).length > 0 ? undefined : "secondary"}>
+        {(challenge.tags ?? []).length > 0 ? (challenge.tags ?? []).join(", ") : "No tags"}
+      </Text>
     ),
   },
 ];
@@ -88,24 +94,24 @@ const USER_COLUMNS: TableColumn<Utilisateur>[] = [
     header: "User",
     renderCell: (user) => (
       <Text>
-        {user.nomComplet ?? ([user.prenom, user.nom].filter(Boolean).join(" ") || user.pseudo || "—")}
+        {user.nomComplet ?? ([user.prenom, user.nom].filter(Boolean).join(" ") || user.pseudo || "Unknown user")}
       </Text>
     ),
   },
   {
     key: "pseudo",
     header: "Username",
-    renderCell: (user) => <Text>{user.pseudo ?? "—"}</Text>,
+    renderCell: (user) => <Text color={user.pseudo ? undefined : "secondary"}>{user.pseudo ?? "—"}</Text>,
   },
   {
     key: "email",
     header: "Email",
-    renderCell: (user) => <Text>{user.email ?? "—"}</Text>,
+    renderCell: (user) => <Text color={user.email ? undefined : "secondary"}>{user.email ?? "—"}</Text>,
   },
   {
     key: "niveau",
     header: "Level",
-    renderCell: (user) => <Text>{user.niveau ?? "—"}</Text>,
+    renderCell: (user) => <Text color={user.niveau ? undefined : "secondary"}>{user.niveau ?? "—"}</Text>,
   },
   {
     key: "statut",
@@ -124,7 +130,7 @@ const APPLICATION_COLUMNS: TableColumn<Candidature>[] = [
     key: "applicant",
     header: "Applicant",
     renderCell: (application) => (
-      <Text>{application.deposantNomComplet ?? application.deposantId ?? "—"}</Text>
+      <Text>{application.deposantNomComplet ?? "Unknown applicant"}</Text>
     ),
   },
   {
@@ -132,15 +138,15 @@ const APPLICATION_COLUMNS: TableColumn<Candidature>[] = [
     header: "Challenge",
     renderCell: (application) =>
       application.challengeId ? (
-        <Link href={`/challenges/${application.challengeId}`}>{application.challengeId}</Link>
+        <Link href={`/challenges/${application.challengeId}`}>Open challenge</Link>
       ) : (
-        <Text>—</Text>
+        <Text color="secondary">Unavailable</Text>
       ),
   },
   {
     key: "type",
     header: "Type",
-    renderCell: (application) => <Text>{application.type ?? "—"}</Text>,
+    renderCell: (application) => <StatusBadge status={application.type} />,
   },
   {
     key: "status",
@@ -158,13 +164,13 @@ const RANKING_COLUMNS: TableColumn<RankingEntry>[] = [
   {
     key: "rank",
     header: "Rank",
-    renderCell: (entry) => <Text>{entry.rank ?? "—"}</Text>,
+    renderCell: (entry) => <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>,
   },
   {
     key: "developer",
     header: "Developer",
     renderCell: (entry) => {
-      const label = entry.displayName ?? entry.developerId ?? "Unknown developer";
+      const label = entry.displayName ?? "Unknown developer";
       return entry.developerId ? (
         <Link href={`/reputation/${entry.developerId}`}>{label}</Link>
       ) : (
@@ -205,7 +211,7 @@ export function AdminPage() {
       header={
         <PageHeader
           title="Administration"
-          description="Live platform records from the challenges, participants and reputation services."
+          description="Live platform records from challenges, participants, and reputation services."
         />
       }
       content={
@@ -213,8 +219,8 @@ export function AdminPage() {
           <VStack gap={8}>
             <Banner
               status="warning"
-              title="MS7 enterprises and disputes are not implemented"
-              description="Enterprise and dispute management are specified in the API contract, but the backend does not implement them yet. No moderation or dispute records are shown because none exist to load."
+              title="Enterprise and dispute management unavailable"
+              description="Enterprise and dispute records are not available in this environment yet. This view shows only live records from available services."
             />
 
             <VStack gap={4}>
@@ -307,7 +313,7 @@ export function AdminPage() {
                 skeletonRows={4}
                 render={(rankings) => (
                   <DataTable<RankingEntry>
-                    data={rankings}
+                    data={Array.isArray(rankings) ? rankings : []}
                     columns={RANKING_COLUMNS}
                     idKey={(entry) => `${entry.developerId ?? "row"}-${entry.rank ?? 0}`}
                     emptyTitle="No rankings found"
@@ -322,8 +328,59 @@ export function AdminPage() {
         <LayoutPanel width={400} padding={6} hasDivider>
           <VStack gap={4}>
             <SectionHeading
+              title="Record summary"
+              description="Counts from the records loaded on this page."
+              level={3}
+            />
+            <List hasDividers density="balanced">
+              <ListItem
+                label="Challenges loaded"
+                endContent={
+                  <Badge
+                    label={challengesState.status === "ready" ? String(challengesState.data.content.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Users loaded"
+                endContent={
+                  <Badge
+                    label={usersState.status === "ready" ? String(usersState.data.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Applications loaded"
+                endContent={
+                  <Badge
+                    label={applicationsState.status === "ready" ? String(applicationsState.data.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Rankings loaded"
+                endContent={
+                  <Badge
+                    label={
+                      rankingsState.status === "ready" && Array.isArray(rankingsState.data)
+                        ? String(rankingsState.data.length)
+                        : "—"
+                    }
+                    variant="neutral"
+                  />
+                }
+              />
+            </List>
+
+            <Divider />
+
+            <SectionHeading
               title="Challenge status counts"
-              description="Counts across the loaded challenge records."
+              description="Status breakdown for loaded challenges."
+              level={3}
             />
             <StateView
               state={challengesState}
@@ -334,6 +391,7 @@ export function AdminPage() {
               render={(page) => {
                 const counts = CHALLENGE_STATUSES.map((status) => ({
                   status,
+                  label: CHALLENGE_STATUS_LABELS[status],
                   count: page.content.filter((challenge) => challenge.status === status).length,
                 }));
                 return (
@@ -341,12 +399,12 @@ export function AdminPage() {
                     {counts.map((item) => (
                       <ListItem
                         key={item.status}
-                        label={item.status}
+                        label={item.label}
                         endContent={<Badge label={String(item.count)} variant="neutral" />}
                       />
                     ))}
                     <ListItem
-                      label="TOTAL"
+                      label="Total"
                       endContent={
                         <Badge label={String(page.content.length)} variant="info" />
                       }
@@ -356,7 +414,7 @@ export function AdminPage() {
               }}
             />
             <Text type="supporting" color="secondary">
-              Counts reflect the loaded challenge records only.
+              Counts reflect loaded records only, not a full platform total.
             </Text>
           </VStack>
         </LayoutPanel>

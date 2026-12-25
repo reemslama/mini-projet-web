@@ -1,25 +1,47 @@
+import type { ReactNode } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
 
-export function ForbiddenPage() {
+function ErrorShell({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description: string;
+  actions: ReactNode;
+}) {
   return (
     <Layout
       height="auto"
+      contentWidth={960}
       content={
         <LayoutContent role="main" padding={6}>
-          <EmptyState
-            title="Access restricted"
-            description="Your account does not have the role required to view this page. Access requires one of the roles configured for this area (DEVELOPER, COMPANY, EXPERT, or ADMIN)."
-            actions={
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Button label="Browse challenges" variant="primary" href="/challenges" />
-                <Button label="Back to home" variant="secondary" href="/" />
-              </HStack>
-            }
-          />
+          <VStack gap={4} maxWidth={640}>
+            <Text type="label" color="secondary" weight="semibold">
+              Arène
+            </Text>
+            <EmptyState title={title} description={description} actions={actions} />
+          </VStack>
         </LayoutContent>
+      }
+    />
+  );
+}
+
+export function ForbiddenPage() {
+  return (
+    <ErrorShell
+      title="Access restricted"
+      description="Your account doesn’t have permission to view this page. If you think this is a mistake, sign in with the right account or return to a public page."
+      actions={
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button label="Browse challenges" variant="primary" href="/challenges" />
+          <Button label="Go to home" variant="secondary" href="/" />
+        </HStack>
       }
     />
   );
@@ -27,25 +49,18 @@ export function ForbiddenPage() {
 
 export function ServerErrorPage() {
   return (
-    <Layout
-      height="auto"
-      content={
-        <LayoutContent role="main" padding={6}>
-          <EmptyState
-            title="Something went wrong"
-            description="An unexpected error occurred. Try reloading the page, or return to the home page if the problem continues."
-            actions={
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Button
-                  label="Retry"
-                  variant="primary"
-                  onClick={() => window.location.reload()}
-                />
-                <Button label="Back to home" variant="secondary" href="/" />
-              </HStack>
-            }
+    <ErrorShell
+      title="Something went wrong"
+      description="We couldn’t load this page right now. Try again, or go back home while we sort it out."
+      actions={
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button
+            label="Try again"
+            variant="primary"
+            clickAction={() => window.location.reload()}
           />
-        </LayoutContent>
+          <Button label="Go to home" variant="secondary" href="/" />
+        </HStack>
       }
     />
   );
@@ -53,21 +68,14 @@ export function ServerErrorPage() {
 
 export function NotFoundPage() {
   return (
-    <Layout
-      height="auto"
-      content={
-        <LayoutContent role="main" padding={6}>
-          <EmptyState
-            title="Page not found"
-            description="The page you are looking for does not exist or may have moved."
-            actions={
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Button label="Go to home" variant="primary" href="/" />
-                <Button label="Browse challenges" variant="secondary" href="/challenges" />
-              </HStack>
-            }
-          />
-        </LayoutContent>
+    <ErrorShell
+      title="Page not found"
+      description="This page doesn’t exist or may have moved. You can head home or browse open challenges."
+      actions={
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button label="Go to home" variant="primary" href="/" />
+          <Button label="Browse challenges" variant="secondary" href="/challenges" />
+        </HStack>
       }
     />
   );

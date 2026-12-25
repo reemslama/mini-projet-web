@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack } from "@astryxdesign/core/Stack";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Card } from "@astryxdesign/core/Card";
 import { Text, Heading } from "@astryxdesign/core/Text";
@@ -10,6 +10,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Divider } from "@astryxdesign/core/Divider";
+import { Badge } from "@astryxdesign/core/Badge";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import {
   PageHeader,
@@ -33,17 +34,24 @@ type ReputationData = {
   rankings: RankingEntry[];
 };
 
+function humanizeLabel(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 const RANKING_COLUMNS: TableColumn<RankingEntry>[] = [
   {
     key: "rank",
     header: "Rank",
-    renderCell: (entry) => <Text>{entry.rank ?? "—"}</Text>,
+    renderCell: (entry) => <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>,
   },
   {
     key: "developer",
     header: "Developer",
     renderCell: (entry) => {
-      const label = entry.displayName ?? entry.developerId ?? "Unknown developer";
+      const label = entry.displayName?.trim() || "Unnamed developer";
       return entry.developerId ? (
         <Link href={`/reputation/${entry.developerId}`}>{label}</Link>
       ) : (
@@ -81,7 +89,7 @@ function SkillRankings({ skill }: { skill: string }) {
       onRetry={state.reload}
       emptyTitle="No rankings for this skill"
       emptyDescription="No developer is ranked for the selected skill yet."
-      render={(rows) => <RankingsTable rows={rows} />}
+      render={(rows) => <RankingsTable rows={Array.isArray(rows) ? rows : []} />}
     />
   );
 }
@@ -94,7 +102,7 @@ export function ReputationPage() {
   const state = useAsyncData<ReputationData>(
     (_signal) => {
       if (!developerId) {
-        return Promise.reject(new Error("No developer id was provided."));
+        return Promise.reject(new Error("This reputation profile could not be found."));
       }
       return Promise.all([
         reputationApi.profile(developerId),
@@ -108,11 +116,11 @@ export function ReputationPage() {
   return (
     <Layout
       height="auto"
-      contentWidth={1440}
+      contentWidth={1200}
       header={
         <PageHeader
           title="Reputation"
-          description="Scorecard, earned badges and skill rankings."
+          description="Verified results, earned badges, and ranking position."
         />
       }
       content={
@@ -120,26 +128,41 @@ export function ReputationPage() {
           <StateView
             state={state}
             onRetry={state.reload}
-            emptyTitle="No reputation data"
-            emptyDescription="No reputation profile is available for this developer yet."
+            emptyTitle="No reputation profile yet"
+            emptyDescription="This developer does not have a reputation profile to show yet."
             skeletonRows={6}
             render={({ profile, badges, rankings }) => {
               const skills = profile.skills ?? [];
               const skillOptions = skills.map((item) => ({ value: item, label: item }));
+              const safeRankings = Array.isArray(rankings) ? rankings : [];
+              const rankEntry = safeRankings.find((entry) => entry.developerId === developerId);
+              const displayName = profile.displayName?.trim() || "Developer profile";
               return (
                 <VStack gap={8}>
                   <VStack gap={4}>
                     <SectionHeading
-                      title="Scorecard"
-                      description={`${profile.displayName ?? developerId} · Updated ${formatDateTime(profile.updatedAt)}`}
+                      title={displayName}
+                      description={
+                        profile.updatedAt
+                          ? `Updated ${formatDateTime(profile.updatedAt)}`
+                          : "Reputation summary based on verified activity."
+                      }
                     />
-                    <Grid columns={{ minWidth: 220, max: 3, repeat: "fit" }} gap={3}>
+                    <Grid columns={{ minWidth: 220, max: 4, repeat: "fit" }} gap={3}>
                       <Card padding={4}>
                         <VStack gap={1}>
                           <Text type="label" color="secondary">
                             Reputation score
                           </Text>
                           <Heading level={2}>{profile.score ?? "—"}</Heading>
+                        </VStack>
+                      </Card>
+                      <Card padding={4}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Global rank
+                          </Text>
+                          <Heading level={2}>{rankEntry?.rank ?? "—"}</Heading>
                         </VStack>
                       </Card>
                       <Card padding={4}>
@@ -160,16 +183,16 @@ export function ReputationPage() {
                       </Card>
                     </Grid>
                     <VStack gap={2}>
-                      <SectionHeading title="Skills" level={3} />
+                      <SectionHeading title="Skills" level={3} description="Skills recorded from verified work." />
                       {skills.length > 0 ? (
-                        <List hasDividers density="compact">
+                        <HStack gap={2} wrap="wrap">
                           {skills.map((item) => (
-                            <ListItem key={item} label={item} />
+                            <Badge key={item} label={item} variant="neutral" />
                           ))}
-                        </List>
+                        </HStack>
                       ) : (
                         <Text type="supporting" color="secondary">
-                          No skills recorded for this profile.
+                          No skills recorded yet.
                         </Text>
                       )}
                     </VStack>
@@ -178,26 +201,35 @@ export function ReputationPage() {
                   <Divider />
 
                   <VStack gap={4}>
-                    <SectionHeading title="Badges" description="Badges awarded to this developer." />
+                    <SectionHeading title="Badges" description="Recognition earned from real outcomes." />
                     {badges.length > 0 ? (
                       <List hasDividers density="balanced">
-                        {badges.map((badge, index) => (
-                          <ListItem
-                            key={badge.id ?? badge.code ?? index}
-                            label={badge.label ?? badge.code ?? "Badge"}
-                            description={badge.code ? `Code: ${badge.code}` : undefined}
-                            endContent={
-                              <Text type="supporting" color="secondary">
-                                {formatDate(badge.awardedAt)}
-                              </Text>
-                            }
-                          />
-                        ))}
+                        {badges.map((badge, index) => {
+                          const label =
+                            badge.label?.trim() ||
+                            (badge.code ? humanizeLabel(badge.code) : "Badge");
+                          return (
+                            <ListItem
+                              key={badge.id ?? badge.code ?? index}
+                              label={label}
+                              description={
+                                badge.awardedAt ? "Awarded for verified performance." : undefined
+                              }
+                              endContent={
+                                badge.awardedAt ? (
+                                  <Text type="supporting" color="secondary">
+                                    {formatDate(badge.awardedAt)}
+                                  </Text>
+                                ) : undefined
+                              }
+                            />
+                          );
+                        })}
                       </List>
                     ) : (
                       <EmptyState
                         title="No badges yet"
-                        description="This developer has not been awarded any badges."
+                        description="Badges will appear here when they are earned through verified work."
                         isCompact
                       />
                     )}
@@ -208,7 +240,7 @@ export function ReputationPage() {
                   <VStack gap={4}>
                     <SectionHeading
                       title="Rankings"
-                      description="Developers ranked by reputation score."
+                      description="See where this developer stands among ranked developers."
                       actions={
                         skillOptions.length > 0 ? (
                           <Selector
@@ -226,7 +258,7 @@ export function ReputationPage() {
                     {skill ? (
                       <SkillRankings skill={skill} />
                     ) : (
-                      <RankingsTable rows={rankings} />
+                      <RankingsTable rows={safeRankings} />
                     )}
                   </VStack>
                 </VStack>

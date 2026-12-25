@@ -207,8 +207,18 @@ export function SubmissionDetailPage() {
               const submission = data.submission;
               const commitSha = submission.commitSha ?? null;
 
+              const inProgressStatuses = new Set(["SUBMITTED", "QUEUED", "RUNNING", "VERIFYING"]);
+              const isInProgress = Boolean(submission.status && inProgressStatuses.has(submission.status));
+
               return (
                 <VStack gap={6}>
+                  {isInProgress ? (
+                    <Banner
+                      status="info"
+                      title="Verification in progress"
+                      description="Your submission is being checked. Refresh status to see the latest result."
+                    />
+                  ) : null}
                   <VStack gap={4}>
                     <SectionHeading
                       title="Status"
@@ -224,17 +234,12 @@ export function SubmissionDetailPage() {
                       </MetadataListItem>
                       <MetadataListItem label="Challenge">
                         {submission.challengeId ? (
-                          <Link href={`/challenges/${submission.challengeId}`}>
-                            {submission.challengeId}
-                          </Link>
+                          <Link href={`/challenges/${submission.challengeId}`}>View challenge</Link>
                         ) : (
                           <Text type="body" color="secondary">
                             —
                           </Text>
                         )}
-                      </MetadataListItem>
-                      <MetadataListItem label="Applicant">
-                        <Code>{submission.applicantId}</Code>
                       </MetadataListItem>
                       <MetadataListItem label="Repository">
                         <Link href={submission.repoUrl} isExternalLink>
@@ -271,8 +276,8 @@ export function SubmissionDetailPage() {
 
                   <VStack gap={4}>
                     <SectionHeading
-                      title="Verdict"
-                      description="Automated verification result recorded by MS3."
+                      title="Verification result"
+                      description="Automated checks and the outcome for this submission."
                       level={2}
                     />
                     {data.verdictError ? (
@@ -280,11 +285,11 @@ export function SubmissionDetailPage() {
                     ) : !data.verdict ? (
                       <Banner
                         status="info"
-                        title="No verdict yet"
+                        title="No verification result yet"
                         description={
                           data.verdictNotFound
-                            ? "MS3 reports that no verdict exists for this submission yet. Use Refresh status to check again."
-                            : "MS3 has not returned a verdict for this submission yet. Use Refresh status to check again."
+                            ? "No verification result has been recorded for this submission yet. Refresh status to check again."
+                            : "A verification result is not available yet. Refresh status to check again."
                         }
                       />
                     ) : (
@@ -324,21 +329,21 @@ export function SubmissionDetailPage() {
 
                   <VStack gap={4}>
                     <SectionHeading
-                      title="Similarity analysis"
-                      description="Cross-submission similarity report from MS5."
+                      title="Similarity check"
+                      description="Signals whether this submission is unusually similar to another submission."
                       level={2}
                     />
                     {data.similarityError ? (
                       <Banner
                         status="info"
-                        title="Similarity unavailable"
+                        title="Similarity check unavailable"
                         description={data.similarityError}
                       />
                     ) : !data.similarity ? (
                       <Banner
                         status="info"
                         title="No similarity report yet"
-                        description="MS5 has not returned a similarity report for this submission."
+                        description="No similarity report is available for this submission yet."
                       />
                     ) : (
                       <VStack gap={4}>
@@ -354,7 +359,7 @@ export function SubmissionDetailPage() {
                               </Text>
                             ) : (
                               <Badge
-                                label={data.similarity.flagged ? "FLAGGED" : "NOT FLAGGED"}
+                                label={data.similarity.flagged ? "Flagged" : "Not flagged"}
                                 variant={data.similarity.flagged ? "error" : "success"}
                               />
                             )}
@@ -365,7 +370,7 @@ export function SubmissionDetailPage() {
                           <MetadataListItem label="Challenge">
                             {data.similarity.challengeId ? (
                               <Link href={`/challenges/${data.similarity.challengeId}`}>
-                                {data.similarity.challengeId}
+                                View challenge
                               </Link>
                             ) : (
                               <Text type="body" color="secondary">
@@ -389,7 +394,7 @@ export function SubmissionDetailPage() {
                   <VStack gap={4}>
                     <SectionHeading
                       title="Verification logs"
-                      description="Redacted sandbox output from MS5."
+                      description="Sandbox output from the automated verification run."
                       level={2}
                     />
                     {data.logsError ? (
@@ -406,16 +411,16 @@ export function SubmissionDetailPage() {
                     ) : (
                       <Banner
                         status="info"
-                        title="Logs not available"
+                        title="Logs not available yet"
                         description={
                           data.verificationId
-                            ? "MS5 returned no logs for this verification."
-                            : "No verification id is available yet. Logs appear once MS5 completes a verification and records a logs URL on the verdict."
+                            ? "No logs were returned for this verification run."
+                            : "Logs appear after verification completes. Refresh status to check again."
                         }
                         endContent={
                           data.verdict?.logsUrl ? (
                             <Link href={data.verdict.logsUrl} isExternalLink>
-                              Open logs URL
+                              Open logs
                             </Link>
                           ) : undefined
                         }

@@ -1,0 +1,145 @@
+/* Arène Keycloak login theme */
+:root {
+  --primary: #7c3aed;
+  --primary-hover: #6d28d9;
+  --accent: #fbbf24;
+  --surface: #ffffff;
+  --surface-container: #f3e8ff;
+  --text-primary: #1e1b2e;
+  --text-secondary: #6b6278;
+  --border: #d9cfe8;
+  --error: #b91c1c;
+  --font-sans: 'Figtree', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font: 15px/1.5 var(--font-sans);
+  color: var(--text-primary);
+  background: var(--surface);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--primary); text-decoration: none; }
+a:hover { color: var(--primary-hover); text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+
+/* Layout */
+.arene-login { display: grid; min-height: 100vh; background: var(--surface); }
+.arene-brand { display: none; }
+.arene-main { display: flex; flex-direction: column; min-width: 0; padding: 24px; }
+.arene-content { width: 100%; max-width: 360px; margin: auto; padding: 40px 0; }
+
+/* Brand */
+.arene-wordmark { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; display: inline-flex; align-items: center; gap: 10px; }
+.arene-wordmark-text { display: inline-block; }
+.arene-logo-img { width: 32px; height: 32px; border-radius: 8px; display: block; flex-shrink: 0; object-fit: cover; }
+.arene-e { position: relative; color: var(--primary); }
+.arene-e > span { position: absolute; top: 0; left: 0; color: var(--text-primary); }
+
+@media (min-width: 980px) {
+  .arene-login { grid-template-columns: 1fr 1fr; }
+  .arene-brand {
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 56px; overflow: hidden; color: #fff; background: var(--primary);
+  }
+  .arene-brand .arene-wordmark { font-size: clamp(112px, 13vw, 240px); line-height: 0.85; flex-direction: column; align-items: flex-start; gap: 24px; }
+  .arene-brand .arene-logo-img { width: 96px; height: 96px; border-radius: 24px; }
+  .arene-brand .arene-e { color: var(--accent); }
+  .arene-brand .arene-e > span { color: #fff; }
+  .arene-topbar .arene-wordmark { display: none; }
+}
+
+.arene-headline {
+  margin: 0; font-size: clamp(28px, 2.6vw, 40px);
+  font-weight: 500; line-height: 1.2; letter-spacing: -0.02em;
+}
+
+/* Header */
+.arene-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+.arene-title { margin: 0 0 32px; font-size: 32px; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }
+#kc-username { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+#kc-attempted-username { margin: 0; font-size: 18px; font-weight: 700; }
+.subtitle { margin: -16px 0 24px; font-size: 13px; color: var(--text-secondary); }
+.required { color: var(--error); }
+
+/* Language menu */
+#kc-locale { margin-left: auto; }
+#kc-locale-dropdown { position: relative; }
+.arene-locale-trigger {
+  padding: 8px; font: 500 13px var(--font-sans); color: var(--text-secondary);
+  background: none; border: 0; cursor: pointer;
+}
+#kc-locale ul {
+  display: none; position: absolute; right: 0; z-index: 20;
+  min-width: 160px; margin: 4px 0 0; padding: 4px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+#kc-locale ul a { display: block; padding: 8px 10px; font-size: 14px; color: var(--text-primary); }
+
+/* Alerts */
+.arene-alert { margin-bottom: 20px; padding: 12px 14px; font-size: 14px; border-radius: 8px; color: #075985; background: #f0f9ff; }
+.arene-alert-error { color: var(--error); background: #fef2f2; }
+.arene-alert-success { color: #166534; background: #f0fdf4; }
+.arene-alert-warning { color: #92400e; background: #fffbeb; }
+
+/* Fields */
+.form-group, .pf-c-form__group { margin-bottom: 16px; }
+label, .pf-c-form__label { display: inline-block; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+input:not([type="checkbox"], [type="radio"], [type="submit"]), select, textarea {
+  width: 100%; min-height: 48px; padding: 11px 14px; font: inherit;
+  color: var(--text-primary); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--surface-container);
+}
+input[aria-invalid="true"] { border-color: var(--error); }
+[id^="input-error"] { display: block; margin-top: 6px; font-size: 13px; color: var(--error); }
+
+/* Password toggle */
+.pf-c-input-group { position: relative; display: flex; }
+.pf-c-input-group input { padding-right: 64px; }
+.pf-c-input-group button {
+  position: absolute; inset: 4px 4px 4px auto; width: 52px; padding: 0;
+  font: 600 12px var(--font-sans); color: var(--text-secondary);
+  background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.pf-c-input-group button i { display: none; }
+.pf-c-input-group button::after { content: "Show"; position: static; border: 0; }
+.pf-c-input-group button[aria-label*="Hide"]::after { content: "Hide"; }
+
+/* Options */
+.arene-login-options {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 24px; font-size: 14px;
+}
+.checkbox label {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0;
+  font-weight: 400; color: var(--text-secondary); cursor: pointer;
+}
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+
+/* Buttons */
+#kc-form-buttons { margin-top: 24px; }
+input[type="submit"], button[type="submit"], .btn-primary, #kc-login, #kc-register {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 48px; padding: 12px 20px; font: 600 15px var(--font-sans);
+  color: #fff; background: var(--primary); border: 0; border-radius: 999px; cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+input[type="submit"]:hover, button[type="submit"]:hover, #kc-login:hover { background: var(--primary-hover); }
+input[type="submit"]:disabled, button[type="submit"]:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Social and sign-up */
+#kc-social-providers { margin-top: 32px; }
+#kc-social-providers hr { display: none; }
+#kc-social-providers h2 { margin: 0 0 12px; font-size: 13px; font-weight: 500; text-align: center; color: var(--text-secondary); }
+#kc-social-providers ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#kc-social-providers a {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+  font-weight: 600; color: var(--text-primary); border: 1px solid var(--border); border-radius: 999px;
+}
+#kc-social-providers a:hover { background: var(--surface-container); text-decoration: none; }
+#kc-info { margin-top: 32px; font-size: 14px; text-align: center; color: var(--text-secondary); }
+#kc-registration a { margin-left: 4px; font-weight: 600; }

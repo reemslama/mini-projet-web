@@ -6,7 +6,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Link } from "@astryxdesign/core/Link";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Selector } from "@astryxdesign/core/Selector";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
@@ -76,6 +76,7 @@ const listExperts = evaluationApi.listExperts as (
 
 type MonitoringTab = "applications" | "submissions" | "jury";
 type DecisionStatus = "VALIDEE" | "REJETEE";
+type ApplicationStatusFilter = NonNullable<Candidature["statut"]>;
 
 type MonitoringData =
   | { tab: "applications"; challengeId: string; applications: Candidature[] }
@@ -97,26 +98,28 @@ const TABS: { value: MonitoringTab; label: string }[] = [
 
 const EMPTY_COPY: Record<MonitoringTab, string> = {
   applications:
-    "Choose a challenge above to review and decide on its applications.",
+    "Choose a challenge above to review applications and record decisions.",
   submissions:
-    "Choose a challenge above to inspect its submitted repositories and verification status.",
-  jury: "Choose a challenge above to see its rubrics, experts, and evaluations.",
+    "Choose a challenge above to review submissions and their verification status.",
+  jury: "Choose a challenge above to review rubrics, experts, and recorded evaluations.",
 };
 
-const APPLICATION_BADGE_LABELS: Record<NonNullable<Candidature["statut"]>, string> = {
-  EN_ATTENTE: "PENDING",
-  VALIDEE: "ACCEPTED",
-  REJETEE: "REJECTED",
-  VERIFIEE: "VERIFIED",
-  GAGNANTE: "WINNER",
-};
+const APPLICATION_STATUS_OPTIONS: { value: ApplicationStatusFilter; label: string }[] = [
+  { value: "EN_ATTENTE", label: "Pending" },
+  { value: "VALIDEE", label: "Accepted" },
+  { value: "REJETEE", label: "Rejected" },
+  { value: "VERIFIEE", label: "Verified" },
+  { value: "GAGNANTE", label: "Winner" },
+];
 
-function applicationBadgeStatus(
-  statut?: Candidature["statut"],
-): string | undefined {
-  if (!statut) return undefined;
-  return APPLICATION_BADGE_LABELS[statut] ?? statut;
-}
+const SUBMISSION_STATUS_OPTIONS: { value: SubmissionStatus; label: string }[] = [
+  { value: "DRAFT", label: "Draft" },
+  { value: "SUBMITTED", label: "Submitted" },
+  { value: "VERIFYING", label: "Verifying" },
+  { value: "PASSED", label: "Passed" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "WITHDRAWN", label: "Withdrawn" },
+];
 
 function challengeOptions(challenges: Challenge[], selectedId: string | null) {
   const options = challenges
@@ -138,12 +141,7 @@ function expertColumns(evaluations: Evaluation[]): TableColumn<Expert>[] {
     {
       key: "name",
       header: "Expert",
-      renderCell: (expert) => expert.displayName ?? expert.keycloakId ?? "—",
-    },
-    {
-      key: "keycloakId",
-      header: "Keycloak ID",
-      renderCell: (expert) => expert.keycloakId ?? "—",
+      renderCell: (expert) => expert.displayName ?? "Unnamed expert",
     },
     {
       key: "domains",
@@ -155,7 +153,7 @@ function expertColumns(evaluations: Evaluation[]): TableColumn<Expert>[] {
     },
     {
       key: "evaluations",
-      header: "Evaluations",
+      header: "Evaluations recorded",
       renderCell: (expert) => {
         const count = evaluations.filter((evaluation) => {
           const evaluationExpert = evaluation.expert;
@@ -238,6 +236,16 @@ export function MonitoringPage() {
   const tabParam = searchParams.get("tab");
   const activeTab: MonitoringTab =
     tabParam === "submissions" || tabParam === "jury" ? tabParam : "applications";
+  const applicationStatusParam = searchParams.get("applicationStatus");
+  const submissionStatusParam = searchParams.get("submissionStatus");
+  const applicationStatusFilter: ApplicationStatusFilter | null =
+    APPLICATION_STATUS_OPTIONS.some((option) => option.value === applicationStatusParam)
+      ? (applicationStatusParam as ApplicationStatusFilter)
+      : null;
+  const submissionStatusFilter: SubmissionStatus | null =
+    SUBMISSION_STATUS_OPTIONS.some((option) => option.value === submissionStatusParam)
+      ? (submissionStatusParam as SubmissionStatus)
+      : null;
 
   const updateParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(searchParams);
@@ -259,7 +267,10 @@ export function MonitoringPage() {
       if (activeTab === "applications") {
         const applications = selectedChallengeId
           ? await listApplications(
-              { challengeId: selectedChallengeId },
+              {
+                challengeId: selectedChallengeId,
+                ...(applicationStatusFilter ? { statut: applicationStatusFilter } : {}),
+              },
               { signal },
             )
           : [];
@@ -272,7 +283,11 @@ export function MonitoringPage() {
 
       if (activeTab === "submissions") {
         const submissions = selectedChallengeId
-          ? await listSubmissions(selectedChallengeId, undefined, { signal })
+          ? await listSubmissions(
+              selectedChallengeId,
+              submissionStatusFilter ?? undefined,
+              { signal },
+            )
           : [];
         return {
           tab: "submissions" as const,
@@ -319,7 +334,7 @@ export function MonitoringPage() {
         submissions,
       };
     },
-    [selectedChallengeId, activeTab],
+    [selectedChallengeId, activeTab, applicationStatusFilter, submissionStatusFilter],
   );
 
   const openDecision = (application: Candidature, statut: DecisionStatus) => {
@@ -357,14 +372,16 @@ export function MonitoringPage() {
       renderCell: (application) => (
         <VStack gap={1}>
           <Text>
-            {application.deposantNomComplet ?? application.deposantId ?? "—"}
+            {application.deposantNomComplet ?? "Applicant"}
           </Text>
           <Text type="supporting" color="secondary">
             {application.type === "EQUIPE"
               ? application.equipeNom
                 ? `Team · ${application.equipeNom}`
                 : "Team"
-              : application.type ?? "—"}
+              : application.type === "SOLO"
+                ? "Solo"
+                : "—"}
           </Text>
         </VStack>
       ),
@@ -373,15 +390,15 @@ export function MonitoringPage() {
       key: "motivation",
       header: "Motivation",
       renderCell: (application) => (
-        <Text maxLines={2}>{application.motivation ?? "—"}</Text>
+        <Text maxLines={2} color={application.motivation ? "primary" : "secondary"}>
+          {application.motivation ?? "No motivation provided"}
+        </Text>
       ),
     },
     {
       key: "status",
       header: "Status",
-      renderCell: (application) => (
-        <StatusBadge status={applicationBadgeStatus(application.statut)} />
-      ),
+      renderCell: (application) => <StatusBadge status={application.statut} />,
     },
     {
       key: "applied",
@@ -409,7 +426,7 @@ export function MonitoringPage() {
           </HStack>
         ) : (
           <Text type="supporting" color="secondary">
-            Decided
+            Decision recorded
           </Text>
         ),
     },
@@ -425,7 +442,9 @@ export function MonitoringPage() {
             {submission.repoUrl}
           </Link>
         ) : (
-          "—"
+          <Text type="supporting" color="secondary">
+            No repository URL
+          </Text>
         ),
     },
     {
@@ -435,12 +454,12 @@ export function MonitoringPage() {
     },
     {
       key: "applicant",
-      header: "Applicant",
+      header: "Applicant ID",
       renderCell: (submission) => submission.applicantId ?? "—",
     },
     {
       key: "status",
-      header: "Status",
+      header: "Verification",
       renderCell: (submission) => <StatusBadge status={submission.status} />,
     },
     {
@@ -452,13 +471,17 @@ export function MonitoringPage() {
       key: "actions",
       header: "Actions",
       renderCell: (submission) => {
-        if (!submission.id) return "—";
+        if (!submission.id) {
+          return (
+            <Text type="supporting" color="secondary">
+              —
+            </Text>
+          );
+        }
         return (
           <HStack gap={3} wrap="wrap">
-            <Link href={`/dev/submissions/${submission.id}`}>
-              Submission detail
-            </Link>
-            <Link href={`/expert/review/${submission.id}`}>Expert review</Link>
+            <Link href={`/dev/submissions/${submission.id}`}>View submission</Link>
+            <Link href={`/expert/review/${submission.id}`}>Open review</Link>
           </HStack>
         );
       },
@@ -496,10 +519,10 @@ export function MonitoringPage() {
       header={
         <PageHeader
           title="Monitoring"
-          description="Track applications, submissions, and jury setup for each challenge."
+          description="Review applications, submissions, and jury activity for each challenge."
           actions={
             <Button
-              label="New challenge"
+              label="Create challenge"
               variant="secondary"
               href="/company/challenges/new"
             />
@@ -523,10 +546,10 @@ export function MonitoringPage() {
               state={challengesState}
               onRetry={challengesState.reload}
               emptyTitle="No challenges yet"
-              emptyDescription="Create a challenge before monitoring its applications and submissions."
+              emptyDescription="Create a challenge before monitoring applications and submissions."
               emptyActions={
                 <Button
-                  label="New challenge"
+                  label="Create challenge"
                   variant="primary"
                   href="/company/challenges/new"
                 />
@@ -537,10 +560,15 @@ export function MonitoringPage() {
                   label="Challenge"
                   options={challengeOptions(challenges, selectedChallengeId)}
                   value={selectedChallengeId}
-                  onChange={(value) => updateParam("challengeId", value)}
+                  onChange={(value) => {
+                    const next = new URLSearchParams(searchParams);
+                    if (value) next.set("challengeId", value);
+                    else next.delete("challengeId");
+                    setSearchParams(next, { replace: true });
+                  }}
                   hasClear
                   placeholder="Select a challenge"
-                  description="The selected challenge is kept in the URL so the view can be shared."
+                  description="Choose a challenge to load its monitoring data. The selection stays in the URL."
                 />
               )}
             />
@@ -557,15 +585,8 @@ export function MonitoringPage() {
 
             {!selectedChallengeId ? (
               <EmptyState
-                title="No challenge selected"
+                title="Select a challenge"
                 description={EMPTY_COPY[activeTab]}
-                actions={
-                  <Button
-                    label="New challenge"
-                    variant="primary"
-                    href="/company/challenges/new"
-                  />
-                }
               />
             ) : (
               <StateView
@@ -582,33 +603,89 @@ export function MonitoringPage() {
 
                   if (data.tab === "applications") {
                     return (
-                      <DataTable
-                        data={data.applications}
-                        columns={applicationColumns}
-                        idKey={(application) =>
-                          application.id ??
-                          `${application.deposantId ?? "application"}-${
-                            application.challengeId ?? ""
-                          }`
-                        }
-                        emptyTitle="No applications for this challenge"
-                      />
+                      <VStack gap={4}>
+                        <HStack gap={3} wrap="wrap" vAlign="end">
+                          <StackItem size="fill">
+                            <SectionHeading
+                              title="Applications"
+                              description={
+                                applicationStatusFilter
+                                  ? `Showing ${data.applications.length} application${data.applications.length === 1 ? "" : "s"} with the selected status.`
+                                  : `Showing ${data.applications.length} application${data.applications.length === 1 ? "" : "s"} for this challenge.`
+                              }
+                            />
+                          </StackItem>
+                          <StackItem size="static">
+                            <Selector
+                              label="Status"
+                              options={APPLICATION_STATUS_OPTIONS}
+                              value={applicationStatusFilter}
+                              onChange={(value) => updateParam("applicationStatus", value)}
+                              hasClear
+                              placeholder="All statuses"
+                            />
+                          </StackItem>
+                        </HStack>
+                        <DataTable
+                          data={data.applications}
+                          columns={applicationColumns}
+                          idKey={(application) =>
+                            application.id ??
+                            `${application.deposantId ?? "application"}-${
+                              application.challengeId ?? ""
+                            }`
+                          }
+                          emptyTitle={
+                            applicationStatusFilter
+                              ? "No applications match this status"
+                              : "No applications for this challenge"
+                          }
+                        />
+                      </VStack>
                     );
                   }
 
                   if (data.tab === "submissions") {
                     return (
-                      <DataTable
-                        data={data.submissions}
-                        columns={submissionColumns}
-                        idKey={(submission) =>
-                          submission.id ??
-                          `${submission.repoUrl ?? submission.branch ?? "submission"}-${
-                            submission.applicantId ?? ""
-                          }`
-                        }
-                        emptyTitle="No submissions for this challenge"
-                      />
+                      <VStack gap={4}>
+                        <HStack gap={3} wrap="wrap" vAlign="end">
+                          <StackItem size="fill">
+                            <SectionHeading
+                              title="Submissions"
+                              description={
+                                submissionStatusFilter
+                                  ? `Showing ${data.submissions.length} submission${data.submissions.length === 1 ? "" : "s"} with the selected verification status.`
+                                  : `Showing ${data.submissions.length} submission${data.submissions.length === 1 ? "" : "s"} for this challenge.`
+                              }
+                            />
+                          </StackItem>
+                          <StackItem size="static">
+                            <Selector
+                              label="Verification status"
+                              options={SUBMISSION_STATUS_OPTIONS}
+                              value={submissionStatusFilter}
+                              onChange={(value) => updateParam("submissionStatus", value)}
+                              hasClear
+                              placeholder="All statuses"
+                            />
+                          </StackItem>
+                        </HStack>
+                        <DataTable
+                          data={data.submissions}
+                          columns={submissionColumns}
+                          idKey={(submission) =>
+                            submission.id ??
+                            `${submission.repoUrl ?? submission.branch ?? "submission"}-${
+                              submission.applicantId ?? ""
+                            }`
+                          }
+                          emptyTitle={
+                            submissionStatusFilter
+                              ? "No submissions match this status"
+                              : "No submissions for this challenge"
+                          }
+                        />
+                      </VStack>
                     );
                   }
 
@@ -617,7 +694,7 @@ export function MonitoringPage() {
                       <VStack gap={4}>
                         <SectionHeading
                           title="Rubrics"
-                          description="Weighted scoring grids defined for this challenge."
+                          description={`Weighted scoring criteria defined for this challenge (${data.rubrics.length}).`}
                         />
                         <DataTable
                           data={data.rubrics}
@@ -632,13 +709,13 @@ export function MonitoringPage() {
                       <VStack gap={4}>
                         <SectionHeading
                           title="Jury experts"
-                          description="Experts registered in the evaluation service."
+                          description={`Experts available for evaluations (${data.experts.length}).`}
                         />
                         <DataTable
                           data={data.experts}
                           columns={expertColumns(data.evaluations)}
                           idKey={(expert) =>
-                            expert.id ?? expert.keycloakId ?? "expert"
+                            expert.id ?? expert.keycloakId ?? expert.displayName ?? "expert"
                           }
                           emptyTitle="No experts registered yet"
                         />
@@ -647,7 +724,7 @@ export function MonitoringPage() {
                       <VStack gap={4}>
                         <SectionHeading
                           title="Evaluations"
-                          description="Evaluations recorded for submissions in this challenge."
+                          description={`Recorded evaluations for submissions in this challenge (${data.evaluations.length}).`}
                         />
                         <DataTable
                           data={data.evaluations}
@@ -655,7 +732,7 @@ export function MonitoringPage() {
                           idKey={(evaluation) =>
                             evaluation.id ??
                             `${evaluation.submissionId ?? ""}-${
-                              evaluation.expert?.id ?? ""
+                              evaluation.expert?.id ?? evaluation.expert?.keycloakId ?? ""
                             }`
                           }
                           emptyTitle="No evaluations recorded for this challenge yet"

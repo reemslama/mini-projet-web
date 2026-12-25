@@ -43,17 +43,23 @@ type QueueRow = {
 };
 
 const STATUS_OPTIONS = [
-  "DRAFT",
-  "SUBMITTED",
-  "VERIFYING",
-  "PASSED",
-  "REJECTED",
-  "WITHDRAWN",
-].map((status) => ({ value: status, label: status }));
+  { value: "DRAFT", label: "Draft" },
+  { value: "SUBMITTED", label: "Submitted" },
+  { value: "VERIFYING", label: "Verifying" },
+  { value: "PASSED", label: "Passed" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "WITHDRAWN", label: "Withdrawn" },
+];
 
 function similarityPercent(value?: number): string {
   if (typeof value !== "number") return "—";
   return `${Math.round(value * 100)}%`;
+}
+
+function queuePriority(row: QueueRow): number {
+  const flagged = row.similarity?.flagged === true ? 0 : 1;
+  const needsReview = row.myEvaluation ? 1 : 0;
+  return flagged * 2 + needsReview;
 }
 
 function filterRows(
@@ -62,6 +68,7 @@ function filterRows(
   statusFilter: string | null,
 ): QueueRow[] {
   return rows.filter((row) => {
+    if (queueFilter === "needs-review" && row.myEvaluation) return false;
     if (queueFilter === "flagged" && row.similarity?.flagged !== true) return false;
     if (queueFilter === "mine" && !row.myEvaluation) return false;
     if (statusFilter && row.submission.status !== statusFilter) return false;
@@ -69,7 +76,45 @@ function filterRows(
   });
 }
 
+function queueEmptyDescription(queueFilter: string, statusFilter: string | null): string {
+  if (queueFilter === "flagged" && statusFilter) {
+    return "No flagged submissions match the selected status. Clear a filter to see more submissions.";
+  }
+  if (queueFilter === "flagged") {
+    return "No submissions are currently flagged for similarity review.";
+  }
+  if (queueFilter === "mine" && statusFilter) {
+    return "You have no reviewed submissions with the selected status.";
+  }
+  if (queueFilter === "mine") {
+    return "You have not reviewed any submissions in this queue yet.";
+  }
+  if (queueFilter === "needs-review" && statusFilter) {
+    return "No submissions need your review for the selected status.";
+  }
+  if (queueFilter === "needs-review") {
+    return "Nothing needs your review right now. Check back when new submissions arrive.";
+  }
+  if (statusFilter) {
+    return "No submissions match the selected status. Clear the filter to see all queue items.";
+  }
+  return "No submissions are available for review in active challenges.";
+}
+
 const COLUMNS: TableColumn<QueueRow>[] = [
+  {
+    key: "priority",
+    header: "Priority",
+    renderCell: (row) => {
+      if (row.similarity?.flagged === true) {
+        return <Badge label="Flagged for review" variant="warning" />;
+      }
+      if (!row.myEvaluation) {
+        return <Badge label="Needs review" variant="info" />;
+      }
+      return <Badge label="Reviewed" variant="success" />;
+    },
+  },
   {
     key: "repo",
     header: "Repository",
@@ -79,7 +124,7 @@ const COLUMNS: TableColumn<QueueRow>[] = [
           {row.submission.repoUrl}
         </Link>
         <Text type="supporting" color="secondary">
-          {row.submission.branch}
+          Branch: {row.submission.branch}
         </Text>
       </VStack>
     ),
@@ -87,21 +132,28 @@ const COLUMNS: TableColumn<QueueRow>[] = [
   {
     key: "challenge",
     header: "Challenge",
-    renderCell: (row) => <Text>{row.challenge.title}</Text>,
+    renderCell: (row) => (
+      <VStack gap={0.5}>
+        <Text>{row.challenge.title}</Text>
+        <Text type="supporting" color="secondary">
+          Submitted {formatDateTime(row.submission.submittedAt)}
+        </Text>
+      </VStack>
+    ),
   },
   {
     key: "status",
-    header: "Status",
+    header: "Submission status",
     renderCell: (row) => <StatusBadge status={row.submission.status} />,
   },
   {
     key: "verdict",
-    header: "Verdict",
+    header: "Verification",
     renderCell: (row) =>
       row.verdict?.result ? (
         <StatusBadge status={row.verdict.result} />
       ) : (
-        <Text color="secondary">—</Text>
+        <Text color="secondary">No verdict</Text>
       ),
   },
   {
@@ -109,7 +161,7 @@ const COLUMNS: TableColumn<QueueRow>[] = [
     header: "Similarity",
     align: "end",
     renderCell: (row) => {
-      if (!row.similarity) return <Text color="secondary">—</Text>;
+      if (!row.similarity) return <Text color="secondary">Unavailable</Text>;
       return (
         <HStack gap={2} vAlign="center">
           <Text hasTabularNumbers>{similarityPercent(row.similarity.maxSimilarity)}</Text>
@@ -122,7 +174,7 @@ const COLUMNS: TableColumn<QueueRow>[] = [
   },
   {
     key: "evaluation",
-    header: "My evaluation",
+    header: "Your review",
     renderCell: (row) =>
       row.myEvaluation ? (
         <VStack gap={0.5}>
@@ -136,19 +188,19 @@ const COLUMNS: TableColumn<QueueRow>[] = [
           </Text>
         </VStack>
       ) : (
-        <Text color="secondary">Not evaluated</Text>
+        <Badge label="Needs review" variant="info" />
       ),
   },
   {
     key: "review",
     header: "",
-    renderCell: (row) => <Link href={`/expert/review/${row.id}`}>Review</Link>,
+    renderCell: (row) => <Link href={`/expert/review/${row.id}`}>Open review</Link>,
   },
 ];
 
 export function ExpertQueuePage() {
   const { user } = useAuth();
-  const [queueFilter, setQueueFilter] = useState("all");
+  const [queueFilter, setQueueFilter] = useState("needs-review");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
   const state = useAsyncData<QueueRow[]>(async (_signal) => {
@@ -205,7 +257,15 @@ export function ExpertQueuePage() {
       }),
     );
 
-    return rows.filter((row): row is QueueRow => row !== null);
+    return rows
+      .filter((row): row is QueueRow => row !== null)
+      .sort((a, b) => {
+        const priority = queuePriority(a) - queuePriority(b);
+        if (priority !== 0) return priority;
+        const aTime = a.submission.submittedAt ? new Date(a.submission.submittedAt).getTime() : 0;
+        const bTime = b.submission.submittedAt ? new Date(b.submission.submittedAt).getTime() : 0;
+        return bTime - aTime;
+      });
   }, [user?.id]);
 
   return (
@@ -215,7 +275,7 @@ export function ExpertQueuePage() {
       header={
         <PageHeader
           title="Review queue"
-          description="Submissions from published, in-progress and judging challenges awaiting expert evaluation."
+          description="Prioritized submissions from published, in-progress, and judging challenges. Flagged and unreviewed submissions appear first."
           actions={
             <Button
               label="Leaderboard"
@@ -227,18 +287,19 @@ export function ExpertQueuePage() {
         />
       }
       content={
-        <LayoutContent role="main" padding={0}>
-          <VStack gap={0}>
-            <HStack gap={4} vAlign="center" padding={4} wrap="wrap">
+        <LayoutContent role="main" padding={6}>
+          <VStack gap={4}>
+            <HStack gap={4} vAlign="end" wrap="wrap">
               <SegmentedControl
-                label="Queue filter"
+                label="Queue"
                 value={queueFilter}
                 onChange={setQueueFilter}
                 size="sm"
               >
-                <SegmentedControlItem label="All" value="all" />
+                <SegmentedControlItem label="Needs review" value="needs-review" />
                 <SegmentedControlItem label="Flagged" value="flagged" />
-                <SegmentedControlItem label="Mine" value="mine" />
+                <SegmentedControlItem label="Reviewed by me" value="mine" />
+                <SegmentedControlItem label="All" value="all" />
               </SegmentedControl>
               <Selector
                 label="Submission status"
@@ -248,33 +309,45 @@ export function ExpertQueuePage() {
                 hasClear
                 placeholder="All statuses"
                 size="sm"
-                width={200}
+                width={220}
               />
             </HStack>
             <StateView
               state={state}
               onRetry={state.reload}
               emptyTitle="No submissions to review"
-              emptyDescription="There are no submissions for published, in-progress or judging challenges yet."
+              emptyDescription="There are no submissions for published, in-progress, or judging challenges yet."
               skeletonRows={8}
               render={(rows) => {
                 const filtered = filterRows(rows, queueFilter, statusFilter);
+                const needsReviewCount = rows.filter((row) => !row.myEvaluation).length;
+                const flaggedCount = rows.filter((row) => row.similarity?.flagged === true).length;
                 if (filtered.length === 0) {
                   return (
-                    <EmptyState
-                      title="No submissions match these filters"
-                      description="Try switching the queue filter or clearing the status filter."
-                      isCompact
-                    />
+                    <VStack gap={3}>
+                      <Text type="supporting" color="secondary">
+                        {needsReviewCount} need review · {flaggedCount} flagged · {rows.length} total
+                      </Text>
+                      <EmptyState
+                        title="No submissions match these filters"
+                        description={queueEmptyDescription(queueFilter, statusFilter)}
+                        isCompact
+                      />
+                    </VStack>
                   );
                 }
                 return (
-                  <DataTable<QueueRow>
-                    data={filtered}
-                    columns={COLUMNS}
-                    idKey={(row) => row.id}
-                    emptyTitle="No submissions match these filters"
-                  />
+                  <VStack gap={3}>
+                    <Text type="supporting" color="secondary">
+                      Showing {filtered.length} of {rows.length} submissions · {needsReviewCount} need review · {flaggedCount} flagged
+                    </Text>
+                    <DataTable<QueueRow>
+                      data={filtered}
+                      columns={COLUMNS}
+                      idKey={(row) => row.id}
+                      emptyTitle="No submissions match these filters"
+                    />
+                  </VStack>
                 );
               }}
             />

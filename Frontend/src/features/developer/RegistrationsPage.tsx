@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack } from "@astryxdesign/core/Stack";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -34,6 +34,15 @@ function errorMessage(err: unknown, fallback: string): string {
     ? String((err as { message: unknown }).message)
     : fallback;
 }
+
+function applicationTypeLabel(type?: string | null): string {
+  if (type === "EQUIPE") return "Team";
+  if (type === "SOLO") return "Solo";
+  return type ?? "—";
+}
+
+const WITHDRAWABLE_STATUSES = new Set(["EN_ATTENTE", "VALIDEE", "VERIFIEE"]);
+const SUBMITTABLE_STATUSES = new Set(["VALIDEE", "VERIFIEE", "GAGNANTE"]);
 
 async function loadRegistrations(backendUserId: string): Promise<RegistrationsData> {
   const [applicationsResult, challengesResult] = await Promise.allSettled([
@@ -103,15 +112,15 @@ export function RegistrationsPage() {
         header={
           <PageHeader
             title="Registrations"
-            description="Your challenge applications and their status."
+            description="Track your challenge applications and their status."
           />
         }
         content={
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so your registrations cannot be loaded. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile to load your registrations."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -123,12 +132,12 @@ export function RegistrationsPage() {
   }
 
   const pendingTitle = pending?.challengeId
-    ? state.data?.challengeTitles[pending.challengeId] ?? pending.challengeId
+    ? state.data?.challengeTitles[pending.challengeId] ?? "this challenge"
     : null;
   const pendingDescription = pending
-    ? `This will withdraw your ${pending.type === "EQUIPE" ? "team" : "solo"} application${
+    ? `This will withdraw your ${applicationTypeLabel(pending.type).toLowerCase()} application${
         pendingTitle ? ` for ${pendingTitle}` : ""
-      }. This action cannot be undone.`
+      }. You can register again later if the challenge is still open.`
     : "";
 
   return (
@@ -138,9 +147,12 @@ export function RegistrationsPage() {
       header={
         <PageHeader
           title="Registrations"
-          description="Your challenge applications and their status."
+          description="Track your challenge applications and what to do next."
           actions={
-            <Button label="Browse challenges" variant="secondary" href="/challenges" />
+            <HStack gap={2} wrap="wrap">
+              <Button label="Browse challenges" variant="secondary" href="/challenges" />
+              <Button label="New submission" variant="primary" href="/dev/submissions/new" />
+            </HStack>
           }
         />
       }
@@ -198,7 +210,7 @@ export function RegistrationsPage() {
                     header: "Type",
                     renderCell: (application) => (
                       <Text type="body" color="secondary">
-                        {application.type ?? "—"}
+                        {applicationTypeLabel(application.type)}
                       </Text>
                     ),
                   },
@@ -219,28 +231,45 @@ export function RegistrationsPage() {
                   {
                     key: "actions",
                     header: "Actions",
-                    renderCell: (application) => (
-                      <Button
-                        label="Withdraw"
-                        variant="secondary"
-                        size="sm"
-                        isDisabled={!application.id || action.isPending}
-                        onClick={() => {
-                          action.clearError();
-                          setPending(application);
-                        }}
-                      />
-                    ),
+                    renderCell: (application) => {
+                      const canWithdraw =
+                        Boolean(application.id) &&
+                        (application.statut ? WITHDRAWABLE_STATUSES.has(application.statut) : true);
+                      return (
+                        <Button
+                          label="Withdraw"
+                          variant="secondary"
+                          size="sm"
+                          isDisabled={!canWithdraw || action.isPending}
+                          onClick={() => {
+                            action.clearError();
+                            setPending(application);
+                          }}
+                        />
+                      );
+                    },
                   },
                 ];
+
+                const hasSubmittable = applications.some(
+                  (application) => Boolean(application.statut) && SUBMITTABLE_STATUSES.has(application.statut as string),
+                );
 
                 return (
                   <VStack gap={4}>
                     {data.challengesError ? (
                       <Banner
                         status="warning"
-                        title="Challenge catalog unavailable"
-                        description={`${data.challengesError} Challenge titles fall back to challenge ids.`}
+                        title="Challenge names unavailable"
+                        description="Some challenge names could not be loaded. Your applications are still shown below."
+                      />
+                    ) : null}
+                    {hasSubmittable ? (
+                      <Banner
+                        status="info"
+                        title="You can submit your work"
+                        description="At least one application is validated. Create a submission when your solution is ready."
+                        endContent={<Button label="New submission" variant="secondary" size="sm" href="/dev/submissions/new" />}
                       />
                     ) : null}
                     <DataTable
