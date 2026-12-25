@@ -153,6 +153,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onLoad: "check-sso",
       pkceMethod: "S256",
       checkLoginIframe: false,
+      // Never fall back to a full-page redirect when the silent iframe check
+      // is unavailable; keep public pages usable and let users click Sign in.
+      silentCheckSsoFallback: false,
     };
     if (KEYCLOAK_CONFIG.silentCheckSsoRedirectUri) {
       initOptions.silentCheckSsoRedirectUri = KEYCLOAK_CONFIG.silentCheckSsoRedirectUri;

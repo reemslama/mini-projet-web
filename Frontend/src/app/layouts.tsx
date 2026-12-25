@@ -72,7 +72,7 @@ function AccountActions() {
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { isAuthenticated, roles, login } = useAuth();
+  const { isAuthenticated, roles } = useAuth();
 
   return (
     <AppShell
@@ -99,9 +99,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   size="sm"
                   href={workspaceHome(roles)}
                 />
-              ) : (
-                <Button label="Sign in" variant="primary" size="sm" clickAction={() => login()} />
-              )}
+              ) : null}
               <AccountActions />
             </HStack>
           }

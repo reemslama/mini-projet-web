@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
-import { Route, Routes } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AstryxLinkProvider, PublicLayout, WorkspaceLayout } from "./layouts";
 import { RequireAuth, RequireRole } from "../core/auth/guards";
+import { useAuth } from "../core/auth/auth";
 import { LandingPage } from "../features/public/LandingPage";
 import { ChallengesPage } from "../features/public/ChallengesPage";
 import { ChallengeDetailPage } from "../features/public/ChallengeDetailPage";
@@ -30,9 +31,26 @@ function Workspace({ children }: { children: ReactNode }) {
   return <WorkspaceLayout>{children}</WorkspaceLayout>;
 }
 
+/** After login, send the user back to the guarded route they originally asked for. */
+function ReturnUrlRedirect() {
+  const { ready, isAuthenticated } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!ready || !isAuthenticated) return;
+    const params = new URLSearchParams(location.search);
+    const target = params.get("returnUrl");
+    if (target && target.startsWith("/") && !target.startsWith("//")) {
+      navigate(target, { replace: true });
+    }
+  }, [ready, isAuthenticated, location.search, navigate]);
+  return null;
+}
+
 export function App() {
   return (
     <AstryxLinkProvider>
+      <ReturnUrlRedirect />
       <Routes>
         <Route path="/" element={<Public><LandingPage /></Public>} />
         <Route path="/challenges" element={<Public><ChallengesPage /></Public>} />

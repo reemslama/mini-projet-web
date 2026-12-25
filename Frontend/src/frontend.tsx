@@ -4,7 +4,6 @@
 
 import "./index.css";
 
-import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Theme } from "@astryxdesign/core/theme";
@@ -13,16 +12,16 @@ import { AuthProvider } from "./core/auth/auth";
 import { App } from "./app/App";
 
 const elem = document.getElementById("root")!;
+// Note: no StrictMode — keycloak-js init is not idempotent across React's
+// development double-effect invocation and would loop the login callback.
 const app = (
-  <StrictMode>
-    <Theme theme={themes[defaultThemeSlug]}>
-      <AuthProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </AuthProvider>
-    </Theme>
-  </StrictMode>
+  <Theme theme={themes[defaultThemeSlug]}>
+    <AuthProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </AuthProvider>
+  </Theme>
 );
 
 type HotData = { root?: Root };
