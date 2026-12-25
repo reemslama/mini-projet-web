@@ -36,6 +36,8 @@ function stringValue(value: unknown, fallback: string): string {
 const runtime = runtimeConfig();
 const keycloakOverrides = isRecord(runtime["keycloak"]) ? runtime["keycloak"] : {};
 const silentRedirect = keycloakOverrides["silentCheckSsoRedirectUri"];
+const defaultSilentRedirect =
+  typeof window !== "undefined" ? `${window.location.origin}/silent-check-sso.html` : undefined;
 
 export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "http://localhost:8080").replace(
   /\/+$/,
@@ -51,7 +53,7 @@ export const KEYCLOAK_CONFIG: KeycloakSettings = {
   silentCheckSsoRedirectUri:
     typeof silentRedirect === "string" && silentRedirect.trim().length > 0
       ? silentRedirect
-      : undefined,
+      : defaultSilentRedirect,
 };
 
 export const ROLE_CLAIM_PATH = stringValue(runtime["roleClaimPath"], "realm_access.roles");
