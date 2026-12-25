@@ -1,12 +1,24 @@
+# Options JVM partagées : évite l'ergonomie par défaut (-Xmx = 25% de la RAM hôte)
+# SerialGC + ActiveProcessorCount réduisent aussi les threads natifs au repos.
+# Pas de MaxMetaspaceSize : le metaspace Spring (JPA/Swagger/Feign) depasse 80 Mo au demarrage.
+# Le plafond mem_limit du conteneur borne la memoire totale (heap + metaspace + natif).
+x-jvm-boot3: &jvm-boot3
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx96m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2 -Djava.awt.headless=true"
+
+x-jvm-boot4: &jvm-boot4
+  JAVA_TOOL_OPTIONS: "-Xms48m -Xmx112m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2 -Djava.awt.headless=true"
+
 services:
 
   keycloak-db:
     image: postgres:16-alpine
     container_name: arene-keycloak-db
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=50"]
+    mem_limit: 160m
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloakpass}
     volumes:
       - keycloak_db_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,15 +32,18 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     container_name: arene-keycloak
-    command: start-dev
+    command: ["start-dev", "--import-realm"]
+    mem_limit: 384m
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloakpass}
       KC_HOSTNAME: http://localhost:8180
+      # Keycloak fixe deja son GC (G1) : ne pas ajouter -XX:+UseSerialGC
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx128m -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2"
     ports:
       - "127.0.0.1:8180:8080"
     depends_on:
@@ -36,6 +51,75 @@ services:
         condition: service_healthy
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ./keycloak:/opt/keycloak/data/import:ro
+    networks:
+      - arene-network
+
+  # BROKER AMQP (communication asynchrone MS3 / MS4 / MS5)
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: arene-rabbitmq
+    hostname: rabbitmq
+    mem_limit: 240m
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-arene}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-arene}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+P 65536 +A 16"
+      RABBITMQ_IO_THREAD_POOL_SIZE: 16
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - arene-network
+
+  # MYSQL MS3 (soumissions)
+  ms3-db:
+    image: mysql:8.4
+    container_name: arene-ms3-db
+    command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=50"]
+    mem_limit: 256m
+    environment:
+      MYSQL_DATABASE: soumissions
+      MYSQL_USER: ms3user
+      MYSQL_PASSWORD: ${MS3_DB_PASSWORD:-ms3pass}
+      MYSQL_ROOT_PASSWORD: ${MS3_DB_ROOT_PASSWORD:-ms3rootpass}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - ms3_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MS3_DB_ROOT_PASSWORD:-ms3rootpass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - arene-network
+
+  # POSTGRESQL + PGVECTOR MS5 (verification, migrations Flyway V1/V2/V3)
+  ms5-db:
+    image: pgvector/pgvector:pg16
+    container_name: arene-ms5-db
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=50"]
+    mem_limit: 160m
+    environment:
+      POSTGRES_DB: ms5_verification
+      POSTGRES_USER: ms5
+      POSTGRES_PASSWORD: ${MS5_DB_PASSWORD:-ms5pass}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ms5_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ms5 -d ms5_verification"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - arene-network
 
@@ -43,15 +127,17 @@ services:
   ms4-db:
     image: mysql:8.4
     container_name: arene-ms4-db
+    command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=50"]
+    mem_limit: 256m
     environment:
       MYSQL_DATABASE: forge_evaluation
       MYSQL_USER: ms4user
-      MYSQL_PASSWORD: ${MS4_DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${MS4_DB_ROOT_PASSWORD}
+      MYSQL_PASSWORD: ${MS4_DB_PASSWORD:-ms4pass}
+      MYSQL_ROOT_PASSWORD: ${MS4_DB_ROOT_PASSWORD:-ms4rootpass}
     volumes:
       - ms4_db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MS4_DB_ROOT_PASSWORD:-ms4rootpass}"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -60,9 +146,12 @@ services:
 
   # EUREKA INSTANCE 1
   eureka1:
+    build: ./Backend/eureka-server
     image: arene-eureka-server:1.0
     container_name: arene-eureka1
     hostname: eureka1
+    mem_limit: 240m
+    environment: *jvm-boot3
     command:
       - "--server.port=8761"
       - "--eureka.instance.hostname=eureka1"
@@ -79,9 +168,12 @@ services:
 
   # EUREKA INSTANCE 2
   eureka2:
+    build: ./Backend/eureka-server
     image: arene-eureka-server:1.0
     container_name: arene-eureka2
     hostname: eureka2
+    mem_limit: 240m
+    environment: *jvm-boot3
     command:
       - "--server.port=8761"
       - "--eureka.instance.hostname=eureka2"
@@ -96,19 +188,162 @@ services:
     networks:
       - arene-network
 
+  # MS3 SOUMISSIONS INSTANCE 1
+  ms3-soumissions-1:
+    build: ./Backend/soumission
+    image: arene-ms3-soumissions:1.0
+    container_name: arene-ms3-soumissions-1
+    hostname: ms3-soumissions-1
+    mem_limit: 352m
+    environment: &ms3-env
+      <<: *jvm-boot4
+      SPRING_DATASOURCE_URL: jdbc:mysql://ms3-db:3306/soumissions?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ms3user
+      SPRING_DATASOURCE_PASSWORD: ${MS3_DB_PASSWORD:-ms3pass}
+      SPRING_DATASOURCE_DRIVER: com.mysql.cj.jdbc.Driver
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/,http://eureka2:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/arene
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+    command:
+      - "--eureka.instance.hostname=ms3-soumissions-1"
+      - "--eureka.instance.instance-id=ms3-soumissions-1"
+      - "--logging.file.name=/logs/ms3.log"
+    ports:
+      - "127.0.0.1:18083:8083"
+    depends_on:
+      ms3-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms3_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS3 SOUMISSIONS INSTANCE 2 (load balancing)
+  ms3-soumissions-2:
+    build: ./Backend/soumission
+    image: arene-ms3-soumissions:1.0
+    container_name: arene-ms3-soumissions-2
+    hostname: ms3-soumissions-2
+    mem_limit: 352m
+    environment: *ms3-env
+    command:
+      - "--eureka.instance.hostname=ms3-soumissions-2"
+      - "--eureka.instance.instance-id=ms3-soumissions-2"
+      - "--logging.file.name=/logs/ms3.log"
+    ports:
+      - "127.0.0.1:18093:8083"
+    depends_on:
+      ms3-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms3_2_logs:/logs
+    networks:
+      - arene-network
+
+  # MS5 VERIFICATION INSTANCE 1
+  ms5-verification-1:
+    build: ./Backend/ms5-verification
+    image: arene-ms5-verification:1.0
+    container_name: arene-ms5-verification-1
+    hostname: ms5-verification-1
+    mem_limit: 352m
+    environment: &ms5-env
+      <<: *jvm-boot4
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://ms5-db:5432/ms5_verification
+      DB_USER: ms5
+      DB_PASSWORD: ${MS5_DB_PASSWORD:-ms5pass}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/,http://eureka2:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+      MS5_PUBLIC_BASE_URL: http://localhost:18080
+    command:
+      - "--eureka.instance.hostname=ms5-verification-1"
+      - "--eureka.instance.instance-id=ms5-verification-1"
+      - "--logging.file.name=/logs/ms5.log"
+    ports:
+      - "127.0.0.1:18085:8085"
+    depends_on:
+      ms5-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    volumes:
+      - ms5_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS5 VERIFICATION INSTANCE 2 (load balancing)
+  ms5-verification-2:
+    build: ./Backend/ms5-verification
+    image: arene-ms5-verification:1.0
+    container_name: arene-ms5-verification-2
+    hostname: ms5-verification-2
+    mem_limit: 352m
+    environment: *ms5-env
+    command:
+      - "--eureka.instance.hostname=ms5-verification-2"
+      - "--eureka.instance.instance-id=ms5-verification-2"
+      - "--logging.file.name=/logs/ms5.log"
+    ports:
+      - "127.0.0.1:18095:8085"
+    depends_on:
+      ms5-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    volumes:
+      - ms5_2_logs:/logs
+    networks:
+      - arene-network
+
   # MS4 INSTANCE 1
   ms4-evaluation-1:
+    build: ./Backend/ms4-evaluation
     image: arene-ms4-evaluation:1.0
     container_name: arene-ms4-evaluation-1
     hostname: ms4-evaluation-1
+    mem_limit: 352m
     environment: &ms4-env
+      <<: *jvm-boot3
       SPRING_DATASOURCE_URL: jdbc:mysql://ms4-db:3306/forge_evaluation
       SPRING_DATASOURCE_USERNAME: ms4user
-      SPRING_DATASOURCE_PASSWORD: ${MS4_DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${MS4_DB_PASSWORD:-ms4pass}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: ms4app
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_MS4_PASSWORD}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
       LOGGING_FILE_NAME: /logs/ms4.log
@@ -121,6 +356,8 @@ services:
     depends_on:
       ms4-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka1:
         condition: service_started
       eureka2:
@@ -132,9 +369,11 @@ services:
 
   # MS4 INSTANCE 2
   ms4-evaluation-2:
+    build: ./Backend/ms4-evaluation
     image: arene-ms4-evaluation:1.0
     container_name: arene-ms4-evaluation-2
     hostname: ms4-evaluation-2
+    mem_limit: 352m
     environment: *ms4-env
     command:
       - "--eureka.instance.hostname=ms4-evaluation-2"
@@ -145,6 +384,8 @@ services:
     depends_on:
       ms4-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       eureka1:
         condition: service_started
       eureka2:
@@ -154,10 +395,13 @@ services:
     networks:
       - arene-network
 
-  # API GATEWAY
+  # API GATEWAY (point d'entree unique, load balancing via Eureka)
   api-gateway:
+    build: ./Backend/api-gateway
     image: arene-api-gateway:1.0
     container_name: arene-api-gateway
+    mem_limit: 240m
+    environment: *jvm-boot3
     command:
       - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
       - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=TRACE"
@@ -169,19 +413,34 @@ services:
         condition: service_started
       eureka2:
         condition: service_started
+      ms3-soumissions-1:
+        condition: service_started
+      ms3-soumissions-2:
+        condition: service_started
+      ms4-evaluation-1:
+        condition: service_started
+      ms4-evaluation-2:
+        condition: service_started
+      ms5-verification-1:
+        condition: service_started
+      ms5-verification-2:
+        condition: service_started
     volumes:
       - gateway_logs:/logs
     networks:
       - arene-network
 
-  # FRONTEND ANGULAR
+  # FRONTEND ANGULAR (appelle uniquement la Gateway via /api/ -> api-gateway:8080)
   frontend:
+    build: ./Frontend/arene
     image: arene-frontend:1.0
     container_name: arene-frontend
+    mem_limit: 64m
     ports:
       - "127.0.0.1:14200:80"
     depends_on:
-      - api-gateway
+      api-gateway:
+        condition: service_started
     volumes:
       - frontend_logs:/logs
     networks:
@@ -196,10 +455,17 @@ networks:
 volumes:
   keycloak_data:
   keycloak_db_data:
+  rabbitmq_data:
+  ms3_db_data:
+  ms5_db_data:
   ms4_db_data:
   eureka1_logs:
   eureka2_logs:
+  ms3_1_logs:
+  ms3_2_logs:
   ms4_1_logs:
   ms4_2_logs:
+  ms5_1_logs:
+  ms5_2_logs:
   gateway_logs:
   frontend_logs:

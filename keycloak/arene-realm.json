@@ -1,0 +1,46 @@
+{
+  "realm": "arene",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "DEVELOPER" },
+      { "name": "ADMIN" },
+      { "name": "EXPERT" },
+      { "name": "COMPANY" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "arene-frontend",
+      "name": "Arène Frontend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:14200/*"],
+      "webOrigins": ["http://localhost:14200"]
+    }
+  ],
+  "users": [
+    {
+      "username": "test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "test@arene.local",
+      "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
+      "firstName": "Test",
+      "lastName": "Arène",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
