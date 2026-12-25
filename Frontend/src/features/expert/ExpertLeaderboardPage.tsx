@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
+import { Link } from "@astryxdesign/core/Link";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -82,6 +83,16 @@ const SCORE_COLUMNS: TableColumn<LeaderboardEntry>[] = [
       <Text hasTabularNumbers>{entry.evaluationsCount ?? "—"}</Text>
     ),
   },
+  {
+    key: "submission",
+    header: "Submission",
+    renderCell: (entry) =>
+      entry.submissionId ? (
+        <Link href={`/expert/review/${entry.submissionId}`}>Open review</Link>
+      ) : (
+        <Text color="secondary">Unavailable</Text>
+      ),
+  },
 ];
 
 const WINNER_COLUMNS: TableColumn<Winner>[] = [
@@ -109,6 +120,16 @@ const WINNER_COLUMNS: TableColumn<Winner>[] = [
         {winner.prizeAmount !== undefined ? formatCurrency(winner.prizeAmount) : "No prize recorded"}
       </Text>
     ),
+  },
+  {
+    key: "submission",
+    header: "Submission",
+    renderCell: (winner) =>
+      winner.submissionId ? (
+        <Link href={`/expert/review/${winner.submissionId}`}>Open review</Link>
+      ) : (
+        <Text color="secondary">Unavailable</Text>
+      ),
   },
 ];
 

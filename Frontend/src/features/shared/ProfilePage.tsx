@@ -44,7 +44,9 @@ function roleLabel(role: string): string {
     ADMIN: "Admin",
     EXPERT: "Expert",
   };
-  return labels[role] ?? role.replaceAll("_", " ").toLowerCase();
+  if (labels[role]) return labels[role];
+  const normalized = role.replaceAll("_", " ").toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
 function ParticipantForm({
@@ -171,13 +173,14 @@ export function ProfilePage() {
     return (
       <Layout
         height="auto"
-        contentWidth={1440}
+        contentWidth={1200}
         header={<PageHeader title="Profile" description="Your account and participant details." />}
         content={
           <LayoutContent role="main" padding={6}>
             <EmptyState
-              title="Not signed in"
-              description="Sign in to view and edit your profile."
+              title="You’re not signed in"
+              description="Sign in to view and manage your profile."
+              actions={<Button label="Go to home" variant="secondary" href="/" />}
             />
           </LayoutContent>
         }
@@ -207,7 +210,7 @@ export function ProfilePage() {
       content={
         <LayoutContent role="main" padding={6}>
           <VStack gap={6}>
-            <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
+            <Grid columns={{ minWidth: 320, max: 2 }} gap={10}>
               <VStack gap={1}>
                 <SectionHeading
                   title="Account"
@@ -236,7 +239,7 @@ export function ProfilePage() {
             <Divider />
 
             {backendId ? (
-              <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
+              <Grid columns={{ minWidth: 320, max: 2 }} gap={10}>
                 <VStack gap={1}>
                   <SectionHeading
                     title="Profile details"

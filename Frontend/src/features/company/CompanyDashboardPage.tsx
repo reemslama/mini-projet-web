@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
@@ -387,7 +388,7 @@ export function CompanyDashboardPage() {
                     <VStack gap={4}>
                       <SectionHeading
                         title="Challenges"
-                        description="Your challenges, their status, and the next place to manage them."
+                        description="Your challenges, their status, and where to manage them."
                         actions={
                           <Button
                             label="Create challenge"
@@ -397,14 +398,22 @@ export function CompanyDashboardPage() {
                           />
                         }
                       />
-                      <DataTable
-                        data={data.challenges}
-                        columns={challengeColumns}
-                        idKey={(challenge) =>
-                          challenge.id ?? challenge.title ?? "challenge"
-                        }
-                        emptyTitle="No challenges yet"
-                      />
+                      {data.challenges.length > 0 ? (
+                        <DataTable
+                          data={data.challenges}
+                          columns={challengeColumns}
+                          idKey={(challenge) =>
+                            challenge.id ?? challenge.title ?? "challenge"
+                          }
+                          emptyTitle="No challenges yet"
+                        />
+                      ) : (
+                        <EmptyState
+                          title="No challenges yet"
+                          description="Create your first challenge to start receiving applications."
+                          actions={<Button label="Create challenge" variant="primary" href="/company/challenges/new" />}
+                        />
+                      )}
                     </VStack>
 
                     <VStack gap={4}>
@@ -420,17 +429,25 @@ export function CompanyDashboardPage() {
                           />
                         }
                       />
-                      <DataTable
-                        data={recentApplications}
-                        columns={applicationColumns}
-                        idKey={(application) =>
-                          application.id ??
-                          `${application.deposantId ?? "application"}-${
-                            application.challengeId ?? ""
-                          }`
-                        }
-                        emptyTitle="No applications yet"
-                      />
+                      {recentApplications.length > 0 ? (
+                        <DataTable
+                          data={recentApplications}
+                          columns={applicationColumns}
+                          idKey={(application) =>
+                            application.id ??
+                            `${application.deposantId ?? "application"}-${
+                              application.challengeId ?? ""
+                            }`
+                          }
+                          emptyTitle="No applications yet"
+                        />
+                      ) : (
+                        <EmptyState
+                          title="No applications yet"
+                          description="Applications will appear here when developers register for your challenges."
+                          actions={<Button label="Open monitoring" variant="secondary" href="/company/monitoring" />}
+                        />
+                      )}
                     </VStack>
                   </VStack>
                 );

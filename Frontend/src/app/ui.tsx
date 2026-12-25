@@ -88,7 +88,9 @@ export function ErrorNotice({
       title="Could not load this content"
       description={message}
       endContent={
-        onRetry ? <Button label="Retry" variant="secondary" size="sm" onClick={onRetry} /> : undefined
+        onRetry ? (
+          <Button label="Try again" variant="secondary" size="sm" clickAction={onRetry} />
+        ) : undefined
       }
     />
   );
@@ -203,6 +205,7 @@ const STATUS_VARIANTS: Record<string, "neutral" | "info" | "success" | "warning"
   RUNNING: "info",
   COMPLETED: "success",
   FAIL: "error",
+  FAILED: "error",
   PASS: "success",
   ERROR: "error",
   ACTIVE: "success",
@@ -213,6 +216,7 @@ const STATUS_VARIANTS: Record<string, "neutral" | "info" | "success" | "warning"
   REFUSEE: "error",
   EN_ATTENTE: "warning",
   GAGNANTE: "success",
+  UNKNOWN: "neutral",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -232,8 +236,9 @@ const STATUS_LABELS: Record<string, string> = {
   QUEUED: "Queued",
   RUNNING: "Running",
   COMPLETED: "Completed",
-  FAIL: "Fail",
-  PASS: "Pass",
+  FAIL: "Failed",
+  FAILED: "Failed",
+  PASS: "Passed",
   ERROR: "Error",
   ACTIVE: "Active",
   SUSPENDED: "Suspended",
@@ -243,6 +248,7 @@ const STATUS_LABELS: Record<string, string> = {
   REFUSEE: "Refused",
   EN_ATTENTE: "Pending",
   GAGNANTE: "Winner",
+  UNKNOWN: "Unknown",
 };
 
 function humanizeStatus(status: string): string {
@@ -250,7 +256,7 @@ function humanizeStatus(status: string): string {
 }
 
 export function StatusBadge({ status }: { status?: string | null }) {
-  const raw = status ?? "UNKNOWN";
+  const raw = status && status.trim() ? status.trim() : "UNKNOWN";
   return <Badge label={humanizeStatus(raw)} variant={STATUS_VARIANTS[raw] ?? "neutral"} />;
 }
 

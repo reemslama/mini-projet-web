@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useToast } from "@astryxdesign/core/Toast";
@@ -227,7 +228,8 @@ export function SubmissionNewPage() {
       header={
         <PageHeader
           title="New submission"
-          description="Create a submission from a validated challenge registration and freeze its commit."
+          description="Create a draft from a validated registration, then submit it to freeze the commit for review."
+          actions={<Button label="Back to workspace" variant="secondary" href="/dev" />}
         />
       }
       content={
@@ -302,9 +304,14 @@ export function SubmissionNewPage() {
                       <VStack gap={4}>
                         <SectionHeading
                           title="Submission details"
-                          description="Step 1 saves a draft. Step 2 confirms and freezes the commit."
+                          description="Step 1 saves a draft. Step 2 submits it and freezes the commit for verification."
                           level={2}
                         />
+                        {!created ? (
+                          <Text type="supporting" color="secondary">
+                            You can review everything before the final submit step.
+                          </Text>
+                        ) : null}
 
                         <Selector
                           label="Challenge"

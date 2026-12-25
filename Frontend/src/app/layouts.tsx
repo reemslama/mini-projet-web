@@ -14,6 +14,7 @@ import {
   SideNavItem,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
+import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -48,6 +49,7 @@ export function workspaceHome(roles: AppRole[]): string {
 function BrandHeading() {
   return (
     <TopNavHeading
+      logo={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={32} shape="rounded" />}
       heading="Arène"
       headingHref="/"
       subheading="Real challenges. Verified code."
@@ -242,8 +244,16 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
           heading={<BrandHeading />}
           startContent={
             <>
-              <TopNavItem label="Challenges" href="/challenges" />
-              <TopNavItem label="Leaderboard" href="/leaderboard" />
+              <TopNavItem
+                label="Challenges"
+                href="/challenges"
+                isSelected={pathname.startsWith("/challenges")}
+              />
+              <TopNavItem
+                label="Leaderboard"
+                href="/leaderboard"
+                isSelected={pathname === "/leaderboard"}
+              />
             </>
           }
           endContent={
@@ -262,7 +272,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
       sideNav={
         <SideNav
           collapsible
-          header={<SideNavHeading heading="Arène" headingHref={workspaceHome(roles)} />}
+          header={<SideNavHeading icon={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={28} shape="rounded" />} heading="Arène" headingHref={workspaceHome(roles)} />}
         >
           {sections.map((section) => (
             <SideNavSection key={section.title} title={section.title}>

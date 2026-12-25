@@ -34,17 +34,24 @@ type ReputationData = {
   rankings: RankingEntry[];
 };
 
+function humanizeLabel(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 const RANKING_COLUMNS: TableColumn<RankingEntry>[] = [
   {
     key: "rank",
     header: "Rank",
-    renderCell: (entry) => <Text>{entry.rank ?? "—"}</Text>,
+    renderCell: (entry) => <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>,
   },
   {
     key: "developer",
     header: "Developer",
     renderCell: (entry) => {
-      const label = entry.displayName ?? entry.developerId ?? "Unknown developer";
+      const label = entry.displayName?.trim() || "Unnamed developer";
       return entry.developerId ? (
         <Link href={`/reputation/${entry.developerId}`}>{label}</Link>
       ) : (
@@ -95,7 +102,7 @@ export function ReputationPage() {
   const state = useAsyncData<ReputationData>(
     (_signal) => {
       if (!developerId) {
-        return Promise.reject(new Error("No developer id was provided."));
+        return Promise.reject(new Error("This reputation profile could not be found."));
       }
       return Promise.all([
         reputationApi.profile(developerId),
@@ -135,7 +142,11 @@ export function ReputationPage() {
                   <VStack gap={4}>
                     <SectionHeading
                       title={displayName}
-                      description={`Updated ${formatDateTime(profile.updatedAt)}`}
+                      description={
+                        profile.updatedAt
+                          ? `Updated ${formatDateTime(profile.updatedAt)}`
+                          : "Reputation summary based on verified activity."
+                      }
                     />
                     <Grid columns={{ minWidth: 220, max: 4, repeat: "fit" }} gap={3}>
                       <Card padding={4}>
@@ -193,23 +204,32 @@ export function ReputationPage() {
                     <SectionHeading title="Badges" description="Recognition earned from real outcomes." />
                     {badges.length > 0 ? (
                       <List hasDividers density="balanced">
-                        {badges.map((badge, index) => (
-                          <ListItem
-                            key={badge.id ?? badge.code ?? index}
-                            label={badge.label ?? badge.code ?? "Badge"}
-                            description={badge.awardedAt ? "Awarded for verified performance." : undefined}
-                            endContent={
-                              <Text type="supporting" color="secondary">
-                                {formatDate(badge.awardedAt)}
-                              </Text>
-                            }
-                          />
-                        ))}
+                        {badges.map((badge, index) => {
+                          const label =
+                            badge.label?.trim() ||
+                            (badge.code ? humanizeLabel(badge.code) : "Badge");
+                          return (
+                            <ListItem
+                              key={badge.id ?? badge.code ?? index}
+                              label={label}
+                              description={
+                                badge.awardedAt ? "Awarded for verified performance." : undefined
+                              }
+                              endContent={
+                                badge.awardedAt ? (
+                                  <Text type="supporting" color="secondary">
+                                    {formatDate(badge.awardedAt)}
+                                  </Text>
+                                ) : undefined
+                              }
+                            />
+                          );
+                        })}
                       </List>
                     ) : (
                       <EmptyState
                         title="No badges yet"
-                        description="Badges will appear here when they are awarded."
+                        description="Badges will appear here when they are earned through verified work."
                         isCompact
                       />
                     )}

@@ -141,14 +141,16 @@ export function TeamsPage() {
             <Banner
               status="info"
               title="Team creation is not available yet"
-              description="You can view teams you already belong to here. Creating a team or inviting members is not available yet."
+              description="You can view teams you already belong to here. Creating a team or inviting members is not available right now."
+              endContent={<Button label="Browse challenges" variant="secondary" size="sm" href="/challenges" />}
             />
 
             <StateView
               state={state}
               onRetry={state.reload}
               emptyTitle="No teams yet"
-              emptyDescription="You are not a member of any team yet. Team creation and invitations are not available right now."
+              emptyDescription="You are not a member of any team yet. Team creation and invitations are not available right now, so there is nothing to do here for now."
+              emptyActions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
               skeletonRows={5}
               render={(teams) => {
                 if (!teams) return null;

@@ -356,9 +356,10 @@ export function DevDashboardPage() {
           <StateView
             state={state}
             onRetry={state.reload}
+            skeletonRows={6}
             emptyTitle="No developer data yet"
             emptyDescription="Register for a challenge to populate your workspace."
-            skeletonRows={6}
+            emptyActions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
             render={(dashboard) => {
               if (!dashboard) return null;
               const hasAcceptedApplication = dashboard.applications.some(
@@ -428,21 +429,22 @@ export function DevDashboardPage() {
                     <Banner
                       status="warning"
                       title="Challenge names unavailable"
-                      description={`${dashboard.challengesError} Some challenge names may be missing.`}
+                      description="Some challenge names may be missing right now. Your records are still shown below."
                     />
                   ) : null}
                   {dashboard.profileError ? (
                     <Banner
                       status="warning"
                       title="Reputation unavailable"
-                      description={dashboard.profileError}
+                      description="We could not load your reputation profile right now."
                     />
                   ) : null}
                   {dashboard.submissionsError ? (
                     <Banner
                       status="warning"
                       title="Submissions unavailable"
-                      description={dashboard.submissionsError}
+                      description="We could not load your submissions for this challenge."
+                      endContent={<Button label="Retry" variant="secondary" size="sm" onClick={state.reload} />}
                     />
                   ) : null}
 
@@ -508,12 +510,12 @@ export function DevDashboardPage() {
                       <EmptyState
                         title="No applications yet"
                         description="Register for a challenge to start building your track record."
-                        actions={
-                          <Button label="Browse challenges" variant="primary" href="/challenges" />
-                        }
+                        actions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
                       />
                     )}
                   </VStack>
+
+                  <Divider />
 
                   <VStack gap={4}>
                     <SectionHeading
@@ -521,11 +523,23 @@ export function DevDashboardPage() {
                       description={
                         dashboard.submissionsChallengeId
                           ? `Latest submissions for ${challengeLabel(dashboard.submissionsChallengeId)}.`
-                          : "Submissions appear after you register for a challenge and create one."
+                          : "Submissions appear after you register for a challenge."
                       }
-                      actions={<Button label="New submission" variant="ghost" size="sm" href="/dev/submissions/new" />}
+                      actions={<Button label="New submission" variant="secondary" size="sm" href="/dev/submissions/new" />}
                     />
-                    {dashboard.submissions.length > 0 ? (
+                    {dashboard.submissionsError ? (
+                      <EmptyState
+                        title="Could not load submissions"
+                        description="Try again to load your submissions."
+                        actions={<Button label="Retry" variant="secondary" onClick={state.reload} />}
+                      />
+                    ) : !dashboard.submissionsChallengeId ? (
+                      <EmptyState
+                        title="No submissions yet"
+                        description="Register for a challenge first. After your application is validated, you can submit your work."
+                        actions={<Button label="Browse challenges" variant="primary" href="/challenges" />}
+                      />
+                    ) : dashboard.submissions.length > 0 ? (
                       <DataTable
                         data={dashboard.submissions}
                         columns={submissionColumns}
@@ -534,32 +548,22 @@ export function DevDashboardPage() {
                       />
                     ) : (
                       <EmptyState
-                        title="No submissions to show"
-                        description={
-                          dashboard.submissionsChallengeId
-                            ? "You have no submissions for this challenge yet. Create one when your solution is ready."
-                            : "Register for a challenge first. After your registration is validated, you can create a submission."
-                        }
-                        actions={
-                          <HStack gap={2} wrap="wrap">
-                            <Button label="Browse challenges" variant="secondary" href="/challenges" />
-                            <Button label="New submission" variant="primary" href="/dev/submissions/new" />
-                          </HStack>
-                        }
+                        title="No submissions yet"
+                        description="Create a submission when your solution is ready."
+                        actions={<Button label="Create submission" variant="primary" href="/dev/submissions/new" />}
                       />
                     )}
                   </VStack>
 
+                  <Divider />
+
                   <VStack gap={4}>
-                    <SectionHeading title="Recent activity" description="Latest updates from your workspace." />
-                    {recentActivity.length === 0 ? (
-                      <EmptyState
-                        title="No recent activity yet"
-                        description="Your registrations, submissions, and reputation updates will appear here."
-                        isCompact
-                      />
-                    ) : (
-                      <List hasDividers>
+                    <SectionHeading
+                      title="Recent activity"
+                      description="Your latest registrations, submissions, and reputation updates."
+                    />
+                    {recentActivity.length > 0 ? (
+                      <List>
                         {recentActivity.map((item) => (
                           <ListItem
                             key={item.id}
@@ -573,6 +577,11 @@ export function DevDashboardPage() {
                           />
                         ))}
                       </List>
+                    ) : (
+                      <EmptyState
+                        title="No activity yet"
+                        description="Your registrations and submissions will appear here."
+                      />
                     )}
                   </VStack>
                 </VStack>

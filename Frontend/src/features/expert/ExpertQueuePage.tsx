@@ -76,7 +76,45 @@ function filterRows(
   });
 }
 
+function queueEmptyDescription(queueFilter: string, statusFilter: string | null): string {
+  if (queueFilter === "flagged" && statusFilter) {
+    return "No flagged submissions match the selected status. Clear a filter to see more submissions.";
+  }
+  if (queueFilter === "flagged") {
+    return "No submissions are currently flagged for similarity review.";
+  }
+  if (queueFilter === "mine" && statusFilter) {
+    return "You have no reviewed submissions with the selected status.";
+  }
+  if (queueFilter === "mine") {
+    return "You have not reviewed any submissions in this queue yet.";
+  }
+  if (queueFilter === "needs-review" && statusFilter) {
+    return "No submissions need your review for the selected status.";
+  }
+  if (queueFilter === "needs-review") {
+    return "Nothing needs your review right now. Check back when new submissions arrive.";
+  }
+  if (statusFilter) {
+    return "No submissions match the selected status. Clear the filter to see all queue items.";
+  }
+  return "No submissions are available for review in active challenges.";
+}
+
 const COLUMNS: TableColumn<QueueRow>[] = [
+  {
+    key: "priority",
+    header: "Priority",
+    renderCell: (row) => {
+      if (row.similarity?.flagged === true) {
+        return <Badge label="Flagged for review" variant="warning" />;
+      }
+      if (!row.myEvaluation) {
+        return <Badge label="Needs review" variant="info" />;
+      }
+      return <Badge label="Reviewed" variant="success" />;
+    },
+  },
   {
     key: "repo",
     header: "Repository",
@@ -237,7 +275,7 @@ export function ExpertQueuePage() {
       header={
         <PageHeader
           title="Review queue"
-          description="Prioritized submissions from published, in-progress, and judging challenges. Open a submission to score it against the challenge rubric."
+          description="Prioritized submissions from published, in-progress, and judging challenges. Flagged and unreviewed submissions appear first."
           actions={
             <Button
               label="Leaderboard"
@@ -292,7 +330,7 @@ export function ExpertQueuePage() {
                       </Text>
                       <EmptyState
                         title="No submissions match these filters"
-                        description="Try a different queue view or clear the status filter."
+                        description={queueEmptyDescription(queueFilter, statusFilter)}
                         isCompact
                       />
                     </VStack>

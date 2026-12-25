@@ -207,8 +207,18 @@ export function SubmissionDetailPage() {
               const submission = data.submission;
               const commitSha = submission.commitSha ?? null;
 
+              const inProgressStatuses = new Set(["SUBMITTED", "QUEUED", "RUNNING", "VERIFYING"]);
+              const isInProgress = Boolean(submission.status && inProgressStatuses.has(submission.status));
+
               return (
                 <VStack gap={6}>
+                  {isInProgress ? (
+                    <Banner
+                      status="info"
+                      title="Verification in progress"
+                      description="Your submission is being checked. Refresh status to see the latest result."
+                    />
+                  ) : null}
                   <VStack gap={4}>
                     <SectionHeading
                       title="Status"

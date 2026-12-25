@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack } from "@astryxdesign/core/Stack";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -42,6 +42,7 @@ function applicationTypeLabel(type?: string | null): string {
 }
 
 const WITHDRAWABLE_STATUSES = new Set(["EN_ATTENTE", "VALIDEE", "VERIFIEE"]);
+const SUBMITTABLE_STATUSES = new Set(["VALIDEE", "VERIFIEE", "GAGNANTE"]);
 
 async function loadRegistrations(backendUserId: string): Promise<RegistrationsData> {
   const [applicationsResult, challengesResult] = await Promise.allSettled([
@@ -136,7 +137,7 @@ export function RegistrationsPage() {
   const pendingDescription = pending
     ? `This will withdraw your ${applicationTypeLabel(pending.type).toLowerCase()} application${
         pendingTitle ? ` for ${pendingTitle}` : ""
-      }. This action cannot be undone.`
+      }. You can register again later if the challenge is still open.`
     : "";
 
   return (
@@ -146,9 +147,12 @@ export function RegistrationsPage() {
       header={
         <PageHeader
           title="Registrations"
-          description="Track your challenge applications and their status."
+          description="Track your challenge applications and what to do next."
           actions={
-            <Button label="Browse challenges" variant="secondary" href="/challenges" />
+            <HStack gap={2} wrap="wrap">
+              <Button label="Browse challenges" variant="secondary" href="/challenges" />
+              <Button label="New submission" variant="primary" href="/dev/submissions/new" />
+            </HStack>
           }
         />
       }
@@ -247,13 +251,25 @@ export function RegistrationsPage() {
                   },
                 ];
 
+                const hasSubmittable = applications.some(
+                  (application) => Boolean(application.statut) && SUBMITTABLE_STATUSES.has(application.statut as string),
+                );
+
                 return (
                   <VStack gap={4}>
                     {data.challengesError ? (
                       <Banner
                         status="warning"
-                        title="Challenge catalog unavailable"
-                        description={`${data.challengesError} Challenge titles fall back to challenge ids.`}
+                        title="Challenge names unavailable"
+                        description="Some challenge names could not be loaded. Your applications are still shown below."
+                      />
+                    ) : null}
+                    {hasSubmittable ? (
+                      <Banner
+                        status="info"
+                        title="You can submit your work"
+                        description="At least one application is validated. Create a submission when your solution is ready."
+                        endContent={<Button label="New submission" variant="secondary" size="sm" href="/dev/submissions/new" />}
                       />
                     ) : null}
                     <DataTable

@@ -114,6 +114,8 @@ function ReviewWorkspace({
     if (maxScore <= 0) return sum;
     return sum + (item.value / maxScore) * item.criterion.weight;
   }, 0);
+  const scoredCriteriaCount = parsedScores.filter((item) => item.value !== null).length;
+  const allCriteriaScored = parsedScores.length > 0 && scoredCriteriaCount === parsedScores.length;
 
   const handleSubmit = async () => {
     if (hasExistingEvaluation) return;
@@ -212,36 +214,52 @@ function ReviewWorkspace({
           description="Automated verification results for this submission."
         />
         {data.verdict ? (
-          <MetadataList columns={2}>
-            <MetadataListItem label="Result">
-              {data.verdict.result ? (
-                <StatusBadge status={data.verdict.result} />
-              ) : (
-                "No result"
-              )}
-            </MetadataListItem>
-            <MetadataListItem label="Tests passed">
-              {data.verdict.passed ?? "—"} of {data.verdict.total ?? "—"}
-            </MetadataListItem>
-            <MetadataListItem label="Tests failed">{data.verdict.failed ?? "—"}</MetadataListItem>
-            <MetadataListItem label="Coverage">
-              {data.verdict.coverage !== undefined && data.verdict.coverage !== null
-                ? String(data.verdict.coverage)
-                : "Not reported"}
-            </MetadataListItem>
-            <MetadataListItem label="Verified at">
-              {formatDateTime(data.verdict.verifiedAt)}
-            </MetadataListItem>
-            <MetadataListItem label="Logs">
-              {data.verdict.logsUrl ? (
-                <Link href={data.verdict.logsUrl} isExternalLink>
-                  Open verification logs
-                </Link>
-              ) : (
-                "No logs link"
-              )}
-            </MetadataListItem>
-          </MetadataList>
+          <VStack gap={3}>
+            {data.verdict.result === "PASS" ? (
+              <Banner
+                status="success"
+                title="Verification passed"
+                description="Automated checks passed. Use the rubric below to record your expert score."
+              />
+            ) : null}
+            {data.verdict.result === "FAIL" ? (
+              <Banner
+                status="warning"
+                title="Verification failed"
+                description="Automated checks did not pass. Review the evidence before scoring this submission."
+              />
+            ) : null}
+            <MetadataList columns={2}>
+              <MetadataListItem label="Result">
+                {data.verdict.result ? (
+                  <StatusBadge status={data.verdict.result} />
+                ) : (
+                  "No result"
+                )}
+              </MetadataListItem>
+              <MetadataListItem label="Tests passed">
+                {data.verdict.passed ?? "—"} of {data.verdict.total ?? "—"}
+              </MetadataListItem>
+              <MetadataListItem label="Tests failed">{data.verdict.failed ?? "—"}</MetadataListItem>
+              <MetadataListItem label="Coverage">
+                {data.verdict.coverage !== undefined && data.verdict.coverage !== null
+                  ? String(data.verdict.coverage)
+                  : "Not reported"}
+              </MetadataListItem>
+              <MetadataListItem label="Verified at">
+                {formatDateTime(data.verdict.verifiedAt)}
+              </MetadataListItem>
+              <MetadataListItem label="Logs">
+                {data.verdict.logsUrl ? (
+                  <Link href={data.verdict.logsUrl} isExternalLink>
+                    Open verification logs
+                  </Link>
+                ) : (
+                  "No logs link"
+                )}
+              </MetadataListItem>
+            </MetadataList>
+          </VStack>
         ) : (
           <Banner
             status="info"
@@ -326,8 +344,8 @@ function ReviewWorkspace({
             {hasExistingEvaluation && myEvaluation ? (
               <VStack gap={3}>
                 <Banner
-                  status="info"
-                  title="You already scored this submission"
+                  status="success"
+                  title="Your evaluation was submitted"
                   description={`Recorded ${formatDateTime(myEvaluation.evaluatedAt)}${
                     myEvaluation.weightedScore !== undefined
                       ? ` with a weighted score of ${myEvaluation.weightedScore.toFixed(1)} out of 100.`
@@ -347,87 +365,87 @@ function ReviewWorkspace({
                     {myEvaluation.comment ?? "No comment provided"}
                   </MetadataListItem>
                 </MetadataList>
+                <Text type="supporting" color="secondary">
+                  Scores cannot be edited after submission.
+                </Text>
               </VStack>
-            ) : null}
-            <VStack gap={4}>
-              {criteria.map((criterion, index) => {
-                const key = criterionKey(criterion, index);
-                return (
-                  <TextInput
-                    key={key}
-                    label={`${criterion.label} (0–${criterion.maxScore})`}
-                    description={`Weight: ${criterion.weight}% of the final score`}
-                    value={scores[key] ?? ""}
-                    onChange={(value) =>
-                      setScores((previous) => ({ ...previous, [key]: value }))
-                    }
-                    inputMode="decimal"
-                    placeholder={`Score out of ${criterion.maxScore}`}
-                    isDisabled={hasExistingEvaluation}
-                    width={280}
+            ) : (
+              <VStack gap={4}>
+                <VStack gap={4}>
+                  {criteria.map((criterion, index) => {
+                    const key = criterionKey(criterion, index);
+                    return (
+                      <TextInput
+                        key={key}
+                        label={`${criterion.label} (0–${criterion.maxScore})`}
+                        description={`Weight: ${criterion.weight}% of the final score. Enter a whole or decimal score within the allowed range.`}
+                        value={scores[key] ?? ""}
+                        onChange={(value) =>
+                          setScores((previous) => ({ ...previous, [key]: value }))
+                        }
+                        inputMode="decimal"
+                        placeholder={`Score out of ${criterion.maxScore}`}
+                        isRequired
+                        width={280}
+                      />
+                    );
+                  })}
+                  <VStack gap={2}>
+                    <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
+                      <Text type="label">Weighted score preview</Text>
+                      <Text type="label" hasTabularNumbers>
+                        {weightedPreview.toFixed(1)} / 100
+                      </Text>
+                    </HStack>
+                    <ProgressBar
+                      label="Weighted score preview"
+                      isLabelHidden
+                      value={Math.min(100, Math.max(0, weightedPreview))}
+                      max={100}
+                      hasValueLabel
+                    />
+                    <Text type="supporting" color="secondary">
+                      {allCriteriaScored
+                        ? "Preview uses all entered criterion scores and their weights. Submitting saves your evaluation."
+                        : `Preview uses ${scoredCriteriaCount} of ${parsedScores.length} scored criteria. Missing scores count as 0 until entered.`}
+                    </Text>
+                  </VStack>
+                  <TextArea
+                    label="Comment"
+                    value={comment}
+                    onChange={setComment}
+                    isOptional
+                    rows={3}
+                    placeholder="Share clear feedback about strengths, issues, or next steps"
                   />
-                );
-              })}
-              <VStack gap={2}>
-                <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
-                  <Text type="label">Weighted score preview</Text>
-                  <Text type="label" hasTabularNumbers>
-                    {weightedPreview.toFixed(1)} / 100
+                </VStack>
+                {validationError ? (
+                  <Banner
+                    status="error"
+                    title="Check the scores"
+                    description={validationError}
+                  />
+                ) : null}
+                {error ? (
+                  <Banner
+                    status="error"
+                    title="Could not submit evaluation"
+                    description={error}
+                  />
+                ) : null}
+                <HStack gap={3} vAlign="center" wrap="wrap">
+                  <Button
+                    label="Submit evaluation"
+                    variant="primary"
+                    isLoading={isPending}
+                    onClick={() => void handleSubmit()}
+                  />
+                  <Text type="supporting" color="secondary">
+                    Scores can’t be edited after submission.
                   </Text>
                 </HStack>
-                <ProgressBar
-                  label="Weighted score preview"
-                  isLabelHidden
-                  value={Math.min(100, Math.max(0, weightedPreview))}
-                  max={100}
-                  hasValueLabel
-                />
-                <Text type="supporting" color="secondary">
-                  This preview is calculated from the scores you entered and each criterion’s weight. Submitting saves your evaluation.
-                </Text>
               </VStack>
-              <TextArea
-                label="Comment"
-                value={comment}
-                onChange={setComment}
-                isOptional
-                rows={3}
-                isDisabled={hasExistingEvaluation}
-                placeholder="Share clear feedback about strengths, issues, or next steps"
-              />
-            </VStack>
-            {validationError ? (
-              <Banner
-                status="error"
-                title="Check the scores"
-                description={validationError}
-              />
-            ) : null}
-            {error ? (
-              <Banner
-                status="error"
-                title="Could not submit evaluation"
-                description={error}
-              />
-            ) : null}
-            <HStack gap={3} vAlign="center" wrap="wrap">
-              <Button
-                label="Submit evaluation"
-                variant="primary"
-                isLoading={isPending}
-                isDisabled={hasExistingEvaluation}
-                onClick={() => void handleSubmit()}
-              />
-              {hasExistingEvaluation ? (
-                <Text type="supporting" color="secondary">
-                  Your evaluation is already recorded for this submission.
-                </Text>
-              ) : (
-                <Text type="supporting" color="secondary">
-                  Scores can’t be edited after submission.
-                </Text>
-              )}
-            </HStack>
+            )}
           </VStack>
         ) : null}
       </VStack>
@@ -441,7 +459,7 @@ function ReviewWorkspace({
         />
         {data.evaluations.length === 0 ? (
           <Text type="supporting" color="secondary">
-            No evaluations have been recorded for this submission yet.
+            No evaluations recorded yet. Your score will appear here after you submit it.
           </Text>
         ) : (
           <List hasDividers density="balanced">
@@ -572,10 +590,13 @@ function ReviewRail({
                 variant="secondary"
                 size="sm"
                 onClick={() => setIsConfirmOpen(true)}
+                isDisabled={data.leaderboard.length === 0}
               />
             </HStack>
             <Text type="supporting" color="secondary">
-              Declaring winners records the top 3 ranked submissions for this challenge. This action cannot be undone.
+              {data.leaderboard.length === 0
+                ? "Winners can be declared after scored submissions appear on the leaderboard."
+                : "Records the top 3 ranked submissions as winners for this challenge. This action cannot be undone."}
             </Text>
           </VStack>
         ) : (

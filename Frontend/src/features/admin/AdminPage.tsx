@@ -328,8 +328,59 @@ export function AdminPage() {
         <LayoutPanel width={400} padding={6} hasDivider>
           <VStack gap={4}>
             <SectionHeading
+              title="Record summary"
+              description="Counts from the records loaded on this page."
+              level={3}
+            />
+            <List hasDividers density="balanced">
+              <ListItem
+                label="Challenges loaded"
+                endContent={
+                  <Badge
+                    label={challengesState.status === "ready" ? String(challengesState.data.content.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Users loaded"
+                endContent={
+                  <Badge
+                    label={usersState.status === "ready" ? String(usersState.data.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Applications loaded"
+                endContent={
+                  <Badge
+                    label={applicationsState.status === "ready" ? String(applicationsState.data.length) : "—"}
+                    variant="neutral"
+                  />
+                }
+              />
+              <ListItem
+                label="Rankings loaded"
+                endContent={
+                  <Badge
+                    label={
+                      rankingsState.status === "ready" && Array.isArray(rankingsState.data)
+                        ? String(rankingsState.data.length)
+                        : "—"
+                    }
+                    variant="neutral"
+                  />
+                }
+              />
+            </List>
+
+            <Divider />
+
+            <SectionHeading
               title="Challenge status counts"
-              description="Counts across the loaded challenge records."
+              description="Status breakdown for loaded challenges."
+              level={3}
             />
             <StateView
               state={challengesState}
@@ -363,7 +414,7 @@ export function AdminPage() {
               }}
             />
             <Text type="supporting" color="secondary">
-              Counts reflect the loaded challenge records only.
+              Counts reflect loaded records only, not a full platform total.
             </Text>
           </VStack>
         </LayoutPanel>

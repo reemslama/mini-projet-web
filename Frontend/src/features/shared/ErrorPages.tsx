@@ -51,10 +51,14 @@ export function ServerErrorPage() {
   return (
     <ErrorShell
       title="Something went wrong"
-      description="We couldn’t load this page right now. Try again, or return home if the problem continues."
+      description="We couldn’t load this page right now. Try again, or go back home while we sort it out."
       actions={
         <HStack gap={2} vAlign="center" wrap="wrap">
-          <Button label="Try again" variant="primary" onClick={() => window.location.reload()} />
+          <Button
+            label="Try again"
+            variant="primary"
+            clickAction={() => window.location.reload()}
+          />
           <Button label="Go to home" variant="secondary" href="/" />
         </HStack>
       }

@@ -89,11 +89,18 @@ function prizeTotal(prizes: Prize[]): string {
 function OverviewTab({ challenge }: { challenge: Challenge }) {
   return (
     <VStack gap={5}>
-      <Text type="body">{challenge.description}</Text>
+      <VStack gap={2}>
+        <Heading level={3}>Brief</Heading>
+        <Text type="body">{challenge.description}</Text>
+      </VStack>
       <MetadataList columns="multi" orientation="vertical" label={{ position: "top" }}>
-        <MetadataListItem label="Deadline">{formatDateTime(challenge.deadline)}</MetadataListItem>
+        <MetadataListItem label="Deadline">
+          <Text hasTabularNumbers>{formatDateTime(challenge.deadline)}</Text>
+        </MetadataListItem>
         {challenge.publishedAt ? (
-          <MetadataListItem label="Published">{formatDateTime(challenge.publishedAt)}</MetadataListItem>
+          <MetadataListItem label="Published">
+            <Text hasTabularNumbers>{formatDateTime(challenge.publishedAt)}</Text>
+          </MetadataListItem>
         ) : null}
       </MetadataList>
     </VStack>
@@ -133,9 +140,11 @@ function PrizesTab({ prizes }: { prizes: Prize[] }) {
 function RegistrationPanel({
   challengeId,
   challengeTitle,
+  challengeStatus,
 }: {
   challengeId: string;
   challengeTitle: string;
+  challengeStatus?: string;
 }) {
   const { isAuthenticated, user, login } = useAuth();
   const showToast = useToast();
@@ -149,13 +158,36 @@ function RegistrationPanel({
     user?.backendUserId !== undefined && user?.backendUserId !== null
       ? String(user.backendUserId)
       : undefined;
+  const isOpenForRegistration =
+    challengeStatus === "PUBLISHED" || challengeStatus === "IN_PROGRESS";
+
+  if (!isOpenForRegistration) {
+    return (
+      <VStack gap={3}>
+        <Heading level={3}>Registration</Heading>
+        <Banner
+          status="info"
+          title="Registration is not open"
+          description={
+            challengeStatus === "CLOSED"
+              ? "This challenge is closed. You can still review the brief and results context."
+              : challengeStatus === "CANCELLED"
+                ? "This challenge was cancelled."
+                : challengeStatus === "JUDGING"
+                  ? "This challenge is in judging. New registrations are closed."
+                  : "Registration opens when the challenge is published."
+          }
+        />
+      </VStack>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
       <VStack gap={3}>
         <Heading level={3}>Register for this challenge</Heading>
         <Text type="supporting" color="secondary">
-          Sign in to submit your application and track your submission.
+          Sign in to apply, then track your submission from your dashboard.
         </Text>
         <Button label="Sign in to register" variant="primary" onClick={() => login()} />
       </VStack>
@@ -164,21 +196,29 @@ function RegistrationPanel({
 
   if (!deposantId) {
     return (
-      <Banner
-        status="warning"
-        title="Account not ready for registration"
-        description="Your account is signed in, but your participant profile is not linked yet. Complete your profile setup before registering."
-      />
+      <VStack gap={3}>
+        <Heading level={3}>Register for this challenge</Heading>
+        <Banner
+          status="warning"
+          title="Account not ready for registration"
+          description="Your account is signed in, but your participant profile is not linked yet. Complete your profile setup before registering."
+        />
+        <Button label="Go to profile" variant="secondary" href="/profile" />
+      </VStack>
     );
   }
 
   if (hasApplied) {
     return (
-      <Banner
-        status="success"
-        title="Application submitted"
-        description={`Your registration for “${challengeTitle}” was sent.`}
-      />
+      <VStack gap={3}>
+        <Heading level={3}>Registration</Heading>
+        <Banner
+          status="success"
+          title="Application submitted"
+          description={`Your registration for “${challengeTitle}” was sent. You can track it from your dashboard.`}
+        />
+        <Button label="Go to my dashboard" variant="secondary" href="/dev" />
+      </VStack>
     );
   }
 
@@ -202,7 +242,7 @@ function RegistrationPanel({
       <VStack gap={1}>
         <Heading level={3}>Register for this challenge</Heading>
         <Text type="supporting" color="secondary">
-          Apply as a solo developer or as a team.
+          Apply as a solo developer or as a team. You can submit your solution after registration.
         </Text>
       </VStack>
       <Selector
@@ -222,6 +262,7 @@ function RegistrationPanel({
         label="Motivation"
         value={motivation}
         onChange={setMotivation}
+        description="A short note helps organizers understand your fit."
         placeholder="Why do you want to take on this challenge?"
         rows={4}
         isRequired
@@ -293,79 +334,107 @@ export function ChallengeDetailPage() {
             state={state}
             onRetry={state.reload}
             skeletonRows={6}
-            render={({ challenge, criteria, prizes }) => (
-              <VStack gap={6}>
-                <VStack gap={3}>
-                  <Link href="/challenges" type="supporting" color="secondary">
-                    Back to challenges
-                  </Link>
-                  <HStack gap={3} vAlign="start" hAlign="between" wrap="wrap">
-                    <VStack gap={2} maxWidth={760}>
-                      <HStack gap={2} vAlign="center" wrap="wrap">
-                        <StatusBadge status={challenge.status} />
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {`Deadline ${formatDateTime(challenge.deadline)}`}
+            render={({ challenge, criteria, prizes }) => {
+              const canRegister =
+                challenge.status === "PUBLISHED" || challenge.status === "IN_PROGRESS";
+
+              return (
+                <VStack gap={6}>
+                  <VStack gap={3}>
+                    <Link href="/challenges" type="supporting" color="secondary">
+                      Back to challenges
+                    </Link>
+                    <HStack gap={3} vAlign="start" hAlign="between" wrap="wrap">
+                      <VStack gap={2} maxWidth={760}>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <StatusBadge status={challenge.status} />
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            {`Deadline ${formatDateTime(challenge.deadline)}`}
+                          </Text>
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            {`Prize pool ${prizeTotal(prizes)}`}
+                          </Text>
+                        </HStack>
+                        <Heading level={1} textWrap="balance">
+                          {challenge.title}
+                        </Heading>
+                        <Text type="body" color="secondary" maxLines={3}>
+                          {challenge.description}
                         </Text>
-                      </HStack>
-                      <Heading level={1} textWrap="balance">
-                        {challenge.title}
-                      </Heading>
-                      <Text type="body" color="secondary" maxLines={3}>
-                        {challenge.description}
-                      </Text>
-                    </VStack>
-                  </HStack>
-                  {challenge.tags && challenge.tags.length > 0 ? (
-                    <HStack gap={1} wrap="wrap">
-                      {challenge.tags.map((tag) => (
-                        <Badge key={tag} label={tag} variant="neutral" />
-                      ))}
-                    </HStack>
-                  ) : null}
-                </VStack>
-
-                <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={6} align="start">
-                  <VStack gap={4}>
-                    <TabList value={tab} onChange={setTab} hasDivider>
-                      <Tab value="overview" label="Overview" />
-                      <Tab value="criteria" label={`Criteria (${criteria.length})`} />
-                      <Tab value="prizes" label={`Prizes (${prizes.length})`} />
-                    </TabList>
-                    {tab === "overview" ? <OverviewTab challenge={challenge} /> : null}
-                    {tab === "criteria" ? <CriteriaTab criteria={criteria} /> : null}
-                    {tab === "prizes" ? <PrizesTab prizes={prizes} /> : null}
-                  </VStack>
-
-                  <VStack gap={4}>
-                    <Card padding={5}>
-                      <VStack gap={4}>
-                        <Heading level={3}>Challenge summary</Heading>
-                        <MetadataList columns="single" orientation="vertical" label={{ position: "top" }}>
-                          <MetadataListItem label="Prize pool">
-                            <Text hasTabularNumbers>{prizeTotal(prizes)}</Text>
-                          </MetadataListItem>
-                          <MetadataListItem label="Deadline">
-                            <Text hasTabularNumbers>{formatDateTime(challenge.deadline)}</Text>
-                          </MetadataListItem>
-                          <MetadataListItem label="Acceptance criteria">
-                            <Text hasTabularNumbers>{String(criteria.length)}</Text>
-                          </MetadataListItem>
-                          <MetadataListItem label="Verification">
-                            Sandbox checks and expert scoring
-                          </MetadataListItem>
-                        </MetadataList>
                       </VStack>
-                    </Card>
-                    <Card padding={5}>
-                      <RegistrationPanel
-                        challengeId={challenge.id ?? id ?? ""}
-                        challengeTitle={challenge.title}
-                      />
-                    </Card>
+                    </HStack>
+                    {challenge.tags && challenge.tags.length > 0 ? (
+                      <HStack gap={1} wrap="wrap">
+                        {challenge.tags.map((tag) => (
+                          <Badge key={tag} label={tag} variant="neutral" />
+                        ))}
+                      </HStack>
+                    ) : null}
                   </VStack>
-                </Grid>
-              </VStack>
-            )}
+
+                  <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={6} align="start">
+                    <VStack gap={4}>
+                      <VStack gap={1}>
+                        <Heading level={2}>Challenge details</Heading>
+                        <Text type="supporting" color="secondary">
+                          Review the brief, acceptance criteria, and prize breakdown before registering.
+                        </Text>
+                      </VStack>
+                      <TabList value={tab} onChange={setTab} hasDivider>
+                        <Tab value="overview" label="Overview" />
+                        <Tab value="criteria" label={`Criteria (${criteria.length})`} />
+                        <Tab value="prizes" label={`Prizes (${prizes.length})`} />
+                      </TabList>
+                      {tab === "overview" ? <OverviewTab challenge={challenge} /> : null}
+                      {tab === "criteria" ? <CriteriaTab criteria={criteria} /> : null}
+                      {tab === "prizes" ? <PrizesTab prizes={prizes} /> : null}
+                    </VStack>
+
+                    <VStack gap={4}>
+                      <Card padding={5}>
+                        <VStack gap={4}>
+                          <VStack gap={1}>
+                            <Heading level={3}>Challenge summary</Heading>
+                            <Text type="supporting" color="secondary">
+                              Key facts for deciding whether to apply.
+                            </Text>
+                          </VStack>
+                          <MetadataList columns="single" orientation="vertical" label={{ position: "top" }}>
+                            <MetadataListItem label="Status">
+                              <StatusBadge status={challenge.status} />
+                            </MetadataListItem>
+                            <MetadataListItem label="Prize pool">
+                              <Text hasTabularNumbers>{prizeTotal(prizes)}</Text>
+                            </MetadataListItem>
+                            <MetadataListItem label="Deadline">
+                              <Text hasTabularNumbers>{formatDateTime(challenge.deadline)}</Text>
+                            </MetadataListItem>
+                            <MetadataListItem label="Acceptance criteria">
+                              <Text hasTabularNumbers>{String(criteria.length)}</Text>
+                            </MetadataListItem>
+                            <MetadataListItem label="Verification">
+                              Sandbox checks and expert scoring
+                            </MetadataListItem>
+                          </MetadataList>
+                          {!canRegister ? (
+                            <Text type="supporting" color="secondary">
+                              This challenge is not accepting new registrations right now.
+                            </Text>
+                          ) : null}
+                        </VStack>
+                      </Card>
+                      <Card padding={5}>
+                        <RegistrationPanel
+                          challengeId={challenge.id ?? id ?? ""}
+                          challengeTitle={challenge.title}
+                          challengeStatus={challenge.status}
+                        />
+                      </Card>
+                    </VStack>
+                  </Grid>
+                </VStack>
+              );
+            }}
           />
         </LayoutContent>
       }

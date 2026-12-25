@@ -70,7 +70,7 @@ const COLUMNS: TableColumn<Challenge>[] = [
   {
     key: "deadline",
     header: "Deadline",
-    renderCell: (challenge) => formatDate(challenge.deadline),
+    renderCell: (challenge) => <Text hasTabularNumbers>{formatDate(challenge.deadline)}</Text>,
   },
   {
     key: "tags",
@@ -79,11 +79,13 @@ const COLUMNS: TableColumn<Challenge>[] = [
       challenge.tags && challenge.tags.length > 0 ? (
         <HStack gap={1} wrap="wrap">
           {challenge.tags.map((tag) => (
-            <Badge key={tag} label={tag} />
+            <Badge key={tag} variant="neutral" label={tag} />
           ))}
         </HStack>
       ) : (
-        "—"
+        <Text type="supporting" color="secondary">
+          No tags
+        </Text>
       ),
   },
 ];
@@ -176,7 +178,8 @@ export function ChallengesPage() {
               <Grid columns={{ minWidth: 180, max: 4 }} gap={4}>
                 <TextInput
                   label="Filter this page"
-                  placeholder="Title or description"
+                  description="Matches title, description, or tags on the current page only."
+                  placeholder="Title, description, or tag"
                   value={search}
                   onChange={(value) => updateParams({ search: value })}
                   startIcon="search"
@@ -191,12 +194,14 @@ export function ChallengesPage() {
                 />
                 <TextInput
                   label="Tag"
+                  description="Server filter."
                   placeholder="e.g. react"
                   value={tag}
                   onChange={(value) => updateParams({ tag: value })}
                 />
                 <NumberInput
                   label="Minimum prize"
+                  description="Server filter."
                   placeholder="0"
                   value={minPrize}
                   onChange={(value) =>
@@ -207,24 +212,26 @@ export function ChallengesPage() {
                   min={0}
                 />
               </Grid>
-              <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+              <HStack gap={3} vAlign="start" hAlign="between" wrap="wrap">
                 <VStack gap={1}>
                   <Text type="supporting" color="secondary">
-                    {search.trim()
-                      ? "Title filter applies to the current page. Status, tag, and prize filters update results from the server."
-                      : "Status, tag, and prize filters update results from the server."}
+                    Status, tag, and minimum prize update results from the server. Title filter narrows only the current page.
                   </Text>
                   {activeFilterCount > 0 ? (
-                    <HStack gap={1} wrap="wrap">
+                    <HStack gap={1} vAlign="center" wrap="wrap">
                       <Text type="supporting" color="secondary" weight="semibold">
-                        Active filters:
+                        {`${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}:`}
                       </Text>
-                      {search.trim() ? <Badge label={`Title: ${search.trim()}`} variant="neutral" /> : null}
+                      {search.trim() ? <Badge label={`Page title: ${search.trim()}`} variant="neutral" /> : null}
                       {statusFilter ? <Badge label={`Status: ${STATUS_LABELS[statusFilter]}`} variant="neutral" /> : null}
                       {tag.trim() ? <Badge label={`Tag: ${tag.trim()}`} variant="neutral" /> : null}
                       {minPrize !== null ? <Badge label={`Min prize: ${minPrize}`} variant="neutral" /> : null}
                     </HStack>
-                  ) : null}
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      No active filters.
+                    </Text>
+                  )}
                 </VStack>
                 {activeFilterCount > 0 ? (
                   <Button
@@ -268,25 +275,52 @@ export function ChallengesPage() {
                   : content;
                 const totalPages = Math.max(1, data.totalPages ?? 1);
                 const totalElements = data.totalElements ?? content.length;
+                const pageLabel = `Page ${Math.min(page + 1, totalPages)} of ${totalPages}`;
 
                 return (
                   <VStack gap={4}>
                     <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        {searchQuery
-                          ? `Showing ${visible.length} of ${content.length} challenges on this page.`
-                          : `${totalElements} challenge${totalElements === 1 ? "" : "s"} found.`}
-                      </Text>
+                      <VStack gap={0}>
+                        <Text type="body" weight="semibold" hasTabularNumbers>
+                          {`${totalElements} challenge${totalElements === 1 ? "" : "s"}`}
+                        </Text>
+                        <Text type="supporting" color="secondary">
+                          {searchQuery
+                            ? `Showing ${visible.length} of ${content.length} on this page after the page-title filter.`
+                            : `${pageLabel}. Server filters determine which challenges appear.`}
+                        </Text>
+                      </VStack>
+                      {searchQuery ? (
+                        <Badge label="Page filter active" variant="neutral" />
+                      ) : null}
                     </HStack>
-                    <DataTable
-                      data={visible}
-                      columns={COLUMNS}
-                      idKey={(challenge) => challenge.id ?? challenge.title}
-                      emptyTitle="No challenges match this page filter"
-                    />
+
+                    {searchQuery && visible.length === 0 ? (
+                      <StateView
+                        state={{ status: "empty", data: null, error: null }}
+                        emptyTitle="No challenges match this page filter"
+                        emptyDescription="The current page has results, but none match your page-title filter. Clear the page filter or change server filters."
+                        emptyActions={
+                          <Button
+                            label="Clear page filter"
+                            variant="secondary"
+                            onClick={() => updateParams({ search: "" })}
+                          />
+                        }
+                        render={() => null}
+                      />
+                    ) : (
+                      <DataTable
+                        data={visible}
+                        columns={COLUMNS}
+                        idKey={(challenge) => challenge.id ?? challenge.title}
+                        emptyTitle="No challenges on this page"
+                      />
+                    )}
+
                     <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        {`Page ${Math.min(page + 1, totalPages)} of ${totalPages} · ${totalElements} challenge${totalElements === 1 ? "" : "s"}`}
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {`${pageLabel} · ${totalElements} total`}
                       </Text>
                       <HStack gap={2}>
                         <Button

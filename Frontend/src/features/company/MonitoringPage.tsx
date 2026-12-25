@@ -98,10 +98,10 @@ const TABS: { value: MonitoringTab; label: string }[] = [
 
 const EMPTY_COPY: Record<MonitoringTab, string> = {
   applications:
-    "Select a challenge to review applications and record decisions.",
+    "Choose a challenge above to review applications and record decisions.",
   submissions:
-    "Select a challenge to review submissions and their verification status.",
-  jury: "Select a challenge to review rubrics, experts, and recorded evaluations.",
+    "Choose a challenge above to review submissions and their verification status.",
+  jury: "Choose a challenge above to review rubrics, experts, and recorded evaluations.",
 };
 
 const APPLICATION_STATUS_OPTIONS: { value: ApplicationStatusFilter; label: string }[] = [
@@ -585,15 +585,8 @@ export function MonitoringPage() {
 
             {!selectedChallengeId ? (
               <EmptyState
-                title="No challenge selected"
+                title="Select a challenge"
                 description={EMPTY_COPY[activeTab]}
-                actions={
-                  <Button
-                    label="Create challenge"
-                    variant="secondary"
-                    href="/company/challenges/new"
-                  />
-                }
               />
             ) : (
               <StateView

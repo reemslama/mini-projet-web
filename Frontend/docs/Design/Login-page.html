@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — Arène (Keycloakify Preview)</title>
+  <!-- Google Fonts: Figtree (400, 500, 600, 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Tailwind CSS CDN for responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ==========================================================================
+       Arène Design System v2.0.0 — Neo Violet CSS Custom Properties
+       ========================================================================== */
+    :root {
+      /* Brand Palette */
+      --primary: #7c3aed;
+      --on-primary: #ffffff;
+      --primary-hover: #6d28d9;
+      --primary-pressed: #5b21b6;
+      --secondary: #ec4899;
+      --on-secondary: #ffffff;
+      --secondary-text: #9d174d;
+      --accent: #fbbf24;
+      --on-accent: #1e1b2e;
+
+      /* Surfaces & Text */
+      --background: #faf5ff;
+      --surface: #ffffff;
+      --surface-dim: #f5f0fa;
+      --surface-container: #f3e8ff;
+      --surface-raised: #ffffff;
+
+      --text-primary: #1e1b2e;
+      --text-secondary: #71677f;
+      --text-muted: #958ba3;
+      --border: #e9d5ff;
+      --border-subtle: #f1e8f8;
+      --outline: #a78bfa;
+
+      /* Semantic Status Colors */
+      --success: #15803d;
+      --on-success: #ffffff;
+      --warning: #b45309;
+      --error: #dc2626;
+      --error-text: #b91c1c;
+      --info: #0369a1;
+
+      /* Spacing (8px base grid) */
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+      --space-3xl: 64px;
+
+      /* Geometry & Radii */
+      --radius-sm: 2px;
+      --radius-default: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+      --radius-full: 9999px;
+
+      /* Motion */
+      --motion-fast: 150ms ease-out;
+      --motion-standard: 250ms ease-in-out;
+
+      /* Typography */
+      --font-sans: 'Figtree', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--background);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Respect reduced-motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Visible keyboard focus indicator */
+    :focus-visible {
+      outline: 2px solid var(--outline);
+      outline-offset: 2px;
+    }
+
+    /* Left Brand Panel subtle geometric grid & lavender radial wash */
+    .brand-panel {
+      background-color: var(--surface-dim);
+      background-image:
+        radial-gradient(circle at 18% 22%, rgba(124, 58, 237, 0.12) 0%, transparent 48%),
+        radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.08) 0%, transparent 42%),
+        linear-gradient(to right, rgba(167, 139, 250, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(167, 139, 250, 0.09) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      border-right: 1px solid var(--border);
+    }
+
+    /* Login Card */
+    .login-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 1px 2px 0 rgba(30, 27, 46, 0.05);
+      transition: border-color var(--motion-standard), box-shadow var(--motion-standard);
+    }
+
+    /* Buttons */
+    .btn-primary {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid transparent;
+      border-radius: var(--radius-lg);
+      padding: 11px var(--space-md);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: background-color var(--motion-fast), transform var(--motion-fast), opacity var(--motion-fast);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+    .btn-primary:active:not(:disabled) {
+      background-color: var(--primary-pressed);
+      transform: translateY(1px);
+    }
+    .btn-primary:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+
+    .btn-oauth {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      background-color: var(--surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--motion-fast), border-color var(--motion-fast);
+    }
+    .btn-oauth:hover {
+      background-color: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn-oauth:active {
+      background-color: var(--surface-dim);
+    }
+
+    /* Inputs */
+    .input-field {
+      width: 100%;
+      background-color: var(--surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+    }
+    .input-field::placeholder {
+      color: var(--text-muted);
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.35);
+    }
+    .input-field.has-error {
+      border-color: var(--error);
+    }
+    .input-field.has-error:focus {
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    }
+
+    /* Checkbox */
+    .checkbox-arene {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      border-radius: var(--radius-default);
+      cursor: pointer;
+    }
+
+    /* Amber Badge */
+    .badge-accent {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--accent);
+      color: var(--on-accent);
+      border-radius: var(--radius-full);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    /* Alerts */
+    .alert-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      line-height: 1.45;
+      transition: opacity var(--motion-standard);
+    }
+    .alert-error {
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--error-text);
+    }
+    .alert-info {
+      background-color: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: var(--info);
+    }
+
+    /* Spinner */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: var(--on-primary);
+      border-radius: var(--radius-full);
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* Demo State Pill Buttons */
+    .demo-pill {
+      padding: 5px 11px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+    }
+    .demo-pill:hover {
+      background-color: var(--surface-container);
+      color: var(--text-primary);
+    }
+    .demo-pill.active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Main Split-Screen Container -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-screen">
+
+    <!-- ================================================================
+         LEFT BRAND PANEL (Visible on Desktop lg+)
+         ================================================================ -->
+    <aside class="brand-panel hidden lg:flex lg:w-[48%] xl:w-[50%] flex-col justify-between p-12 xl:p-16">
+      <!-- Top Brand Mark -->
+      <div class="flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-lg flex items-center justify-center"
+          style="background-color: var(--primary); box-shadow: 0 1px 2px rgba(124, 58, 237, 0.25);"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 22 20 12 16 2 20 12 2"></polygon>
+          </svg>
+        </div>
+        <span class="text-2xl font-bold tracking-tight" style="color: var(--text-primary);">Arène</span>
+        <span
+          class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
+          style="background-color: var(--surface-container); color: var(--primary); border: 1px solid var(--border);"
+        >
+          v2.0.0
+        </span>
+      </div>
+
+      <!-- Center Hero Copy -->
+      <div class="max-w-lg space-y-6 my-auto py-8">
+        <div>
+          <span class="badge-accent">
+            <span class="w-2 h-2 rounded-full" style="background-color: var(--on-accent);"></span>
+            LIVE HACKATHON &bull; 48H LEFT
+          </span>
+        </div>
+        <h1 class="text-4xl xl:text-[48px] font-bold tracking-tight" style="line-height: 1.18; color: var(--text-primary);">
+          Build, ship, and compete with creators.
+        </h1>
+        <p class="text-base xl:text-lg" style="color: var(--text-secondary); line-height: 1.55;">
+          Join builders worldwide to form teams, submit production-ready prototypes, and win prizes across AI, Web, and Open Source tracks.
+        </p>
+
+        <!-- Clean Highlight Stats -->
+        <div class="grid grid-cols-3 gap-4 pt-4">
+          <div class="rounded-xl p-4 border" style="background-color: var(--surface); border-color: var(--border);">
+            <div class="text-xl font-bold" style="color: var(--text-primary);">1,400+</div>
+            <div class="text-xs mt-0.5 font-medium" style="color: var(--text-secondary);">Active Builders</div>
+          </div>
+          <div class="rounded-xl p-4 border" style="background-color: var(--surface); border-color: var(--border);">
+            <div class="text-xl font-bold" style="color: var(--primary);">$25K</div>
+            <div class="text-xs mt-0.5 font-medium" style="color: var(--text-secondary);">Prize Pool</div>
+          </div>
+          <div class="rounded-xl p-4 border" style="background-color: var(--surface); border-color: var(--border);">
+            <div class="text-xl font-bold" style="color: var(--secondary-text);">380</div>
+            <div class="text-xs mt-0.5 font-medium" style="color: var(--text-secondary);">Teams Live</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Caption -->
+      <div class="flex items-center justify-between text-xs font-medium" style="color: var(--text-muted);">
+        <span>&copy; 2026 Arène Hackathon Platform</span>
+        <span>Neo Violet Design System</span>
+      </div>
+    </aside>
+
+    <!-- ================================================================
+         RIGHT AUTH PANEL (Keycloakify login.ftl Preview)
+         ================================================================ -->
+    <main class="flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-12" style="background-color: var(--background);">
+      <!-- Top Bar: Mobile Logo + Locale Switcher -->
+      <div class="w-full max-w-[440px] mx-auto flex items-center justify-between mb-6 lg:mb-0">
+        <!-- Mobile-only brand mark -->
+        <div class="flex lg:hidden items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background-color: var(--primary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 22 20 12 16 2 20 12 2"></polygon>
+            </svg>
+          </div>
+          <span class="text-lg font-bold" style="color: var(--text-primary);">Arène</span>
+        </div>
+
+        <div class="hidden lg:block"></div>
+
+        <!-- Keycloakify Locale Switcher -->
+        <div class="relative">
+          <label for="localeSelect" class="sr-only">Language</label>
+          <select
+            id="localeSelect"
+            aria-label="Select language"
+            class="text-xs font-semibold rounded-lg px-2.5 py-1.5 border cursor-pointer"
+            style="background-color: var(--surface); border-color: var(--border); color: var(--text-secondary);"
+          >
+            <option value="en">EN &mdash; English</option>
+            <option value="fr">FR &mdash; Français</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Centered Login Card -->
+      <div class="w-full max-w-[440px] mx-auto my-auto py-4">
+        <div class="login-card p-6 sm:p-8 space-y-6">
+
+          <!-- Header -->
+          <div class="space-y-1.5">
+            <h2 id="txtHeading" class="text-[28px] font-semibold tracking-tight" style="line-height: 1.25; color: var(--text-primary);">
+              Welcome back, builder
+            </h2>
+            <p id="txtSubtitle" class="text-sm" style="color: var(--text-secondary); line-height: 1.5;">
+              Sign in to your Arène account to manage teams and submissions.
+            </p>
+          </div>
+
+          <!-- Semantic Alert Banner (Hidden by default) -->
+          <div id="alertBanner" class="hidden alert-banner" role="alert" aria-live="polite">
+            <span id="alertIcon" class="shrink-0 mt-0.5"></span>
+            <div id="alertMessage" class="flex-1 font-medium"></div>
+          </div>
+
+          <!-- Social / OAuth Buttons -->
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="githubBtn" class="btn-oauth">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+              </svg>
+              GitHub
+            </button>
+            <button type="button" id="googleBtn" class="btn-oauth">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+                <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+              </svg>
+              Google
+            </button>
+          </div>
+
+          <!-- Divider -->
+          <div class="relative flex items-center">
+            <div class="flex-1 border-t" style="border-color: var(--border-subtle);"></div>
+            <span id="txtDivider" class="px-3 text-xs font-medium" style="color: var(--text-muted);">or continue with email</span>
+            <div class="flex-1 border-t" style="border-color: var(--border-subtle);"></div>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm" class="space-y-4" novalidate>
+            <!-- Username / Email -->
+            <div class="space-y-1.5">
+              <label id="lblUsername" for="username" class="block text-sm font-medium" style="color: var(--text-primary);">
+                Username or email
+              </label>
+              <input
+                id="username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                class="input-field"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <!-- Password with Show/Hide Toggle -->
+            <div class="space-y-1.5">
+              <label id="lblPassword" for="password" class="block text-sm font-medium" style="color: var(--text-primary);">
+                Password
+              </label>
+              <div class="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  class="input-field pr-11"
+                  placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
+                />
+                <button
+                  type="button"
+                  id="togglePasswordBtn"
+                  aria-label="Show password"
+                  class="absolute inset-y-0 right-0 px-3 flex items-center justify-center rounded-r-lg transition-colors"
+                  style="color: var(--text-secondary);"
+                >
+                  <!-- Eye Icon (Show) -->
+                  <svg id="eyeIconOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <!-- Eye Off Icon (Hide) -->
+                  <svg id="eyeIconClosed" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Remember Me + Forgot Password -->
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <label for="rememberMe" class="inline-flex items-center gap-2 text-sm cursor-pointer select-none" style="color: var(--text-secondary);">
+                <input id="rememberMe" name="rememberMe" type="checkbox" class="checkbox-arene" />
+                <span id="txtRemember">Remember me</span>
+              </label>
+              <a
+                href="#forgot-password"
+                id="forgotPasswordLink"
+                class="text-sm font-medium hover:underline"
+                style="color: var(--primary);"
+              >
+                Forgot password?
+              </a>
+            </div>
+
+            <!-- Primary Submit Button -->
+            <button type="submit" id="submitBtn" class="btn-primary mt-2">
+              <span id="submitSpinner" class="spinner hidden" aria-hidden="true"></span>
+              <span id="submitLabel">Sign in</span>
+            </button>
+          </form>
+
+          <!-- Registration Footer -->
+          <div class="pt-4 border-t text-center text-sm" style="border-color: var(--border-subtle); color: var(--text-secondary);">
+            <span id="txtNewTo">New to Arène?</span>
+            <a href="#register" id="registerLink" class="font-semibold hover:underline ml-1" style="color: var(--primary);">
+              Create an account
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Demo State Bar -->
+      <div class="w-full max-w-[440px] mx-auto pt-4">
+        <div
+          class="flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-xl border"
+          style="background-color: var(--surface-dim); border-color: var(--border);"
+        >
+          <span class="text-[11px] font-semibold uppercase tracking-wider mr-1" style="color: var(--text-muted);">
+            Preview state:
+          </span>
+          <button type="button" class="demo-pill active" data-state="default">Default</button>
+          <button type="button" class="demo-pill" data-state="error">Error</button>
+          <button type="button" class="demo-pill" data-state="info">Reset Info</button>
+          <button type="button" class="demo-pill" data-state="loading">Loading</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-sm font-medium"
+    style="background-color: var(--text-primary); color: #ffffff;"
+    role="status"
+    aria-live="polite"
+  >
+    <span id="toastIcon" class="flex items-center"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Translations (EN / FR) matching Keycloakify locale switcher
+    // =========================================================================
+    const translations = {
+      en: {
+        heading: 'Welcome back, builder',
+        subtitle: 'Sign in to your Arène account to manage teams and submissions.',
+        divider: 'or continue with email',
+        lblUsername: 'Username or email',
+        lblPassword: 'Password',
+        remember: 'Remember me',
+        forgot: 'Forgot password?',
+        submit: 'Sign in',
+        submitting: 'Signing in...',
+        newTo: 'New to Arène?',
+        register: 'Create an account',
+        errEmpty: 'Please enter both your username/email and password.',
+        errInvalid: 'Invalid username or password. Please check your credentials and try again.',
+        infoReset: 'We sent a password reset link to your email address. Check your inbox.'
+      },
+      fr: {
+        heading: 'Bon retour, builder',
+        subtitle: 'Connectez-vous à votre compte Arène pour gérer vos équipes et projets.',
+        divider: 'ou continuer avec e-mail',
+        lblUsername: 'Nom d’utilisateur ou e-mail',
+        lblPassword: 'Mot de passe',
+        remember: 'Se souvenir de moi',
+        forgot: 'Mot de passe oublié ?',
+        submit: 'Se connecter',
+        submitting: 'Connexion...',
+        newTo: 'Nouveau sur Arène ?',
+        register: 'Créer un compte',
+        errEmpty: 'Veuillez saisir votre nom d’utilisateur/e-mail et votre mot de passe.',
+        errInvalid: 'Identifiants invalides. Veuillez vérifier votre saisie et réessayer.',
+        infoReset: 'Un lien de réinitialisation a été envoyé à votre adresse e-mail.'
+      }
+    };
+
+    let currentLang = 'en';
+    let isLoading = false;
+
+    // Elements
+    const alertBanner = document.getElementById('alertBanner');
+    const alertIcon = document.getElementById('alertIcon');
+    const alertMessage = document.getElementById('alertMessage');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitSpinner = document.getElementById('submitSpinner');
+    const submitLabel = document.getElementById('submitLabel');
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const eyeIconOpen = document.getElementById('eyeIconOpen');
+    const eyeIconClosed = document.getElementById('eyeIconClosed');
+    const localeSelect = document.getElementById('localeSelect');
+    const toast = document.getElementById('toast');
+    const toastIcon = document.getElementById('toastIcon');
+    const toastText = document.getElementById('toastText');
+
+    let toastTimer;
+    function showToast(msg, type = 'success') {
+      toastText.textContent = msg;
+      toastIcon.innerHTML = type === 'success'
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function setAlert(type, message) {
+      if (!type) {
+        alertBanner.classList.add('hidden');
+        alertBanner.classList.remove('alert-error', 'alert-info');
+        usernameInput.classList.remove('has-error');
+        passwordInput.classList.remove('has-error');
+        return;
+      }
+      alertBanner.classList.remove('hidden', 'alert-error', 'alert-info');
+      if (type === 'error') {
+        alertBanner.classList.add('alert-error');
+        alertIcon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      } else {
+        alertBanner.classList.add('alert-info');
+        alertIcon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+      }
+      alertMessage.textContent = message;
+    }
+
+    function setLoading(loading) {
+      isLoading = loading;
+      submitBtn.disabled = loading;
+      submitSpinner.classList.toggle('hidden', !loading);
+      submitLabel.textContent = loading
+        ? translations[currentLang].submitting
+        : translations[currentLang].submit;
+    }
+
+    function applyDemoState(state) {
+      document.querySelectorAll('.demo-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.state === state);
+      });
+      const t = translations[currentLang];
+      if (state === 'default') {
+        setLoading(false);
+        setAlert(null);
+      } else if (state === 'error') {
+        setLoading(false);
+        setAlert('error', t.errInvalid);
+        usernameInput.classList.add('has-error');
+        passwordInput.classList.add('has-error');
+      } else if (state === 'info') {
+        setLoading(false);
+        setAlert('info', t.infoReset);
+        usernameInput.classList.remove('has-error');
+        passwordInput.classList.remove('has-error');
+      } else if (state === 'loading') {
+        setAlert(null);
+        setLoading(true);
+      }
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      const t = translations[lang];
+      document.documentElement.lang = lang;
+      document.getElementById('txtHeading').textContent = t.heading;
+      document.getElementById('txtSubtitle').textContent = t.subtitle;
+      document.getElementById('txtDivider').textContent = t.divider;
+      document.getElementById('lblUsername').textContent = t.lblUsername;
+      document.getElementById('lblPassword').textContent = t.lblPassword;
+      document.getElementById('txtRemember').textContent = t.remember;
+      document.getElementById('forgotPasswordLink').textContent = t.forgot;
+      document.getElementById('txtNewTo').textContent = t.newTo;
+      document.getElementById('registerLink').textContent = t.register;
+      submitLabel.textContent = isLoading ? t.submitting : t.submit;
+    }
+
+    // Password visibility toggle
+    togglePasswordBtn.addEventListener('click', () => {
+      const isPassword = passwordInput.type === 'password';
+      passwordInput.type = isPassword ? 'text' : 'password';
+      eyeIconOpen.classList.toggle('hidden', isPassword);
+      eyeIconClosed.classList.toggle('hidden', !isPassword);
+      togglePasswordBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+    });
+
+    // Locale switcher
+    localeSelect.addEventListener('change', (e) => {
+      applyLanguage(e.target.value);
+      showToast(`Switched language to ${e.target.value.toUpperCase()}`, 'info');
+    });
+
+    // Demo state toolbar buttons
+    document.querySelectorAll('.demo-pill').forEach(btn => {
+      btn.addEventListener('click', () => applyDemoState(btn.dataset.state));
+    });
+
+    // OAuth demo buttons
+    document.getElementById('githubBtn').addEventListener('click', () => {
+      showToast('Redirecting to GitHub OAuth...', 'info');
+    });
+    document.getElementById('googleBtn').addEventListener('click', () => {
+      showToast('Redirecting to Google OAuth...', 'info');
+    });
+
+    // Forgot password link
+    document.getElementById('forgotPasswordLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      applyDemoState('info');
+    });
+
+    // Register link
+    document.getElementById('registerLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('Navigating to registration page...', 'info');
+    });
+
+    // Form submission simulation
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = translations[currentLang];
+      const user = usernameInput.value.trim();
+      const pass = passwordInput.value;
+
+      if (!user || !pass) {
+        applyDemoState('error');
+        setAlert('error', t.errEmpty);
+        if (!user) usernameInput.classList.add('has-error');
+        if (!pass) passwordInput.classList.add('has-error');
+        return;
+      }
+
+      setAlert(null);
+      setLoading(true);
+      setTimeout(() => {
+        setLoading(false);
+        document.querySelectorAll('.demo-pill').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.state === 'default');
+        });
+        showToast(`Signed in as ${user}!`, 'success');
+      }, 1100);
+    });
+  </script>
+</body>
+</html>

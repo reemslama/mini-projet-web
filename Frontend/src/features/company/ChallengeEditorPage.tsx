@@ -383,15 +383,23 @@ function ChallengeEditorForm({
             <VStack gap={5}>
               <HStack wrap="wrap" gap={3} vAlign="center">
                 <StackItem size="fill">
-                  <Heading level={1}>
-                    {challengeId ? "Edit challenge" : "New challenge"}
-                  </Heading>
+                  <VStack gap={1}>
+                    <Heading level={1}>
+                      {challengeId ? "Edit challenge" : "New challenge"}
+                    </Heading>
+                    <Text type="supporting" color="secondary">
+                      Save a draft anytime. Publishing makes the challenge visible to developers.
+                    </Text>
+                  </VStack>
                 </StackItem>
-                <Button
-                  label="Cancel"
-                  variant="ghost"
-                  onClick={() => navigate("/company")}
-                />
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  {initial.challenge?.status ? <StatusBadge status={initial.challenge.status} /> : null}
+                  <Button
+                    label="Cancel"
+                    variant="ghost"
+                    onClick={() => navigate("/company")}
+                  />
+                </HStack>
               </HStack>
               <Stepper
                 activeStep={step}
