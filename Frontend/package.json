@@ -13,6 +13,7 @@
     "@astryxdesign/cli": "^0.7.35",
     "@astryxdesign/core": "^0.7.35",
     "@astryxdesign/theme-neutral": "^0.7.35",
+    "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "^0.19.2",
     "bun-plugin-tailwind": "^0.1.2",
     "keycloak-js": "^26.2.5",
@@ -24,9 +25,10 @@
   "devDependencies": {
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "typescript": "^6.0.0"
   },
   "peerDependencies": {
-    "typescript": "^7"
+    "typescript": "^6"
   }
 }

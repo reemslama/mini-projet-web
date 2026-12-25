@@ -1,125 +1,297 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Stack } from "@astryxdesign/core/Stack";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
+import { Link } from "@astryxdesign/core/Link";
 import { Badge } from "@astryxdesign/core/Badge";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { challengesApi, type Challenge, type ChallengeStatus } from "../../api-clients/ms1-challenges";
-import { PageHeader, Empty, Loading, ErrorState, formatDate, formatMoney } from "../../app/ui";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import {
+  challengesApi,
+  type Challenge,
+  type ChallengeStatus,
+} from "../../api-clients/ms1-challenges";
+import { useAsyncData } from "../../app/view-state";
+import {
+  DataTable,
+  PageHeader,
+  StateView,
+  StatusBadge,
+  formatDate,
+} from "../../app/ui";
 
-const statuses: Array<{ label: string; value: "" | ChallengeStatus }> = [
-  { label: "All statuses", value: "" },
-  { label: "Published", value: "PUBLISHED" },
-  { label: "Draft", value: "DRAFT" },
-  { label: "Closed", value: "CLOSED" },
+const PAGE_SIZE = 10;
+
+const STATUS_VALUES: ChallengeStatus[] = [
+  "DRAFT",
+  "PUBLISHED",
+  "IN_PROGRESS",
+  "JUDGING",
+  "CLOSED",
+  "CANCELLED",
 ];
 
-function statusVariant(status?: string) {
-  if (status === "PUBLISHED") return "success" as const;
-  if (status === "CLOSED") return "neutral" as const;
-  if (status === "DRAFT") return "warning" as const;
-  return "info" as const;
-}
+const STATUS_OPTIONS = STATUS_VALUES.map((status) => ({
+  value: status,
+  label: status.replace("_", " "),
+}));
+
+const COLUMNS: TableColumn<Challenge>[] = [
+  {
+    key: "title",
+    header: "Challenge",
+    renderCell: (challenge) =>
+      challenge.id ? (
+        <Link href={`/challenges/${challenge.id}`}>{challenge.title}</Link>
+      ) : (
+        challenge.title
+      ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    renderCell: (challenge) => <StatusBadge status={challenge.status} />,
+  },
+  {
+    key: "deadline",
+    header: "Deadline",
+    renderCell: (challenge) => formatDate(challenge.deadline),
+  },
+  {
+    key: "tags",
+    header: "Tags",
+    renderCell: (challenge) =>
+      challenge.tags && challenge.tags.length > 0 ? (
+        <HStack gap={1} wrap="wrap">
+          {challenge.tags.map((tag) => (
+            <Badge key={tag} label={tag} />
+          ))}
+        </HStack>
+      ) : (
+        "—"
+      ),
+  },
+];
 
 export function ChallengesPage() {
-  const navigate = useNavigate();
-  const [items, setItems] = useState<Challenge[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [tag, setTag] = useState("");
-  const [status, setStatus] = useState<"" | ChallengeStatus>("");
-  const [minPrize, setMinPrize] = useState("");
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const load = async (p = page) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await challengesApi.list({
-        tag: tag || undefined,
-        status: status || undefined,
-        minPrize: minPrize ? Number(minPrize) : undefined,
-        page: p,
-        size: 12,
-      });
-      setItems(res.content);
-      setTotalPages(res.totalPages);
-      setPage(res.number);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load challenges.");
-    } finally {
-      setLoading(false);
-    }
+  const search = searchParams.get("search") ?? "";
+  const status = searchParams.get("status") ?? "";
+  const tag = searchParams.get("tag") ?? "";
+  const minPrizeRaw = searchParams.get("minPrize") ?? "";
+  const minPrize =
+    minPrizeRaw.trim() !== "" && !Number.isNaN(Number(minPrizeRaw))
+      ? Number(minPrizeRaw)
+      : null;
+  const pageParam = Number(searchParams.get("page") ?? "0");
+  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 0;
+  const statusFilter = STATUS_VALUES.includes(status as ChallengeStatus)
+    ? (status as ChallengeStatus)
+    : undefined;
+
+  const state = useAsyncData(
+    () =>
+      challengesApi.list({
+        tag: tag.trim() || undefined,
+        status: statusFilter,
+        minPrize: minPrize ?? undefined,
+        page,
+        size: PAGE_SIZE,
+      }),
+    [tag, statusFilter, minPrize, page],
+  );
+
+  const activeFilterCount =
+    (search.trim() ? 1 : 0) +
+    (status ? 1 : 0) +
+    (tag.trim() ? 1 : 0) +
+    (minPrize !== null ? 1 : 0);
+
+  const updateParams = (
+    updates: Record<string, string | null>,
+    resetPage = true,
+  ) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(updates)) {
+          if (value === null || value === "") {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
+        }
+        if (resetPage) {
+          next.delete("page");
+        }
+        return next;
+      },
+      { replace: true },
+    );
   };
 
-  useEffect(() => { void load(0); }, []);
+  const clearFilters = () => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+  };
+
+  const searchQuery = useMemo(() => search.trim().toLowerCase(), [search]);
 
   return (
-    <Stack gap={6}>
-      <PageHeader title="Challenges" subtitle="Browse active challenges and find one worth shipping for." />
-
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Grid columns={{ minWidth: 220, max: 4 }} gap={3}>
-            <TextInput label="Tag" value={tag} onChange={(v) => setTag(v)} placeholder="e.g. ai" />
-            <TextInput label="Min prize (EUR)" value={minPrize} onChange={(v) => setMinPrize(v)} placeholder="1000" type="text" />
-            <Stack gap={1}>
-              <Text type="label">Status</Text>
-              <Stack gap={1} align="center" wrap="wrap">
-                {statuses.map((s) => (
-                  <Button key={s.label} label={s.label} size="sm" variant={status === s.value ? "primary" : "ghost"} onClick={() => setStatus(s.value)} />
-                ))}
-              </Stack>
-            </Stack>
-            <Stack gap={1} justify="end">
-              <Button label="Apply filters" variant="secondary" onClick={() => void load(0)} />
-            </Stack>
-          </Grid>
-        </Stack>
-      </Card>
-
-      {loading ? <Loading label="Loading challenges…" /> : null}
-      {error ? <ErrorState message={error} onRetry={() => void load(page)} /> : null}
-      {!loading && !error && items.length === 0 ? (
-        <Empty title="No challenges found" message="Try different filters or check back later." actionLabel="Clear filters" onAction={() => { setTag(""); setStatus(""); setMinPrize(""); void challengesApi.list({ page: 0, size: 12 }).then(r => { setItems(r.content); setTotalPages(r.totalPages); setPage(r.number); }).catch(() => {}); }} />
-      ) : null}
-
-      {!loading && !error && items.length > 0 ? (
-        <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
-          {items.map((c) => (
-            <Card key={c.id} padding={4}>
-              <Stack gap={3}>
-                <Stack gap={2} align="center" justify="between" wrap="wrap">
-                  <Badge label={c.status ?? "UNKNOWN"} variant={statusVariant(c.status)} />
-                  {c.prizeAmount != null ? <Text type="label" color="secondary">{formatMoney(c.prizeAmount, c.currency ?? "EUR")}</Text> : null}
-                </Stack>
-                <Heading level={4}>{c.title ?? "Untitled challenge"}</Heading>
-                <Text type="body" color="secondary" maxLines={3}>{c.description ?? "No description provided."}</Text>
-                <Stack gap={2} align="center" wrap="wrap">
-                  {(c.tags ?? []).slice(0, 3).map((t) => <Badge key={t} label={t} variant="neutral" />)}
-                </Stack>
-                <Stack gap={2} align="center" justify="between" wrap="wrap">
-                  <Text type="supporting" color="secondary">Deadline {formatDate(c.deadline)}</Text>
-                  <Button label="View" variant="secondary" size="sm" onClick={() => navigate(`/challenges/${c.id}`)} />
-                </Stack>
-              </Stack>
+    <Layout
+      height="fill"
+      contentWidth={1200}
+      header={
+        <PageHeader
+          title="Challenges"
+          description="Browse hackathons and bounties from the Arène catalogue."
+          actions={
+            <Button
+              label="Create a challenge"
+              variant="secondary"
+              href="/company/challenges/new"
+            />
+          }
+        />
+      }
+      content={
+        <LayoutContent role="main" padding={6}>
+          <VStack gap={6}>
+            <Card padding={4}>
+              <Grid columns={{ minWidth: 180, max: 4 }} gap={4}>
+                <TextInput
+                  label="Search"
+                  placeholder="Search this page…"
+                  value={search}
+                  onChange={(value) => updateParams({ search: value })}
+                  startIcon="search"
+                />
+                <Selector
+                  label="Status"
+                  placeholder="All statuses"
+                  value={status || null}
+                  onChange={(value) => updateParams({ status: value ?? "" })}
+                  options={STATUS_OPTIONS}
+                  hasClear
+                />
+                <TextInput
+                  label="Tag"
+                  placeholder="e.g. react"
+                  value={tag}
+                  onChange={(value) => updateParams({ tag: value })}
+                />
+                <NumberInput
+                  label="Minimum prize"
+                  placeholder="0"
+                  value={minPrize}
+                  onChange={(value) =>
+                    updateParams({
+                      minPrize: typeof value === "number" ? String(value) : "",
+                    })
+                  }
+                  min={0}
+                />
+              </Grid>
             </Card>
-          ))}
-        </Grid>
-      ) : null}
 
-      {totalPages > 1 ? (
-        <Stack gap={2} align="center" justify="center">
-          <Button label="Previous" variant="ghost" size="sm" isDisabled={page <= 0} onClick={() => void load(page - 1)} />
-          <Text type="supporting" color="secondary">Page {page + 1} of {totalPages}</Text>
-          <Button label="Next" variant="ghost" size="sm" isDisabled={page >= totalPages - 1} onClick={() => void load(page + 1)} />
-        </Stack>
-      ) : null}
-    </Stack>
+            {activeFilterCount > 0 ? (
+              <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                <Text type="supporting" color="secondary">
+                  {`${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} active`}
+                </Text>
+                <Button
+                  label="Clear filters"
+                  variant="secondary"
+                  size="sm"
+                  onClick={clearFilters}
+                />
+              </HStack>
+            ) : null}
+
+            <StateView
+              state={state}
+              onRetry={state.reload}
+              emptyTitle="No challenges match these filters"
+              emptyDescription="Try a different status, tag or minimum prize, or clear the filters."
+              emptyActions={
+                activeFilterCount > 0 ? (
+                  <Button
+                    label="Clear filters"
+                    variant="secondary"
+                    onClick={clearFilters}
+                  />
+                ) : undefined
+              }
+              skeletonRows={6}
+              render={(data) => {
+                const visible = searchQuery
+                  ? data.content.filter((challenge) => {
+                      const haystack = [
+                        challenge.title,
+                        challenge.description,
+                        ...(challenge.tags ?? []),
+                      ]
+                        .join(" ")
+                        .toLowerCase();
+                      return haystack.includes(searchQuery);
+                    })
+                  : data.content;
+                const totalPages = Math.max(1, data.totalPages);
+
+                return (
+                  <VStack gap={4}>
+                    {searchQuery ? (
+                      <Text type="supporting" color="secondary">
+                        {`Search is applied to the current page: ${visible.length} of ${data.content.length} shown.`}
+                      </Text>
+                    ) : null}
+                    <DataTable
+                      data={visible}
+                      columns={COLUMNS}
+                      idKey={(challenge) => challenge.id ?? challenge.title}
+                      emptyTitle="No challenges match the search on this page"
+                    />
+                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                      <Text type="supporting" color="secondary">
+                        {`Page ${Math.min(page + 1, totalPages)} of ${totalPages} · ${data.totalElements} challenge${data.totalElements === 1 ? "" : "s"}`}
+                      </Text>
+                      <HStack gap={2}>
+                        <Button
+                          label="Previous"
+                          variant="secondary"
+                          size="sm"
+                          isDisabled={page <= 0}
+                          onClick={() =>
+                            updateParams(
+                              { page: page > 1 ? String(page - 1) : null },
+                              false,
+                            )
+                          }
+                        />
+                        <Button
+                          label="Next"
+                          variant="secondary"
+                          size="sm"
+                          isDisabled={page + 1 >= data.totalPages}
+                          onClick={() =>
+                            updateParams({ page: String(page + 1) }, false)
+                          }
+                        />
+                      </HStack>
+                    </HStack>
+                  </VStack>
+                );
+              }}
+            />
+          </VStack>
+        </LayoutContent>
+      }
+    />
   );
 }

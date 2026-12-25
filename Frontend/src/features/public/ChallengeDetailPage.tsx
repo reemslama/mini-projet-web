@@ -1,153 +1,353 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { Stack } from "@astryxdesign/core/Stack";
+import { useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Card } from "@astryxdesign/core/Card";
+import { Section } from "@astryxdesign/core/Section";
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Divider } from "@astryxdesign/core/Divider";
+import { Banner } from "@astryxdesign/core/Banner";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { TabList, Tab } from "@astryxdesign/core/TabList";
-import { challengesApi, type Challenge, type AcceptanceCriterion, type Prize } from "../../api-clients/ms1-challenges";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { useToast } from "@astryxdesign/core/Toast";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import {
+  challengesApi,
+  type AcceptanceCriterion,
+  type Challenge,
+  type Prize,
+} from "../../api-clients/ms1-challenges";
 import { participantsApi } from "../../api-clients/ms2-participants";
 import { useAuth } from "../../core/auth/auth";
-import { Loading, ErrorState, formatDate, formatMoney } from "../../app/ui";
+import { useAction, useAsyncData } from "../../app/view-state";
+import {
+  ConfirmAction,
+  DataTable,
+  SectionHeading,
+  StateView,
+  StatusBadge,
+  formatCurrency,
+  formatDateTime,
+} from "../../app/ui";
 
-export function ChallengeDetailPage() {
-  const { id = "" } = useParams();
-  const navigate = useNavigate();
-  const { isAuthenticated, user, login, hasRole } = useAuth();
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [criteria, setCriteria] = useState<AcceptanceCriterion[]>([]);
-  const [prizes, setPrizes] = useState<Prize[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<string>("overview");
-  const [applying, setApplying] = useState(false);
-  const [applied, setApplied] = useState(false);
-  const [applyError, setApplyError] = useState<string | null>(null);
+type ChallengeDetailData = {
+  challenge: Challenge;
+  criteria: AcceptanceCriterion[];
+  prizes: Prize[];
+};
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [c, cr, pr] = await Promise.all([
-        challengesApi.get(id),
-        challengesApi.criteria(id).catch(() => []),
-        challengesApi.prizes(id).catch(() => []),
-      ]);
-      setChallenge(c);
-      setCriteria(cr ?? []);
-      setPrizes(pr ?? []);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load challenge.");
-    } finally {
-      setLoading(false);
+const CRITERIA_COLUMNS: TableColumn<AcceptanceCriterion>[] = [
+  {
+    key: "description",
+    header: "Criterion",
+    renderCell: (criterion) => criterion.description,
+  },
+  {
+    key: "weight",
+    header: "Weight",
+    align: "end",
+    renderCell: (criterion) => (
+      <Text hasTabularNumbers>{String(criterion.weight)}</Text>
+    ),
+  },
+  {
+    key: "testCommand",
+    header: "Test command",
+    renderCell: (criterion) =>
+      criterion.testCommand ? (
+        <Text type="code">{criterion.testCommand}</Text>
+      ) : (
+        "—"
+      ),
+  },
+];
+
+const PRIZE_COLUMNS: TableColumn<Prize>[] = [
+  {
+    key: "rank",
+    header: "Rank",
+    renderCell: (prize) => <Text hasTabularNumbers>{prize.rank}</Text>,
+  },
+  {
+    key: "amount",
+    header: "Amount",
+    align: "end",
+    renderCell: (prize) => (
+      <Text hasTabularNumbers>{formatCurrency(prize.amount, prize.currency)}</Text>
+    ),
+  },
+  {
+    key: "currency",
+    header: "Currency",
+    renderCell: (prize) => prize.currency,
+  },
+];
+
+const TABS = ["overview", "criteria", "prizes"] as const;
+
+function OverviewTab({ challenge }: { challenge: Challenge }) {
+  return (
+    <VStack gap={5}>
+      <Text type="body">{challenge.description}</Text>
+      <MetadataList columns="multi" orientation="vertical" label={{ position: "top" }}>
+        <MetadataListItem label="Deadline">
+          {formatDateTime(challenge.deadline)}
+        </MetadataListItem>
+        <MetadataListItem label="Enterprise ID">
+          <Text type="code">{challenge.enterpriseId}</Text>
+        </MetadataListItem>
+        <MetadataListItem label="Created">
+          {formatDateTime(challenge.createdAt)}
+        </MetadataListItem>
+        <MetadataListItem label="Published">
+          {formatDateTime(challenge.publishedAt)}
+        </MetadataListItem>
+      </MetadataList>
+    </VStack>
+  );
+}
+
+function CriteriaTab({ criteria }: { criteria: AcceptanceCriterion[] }) {
+  if (criteria.length === 0) {
+    return (
+      <EmptyState
+        title="No acceptance criteria defined"
+        description="The organiser has not published acceptance criteria for this challenge yet."
+      />
+    );
+  }
+  return <DataTable data={criteria} columns={CRITERIA_COLUMNS} idKey="id" />;
+}
+
+function PrizesTab({ prizes }: { prizes: Prize[] }) {
+  if (prizes.length === 0) {
+    return (
+      <EmptyState
+        title="No prizes announced"
+        description="No prize tiers have been configured for this challenge."
+      />
+    );
+  }
+  return (
+    <DataTable
+      data={prizes}
+      columns={PRIZE_COLUMNS}
+      idKey={(prize) => `${prize.rank}-${prize.currency}-${prize.amount}`}
+    />
+  );
+}
+
+function RegistrationPanel({
+  challengeId,
+  challengeTitle,
+}: {
+  challengeId: string;
+  challengeTitle: string;
+}) {
+  const { isAuthenticated, user } = useAuth();
+  const showToast = useToast();
+  const [type, setType] = useState<"SOLO" | "EQUIPE">("SOLO");
+  const [motivation, setMotivation] = useState("");
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [hasApplied, setHasApplied] = useState(false);
+  const { isPending, error, run, clearError } = useAction();
+
+  const deposantId =
+    user?.backendUserId !== undefined && user?.backendUserId !== null
+      ? String(user.backendUserId)
+      : undefined;
+
+  if (!isAuthenticated || !deposantId) {
+    return (
+      <Banner
+        status="warning"
+        title="Identity not linked to a participant record"
+        description={
+          isAuthenticated
+            ? "Your account is signed in, but it is not linked to an MS2 participant record yet. Registration requires a backend participant id."
+            : "Sign in with an account linked to an MS2 participant record to register for this challenge."
+        }
+      />
+    );
+  }
+
+  if (hasApplied) {
+    return (
+      <Banner
+        status="success"
+        title="Application submitted"
+        description={`Your registration for “${challengeTitle}” was sent to the participants service.`}
+      />
+    );
+  }
+
+  const handleConfirm = async () => {
+    const ok = await run(() =>
+      participantsApi.apply(challengeId, {
+        type,
+        deposantId,
+        motivation: motivation.trim(),
+      }),
+    );
+    if (ok) {
+      setIsConfirmOpen(false);
+      setHasApplied(true);
+      showToast({ body: `Registered for ${challengeTitle}.` });
     }
   };
-
-  useEffect(() => { void load(); }, [id]);
-
-  const apply = async () => {
-    if (!user || !challenge?.id) return;
-    setApplying(true);
-    setApplyError(null);
-    try {
-      await participantsApi.apply(challenge.id, {
-        challengeId: challenge.id,
-        deposantId: user.id,
-        type: "INDIVIDUAL",
-      } as any);
-      setApplied(true);
-    } catch (e: any) {
-      setApplyError(e?.message ?? "Could not register for this challenge.");
-    } finally {
-      setApplying(false);
-    }
-  };
-
-  if (loading) return <Loading label="Loading challenge…" />;
-  if (error || !challenge) return <ErrorState message={error ?? "Challenge not found."} onRetry={() => void load()} />;
 
   return (
-    <Stack gap={6}>
-      <Stack gap={3}>
-        <Stack gap={2} align="center" wrap="wrap">
-          <Badge label={challenge.status ?? "UNKNOWN"} variant={challenge.status === "PUBLISHED" ? "success" : "neutral"} />
-          {challenge.prizeAmount != null ? <Badge label={formatMoney(challenge.prizeAmount, challenge.currency ?? "EUR")} variant="info" /> : null}
-        </Stack>
-        <Heading level={1}>{challenge.title ?? "Challenge"}</Heading>
-        <Text type="large" color="secondary">{challenge.description ?? ""}</Text>
-        <Stack gap={2} align="center" wrap="wrap">
-          {(challenge.tags ?? []).map((t) => <Badge key={t} label={t} variant="neutral" />)}
-        </Stack>
-        <Stack gap={4} align="center" wrap="wrap">
-          <Text type="supporting" color="secondary">Deadline: {formatDate(challenge.deadline)}</Text>
-          <Text type="supporting" color="secondary">Company: {challenge.companyId ?? "—"}</Text>
-        </Stack>
-        <Stack gap={2} align="center" wrap="wrap">
-          {isAuthenticated && hasRole("DEVELOPER") ? (
-            <Button label={applied ? "Registered" : "Register for this challenge"} variant="primary" isDisabled={applied || applying} isLoading={applying} onClick={() => void apply()} />
-          ) : (
-            <Button label="Sign in to register" variant="primary" onClick={() => void login(window.location.href)} />
-          )}
-          <Button label="Back to challenges" variant="ghost" onClick={() => navigate("/challenges")} />
-        </Stack>
-        {applyError ? <Text type="body" color="secondary">{applyError}</Text> : null}
-        {applied ? <Badge label="Registration recorded" variant="success" /> : null}
-      </Stack>
+    <VStack gap={4}>
+      <VStack gap={1}>
+        <Heading level={2}>Register</Heading>
+        <Text type="supporting" color="secondary">
+          Submit your application to participate in this challenge.
+        </Text>
+      </VStack>
+      <Selector
+        label="Participation type"
+        value={type}
+        onChange={(value) => {
+          if (value === "SOLO" || value === "EQUIPE") {
+            setType(value);
+          }
+        }}
+        options={[
+          { value: "SOLO", label: "Solo" },
+          { value: "EQUIPE", label: "Team" },
+        ]}
+      />
+      <TextArea
+        label="Motivation"
+        value={motivation}
+        onChange={setMotivation}
+        placeholder="Why do you want to take on this challenge?"
+        rows={4}
+        isRequired
+      />
+      {error ? (
+        <Banner status="error" title="Registration failed" description={error} />
+      ) : null}
+      <Button
+        label="Register"
+        variant="primary"
+        isDisabled={motivation.trim().length === 0}
+        onClick={() => {
+          clearError();
+          setIsConfirmOpen(true);
+        }}
+      />
+      <ConfirmAction
+        isOpen={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        title="Confirm registration"
+        description={`Register for “${challengeTitle}” as ${type === "SOLO" ? "a solo participant" : "a team"}.`}
+        actionLabel="Register"
+        actionVariant="primary"
+        isActionLoading={isPending}
+        onAction={handleConfirm}
+      />
+    </VStack>
+  );
+}
 
-      <Divider />
+export function ChallengeDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-      <Stack gap={4}>
-        <TabList value={tab} onChange={(v) => setTab(String(v))} hasDivider>
-          <Tab value="overview" label="Overview" />
-          <Tab value="requirements" label="Requirements" />
-          <Tab value="prizes" label="Prizes" />
-        </TabList>
+  const tabParam = searchParams.get("tab");
+  const tab = (TABS as readonly string[]).includes(tabParam ?? "")
+    ? (tabParam as (typeof TABS)[number])
+    : "overview";
 
-        {tab === "overview" ? (
-          <Card padding={4}>
-            <Stack gap={2}>
-              <Heading level={4}>What you'll build</Heading>
-              <Text type="body" color="secondary">{challenge.description ?? "No description provided."}</Text>
-            </Stack>
-          </Card>
-        ) : null}
+  const setTab = (value: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "overview") {
+          next.delete("tab");
+        } else {
+          next.set("tab", value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
-        {tab === "requirements" ? (
-          <Stack gap={3}>
-            {criteria.length === 0 ? <Text type="body" color="secondary">No acceptance criteria published yet.</Text> : null}
-            {criteria.map((c, i) => (
-              <Card key={c.id ?? i} padding={4}>
-                <Stack gap={1}>
-                  <Text type="label">{c.name ?? `Criterion ${i + 1}`}</Text>
-                  <Text type="body" color="secondary">{c.description ?? ""}</Text>
-                  {c.weight != null ? <Text type="supporting" color="secondary">Weight: {c.weight}</Text> : null}
-                </Stack>
-              </Card>
-            ))}
-          </Stack>
-        ) : null}
+  const state = useAsyncData<ChallengeDetailData>(async () => {
+    if (!id) {
+      throw new Error("No challenge id was provided.");
+    }
+    const [challenge, criteria, prizes] = await Promise.all([
+      challengesApi.get(id),
+      challengesApi.criteria(id),
+      challengesApi.prizes(id),
+    ]);
+    return { challenge, criteria, prizes };
+  }, [id]);
 
-        {tab === "prizes" ? (
-          <Stack gap={3}>
-            {prizes.length === 0 ? <Text type="body" color="secondary">No prizes published yet.</Text> : null}
-            <Grid columns={{ minWidth: 200, max: 3 }} gap={4}>
-              {prizes.map((p, i) => (
-                <Card key={p.id ?? i} padding={4}>
-                  <Stack gap={2}>
-                    <Badge label={`#${p.rank ?? i + 1}`} variant={i === 0 ? "warning" : "neutral"} />
-                    <Heading level={4}>{formatMoney(p.amount, p.currency ?? challenge.currency ?? "EUR")}</Heading>
-                    <Text type="body" color="secondary">{p.description ?? "Prize"}</Text>
-                  </Stack>
-                </Card>
-              ))}
-            </Grid>
-          </Stack>
-        ) : null}
-      </Stack>
-    </Stack>
+  return (
+    <Layout
+      height="fill"
+      contentWidth={1200}
+      content={
+        <LayoutContent role="main" padding={6}>
+          <StateView
+            state={state}
+            onRetry={state.reload}
+            skeletonRows={6}
+            render={({ challenge, criteria, prizes }) => (
+              <VStack gap={8}>
+                <VStack gap={4}>
+                  <SectionHeading
+                    title={challenge.title}
+                    description={`Deadline ${formatDateTime(challenge.deadline)}`}
+                    actions={<StatusBadge status={challenge.status} />}
+                  />
+                  {challenge.tags && challenge.tags.length > 0 ? (
+                    <HStack gap={1} wrap="wrap">
+                      {challenge.tags.map((tag) => (
+                        <Badge key={tag} label={tag} />
+                      ))}
+                    </HStack>
+                  ) : null}
+                </VStack>
+
+                <Grid
+                  columns={{ minWidth: 320, max: 2, repeat: "fit" }}
+                  gap={6}
+                >
+                  <VStack gap={4}>
+                    <TabList value={tab} onChange={setTab} hasDivider>
+                      <Tab value="overview" label="Overview" />
+                      <Tab value="criteria" label={`Criteria (${criteria.length})`} />
+                      <Tab value="prizes" label={`Prizes (${prizes.length})`} />
+                    </TabList>
+                    {tab === "overview" ? <OverviewTab challenge={challenge} /> : null}
+                    {tab === "criteria" ? <CriteriaTab criteria={criteria} /> : null}
+                    {tab === "prizes" ? <PrizesTab prizes={prizes} /> : null}
+                  </VStack>
+
+                  <Section variant="transparent" padding={0}>
+                    <Card padding={5}>
+                      <RegistrationPanel
+                        challengeId={challenge.id ?? id ?? ""}
+                        challengeTitle={challenge.title}
+                      />
+                    </Card>
+                  </Section>
+                </Grid>
+              </VStack>
+            )}
+          />
+        </LayoutContent>
+      }
+    />
   );
 }

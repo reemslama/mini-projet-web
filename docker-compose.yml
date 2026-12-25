@@ -174,16 +174,20 @@ services:
     networks:
       - arene-network
 
-  # FRONTEND ANGULAR
+  # FRONTEND REACT (Astryx)
   frontend:
-    image: arene-frontend:1.0
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    image: arene-frontend:2.0
     container_name: arene-frontend
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
     ports:
-      - "127.0.0.1:14200:80"
+      - "127.0.0.1:14200:3000"
     depends_on:
       - api-gateway
-    volumes:
-      - frontend_logs:/logs
     networks:
       - arene-network
 

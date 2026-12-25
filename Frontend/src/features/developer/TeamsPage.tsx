@@ -1,73 +1,212 @@
-import { useEffect, useState } from "react";
-import { Stack } from "@astryxdesign/core/Stack";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { Section } from "@astryxdesign/core/Section";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import {
+  DataTable,
+  PageHeader,
+  SectionHeading,
+  StateView,
+  formatDate,
+} from "../../app/ui";
+import { useAsyncData } from "../../app/view-state";
 import { useAuth } from "../../core/auth/auth";
 import { participantsApi } from "../../api-clients/ms2-participants";
-import { PageHeader, Loading, ErrorState, Empty } from "../../app/ui";
+import type { Equipe, MembreEquipe, Utilisateur } from "../../api-clients/ms2-participants";
+
+type MemberRow = MembreEquipe & { rowKey: string };
+
+function userDisplayName(user?: Utilisateur): string {
+  if (!user) return "—";
+  if (user.nomComplet) return user.nomComplet;
+  const joined = [user.prenom, user.nom].filter(Boolean).join(" ").trim();
+  return joined || user.pseudo || "—";
+}
+
+const memberColumns: TableColumn<MemberRow>[] = [
+  {
+    key: "member",
+    header: "Member",
+    renderCell: (member) => <Text type="body">{userDisplayName(member.utilisateur)}</Text>,
+  },
+  {
+    key: "pseudo",
+    header: "Pseudo",
+    renderCell: (member) => (
+      <Text type="body" color="secondary">
+        {member.utilisateur?.pseudo ?? "—"}
+      </Text>
+    ),
+  },
+  {
+    key: "email",
+    header: "Email",
+    renderCell: (member) => (
+      <Text type="body" color="secondary">
+        {member.utilisateur?.email ?? "—"}
+      </Text>
+    ),
+  },
+  {
+    key: "role",
+    header: "Role",
+    renderCell: (member) =>
+      member.role ? (
+        <Badge label={member.role} variant={member.role === "CHEF" ? "info" : "neutral"} />
+      ) : (
+        <Text type="body" color="secondary">
+          —
+        </Text>
+      ),
+  },
+  {
+    key: "joined",
+    header: "Joined",
+    renderCell: (member) => (
+      <Text type="supporting" color="secondary">
+        {formatDate(member.dateAdhesion)}
+      </Text>
+    ),
+  },
+];
+
+async function loadTeams(backendUserId: string): Promise<Equipe[]> {
+  return participantsApi.userTeams(backendUserId);
+}
 
 export function TeamsPage() {
   const { user } = useAuth();
-  const [teams, setTeams] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [creating, setCreating] = useState(false);
+  const backendUserId =
+    user?.backendUserId !== undefined && user?.backendUserId !== null
+      ? String(user.backendUserId)
+      : null;
 
-  const load = async () => {
-    if (!user?.id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await participantsApi.userTeams(user.id);
-      setTeams(Array.isArray(data) ? data : []);
-    } catch (e: any) {
-      // endpoint may not exist in all deployments
-      setTeams([]);
-      setError(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const state = useAsyncData<Equipe[] | null>(
+    async () => (backendUserId ? loadTeams(backendUserId) : null),
+    [backendUserId],
+  );
 
-  useEffect(() => { void load(); }, [user?.id]);
-
-  const create = async () => {
-    if (!name.trim() || !user?.id) return;
-    setCreating(true);
-    try {
-      // MS2 has no explicit create-team endpoint in contract; keep local intent clear.
-      // Fallback: store as a user-visible message; real endpoint can be wired when available.
-      setError("Team creation endpoint is not exposed in the current MS2 contract. Teams are listed from your profile when available.");
-    } finally {
-      setCreating(false);
-    }
-  };
+  if (!backendUserId) {
+    return (
+      <Layout
+        height="fill"
+        contentWidth={1200}
+        header={
+          <PageHeader
+            title="Teams"
+            description="Teams you belong to, grouped with their members."
+          />
+        }
+        content={
+          <LayoutContent role="main" padding={6}>
+            <Banner
+              status="warning"
+              title="Identity not linked to MS2"
+              description="Your signed-in account is not linked to an MS2 participant record, so your teams cannot be loaded. Open your profile to check the link."
+              endContent={
+                <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
+              }
+            />
+          </LayoutContent>
+        }
+      />
+    );
+  }
 
   return (
-    <Stack gap={6}>
-      <PageHeader title="Teams" subtitle="Collaborate with other builders on team challenges." />
-      <Card padding={5}>
-        <Stack gap={3}>
-          <Heading level={4}>Create a team</Heading>
-          <TextInput label="Team name" value={name} onChange={setName} placeholder="My team" />
-          <Button label="Create team" variant="primary" isLoading={creating} onClick={() => void create()} />
-          {error ? <Text type="body" color="secondary">{error}</Text> : null}
-        </Stack>
-      </Card>
-      {loading ? <Loading /> : null}
-      {!loading && teams.length === 0 ? <Empty title="No teams yet" message="When team APIs are available, your teams will appear here." /> : null}
-      {teams.map((t: any, i) => (
-        <Card key={t.id ?? i} padding={4}>
-          <Stack gap={1}>
-            <Heading level={5}>{t.name ?? t.nom ?? "Team"}</Heading>
-            <Text type="supporting" color="secondary">ID: {t.id ?? "—"}</Text>
-          </Stack>
-        </Card>
-      ))}
-    </Stack>
+    <Layout
+      height="fill"
+      contentWidth={1200}
+      header={
+        <PageHeader
+          title="Teams"
+          description="Teams you belong to, grouped with their members."
+        />
+      }
+      content={
+        <LayoutContent role="main" padding={6}>
+          <VStack gap={6}>
+            <Banner
+              status="info"
+              title="Team creation is not available in MS2"
+              description="The current MS2 participants API only returns the teams a user already belongs to. Creating a team or inviting members is not supported yet, so no create action is offered here."
+            />
+
+            <StateView
+              state={state}
+              onRetry={state.reload}
+              emptyTitle="No teams yet"
+              emptyDescription="You are not a member of any team returned by MS2. Creating and inviting teams is not available in the current MS2 API."
+              skeletonRows={5}
+              render={(teams) => {
+                if (!teams) return null;
+                return (
+                <VStack gap={6}>
+                  {teams.map((team, teamIndex) => {
+                    const members = team.membres ?? [];
+                    const memberRows: MemberRow[] = members.map((member, memberIndex) => ({
+                      ...member,
+                      rowKey:
+                        member.id ??
+                        `${team.id ?? team.nom ?? `team-${teamIndex}`}-member-${memberIndex}`,
+                    }));
+
+                    return (
+                      <Section key={team.id ?? `team-${teamIndex}`} padding={4}>
+                        <VStack gap={4}>
+                          <SectionHeading
+                            title={team.nom ?? "Unnamed team"}
+                            description={team.description}
+                            level={2}
+                            actions={
+                              <Badge
+                                label={`${members.length} ${members.length === 1 ? "member" : "members"}`}
+                                variant="neutral"
+                              />
+                            }
+                          />
+                          <MetadataList columns={3}>
+                            <MetadataListItem label="Team lead">
+                              {team.chef ? userDisplayName(team.chef) : "—"}
+                            </MetadataListItem>
+                            <MetadataListItem label="Max size">
+                              {team.tailleMax ?? "—"}
+                            </MetadataListItem>
+                            <MetadataListItem label="Created">
+                              {formatDate(team.dateCreation)}
+                            </MetadataListItem>
+                          </MetadataList>
+                          {memberRows.length > 0 ? (
+                            <DataTable
+                              data={memberRows}
+                              columns={memberColumns}
+                              idKey={(member) => member.rowKey}
+                              emptyTitle="No members listed"
+                            />
+                          ) : (
+                            <EmptyState
+                              title="No members listed"
+                              description="MS2 did not return any member records for this team."
+                              isCompact
+                            />
+                          )}
+                        </VStack>
+                      </Section>
+                    );
+                  })}
+                </VStack>
+                );
+              }}
+            />
+          </VStack>
+        </LayoutContent>
+      }
+    />
   );
 }

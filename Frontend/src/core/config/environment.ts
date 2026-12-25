@@ -42,10 +42,10 @@ export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "http://localhost
   "",
 );
 
-export const KEYCLOAK_ENABLED = isRecord(runtime["keycloak"]);
+export const KEYCLOAK_ENABLED = runtime["keycloakEnabled"] !== false;
 
 export const KEYCLOAK_CONFIG: KeycloakSettings = {
-  url: stringValue(keycloakOverrides["url"], "http://localhost:8080/auth"),
+  url: stringValue(keycloakOverrides["url"], "http://localhost:8180"),
   realm: stringValue(keycloakOverrides["realm"], "arene"),
   clientId: stringValue(keycloakOverrides["clientId"], "arene-frontend"),
   silentCheckSsoRedirectUri:

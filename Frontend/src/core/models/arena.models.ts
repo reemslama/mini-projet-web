@@ -6,6 +6,8 @@ export interface AuthUser {
   name: string;
   email?: string;
   roles: AppRole[];
+  /** MS2 participant / MS6 developer id resolved from the Keycloak identity. */
+  backendUserId?: number | string;
 }
 
 export interface Page<T> {

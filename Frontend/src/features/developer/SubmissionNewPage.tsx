@@ -1,79 +1,410 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Stack } from "@astryxdesign/core/Stack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
+import { useNavigate } from "react-router-dom";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Card } from "@astryxdesign/core/Card";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { Badge } from "@astryxdesign/core/Badge";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { useToast } from "@astryxdesign/core/Toast";
+import {
+  ConfirmAction,
+  ErrorNotice,
+  PageHeader,
+  SectionHeading,
+  StateView,
+} from "../../app/ui";
+import { useAction, useAsyncData } from "../../app/view-state";
 import { useAuth } from "../../core/auth/auth";
+import { challengesApi } from "../../api-clients/ms1-challenges";
+import { participantsApi } from "../../api-clients/ms2-participants";
 import { submissionsApi } from "../../api-clients/ms3-submissions";
-import { PageHeader } from "../../app/ui";
+import type { Submission } from "../../api-clients/ms3-submissions";
+
+type EligibleChallenge = {
+  challengeId: string;
+  title: string;
+  applicationId?: string;
+  type?: string;
+  statut?: string;
+};
+
+type NewSubmissionData = {
+  eligible: EligibleChallenge[];
+  challengesError: string | null;
+};
+
+const ELIGIBLE_STATUSES = new Set(["VALIDEE", "VERIFIEE", "GAGNANTE"]);
+const GITHUB_URL_PATTERN =
+  /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?\/?$/;
+const COMMIT_SHA_PATTERN = /^[0-9a-fA-F]{7,40}$/;
+
+function errorMessage(err: unknown, fallback: string): string {
+  return typeof err === "object" && err !== null && "message" in err
+    ? String((err as { message: unknown }).message)
+    : fallback;
+}
+
+async function loadEligibleChallenges(backendUserId: string): Promise<NewSubmissionData> {
+  const applications = await participantsApi.listApplications({ deposantId: backendUserId });
+
+  let titles: Record<string, string> = {};
+  let challengesError: string | null = null;
+  try {
+    const page = await challengesApi.list({ size: 100 });
+    titles = {};
+    for (const challenge of page.content) {
+      if (challenge.id) titles[challenge.id] = challenge.title;
+    }
+  } catch (err) {
+    challengesError = errorMessage(err, "Challenge catalog unavailable.");
+  }
+
+  const seen = new Set<string>();
+  const eligible: EligibleChallenge[] = [];
+  for (const application of applications) {
+    if (!application.challengeId) continue;
+    if (!application.statut || !ELIGIBLE_STATUSES.has(application.statut)) continue;
+    if (seen.has(application.challengeId)) continue;
+    seen.add(application.challengeId);
+    eligible.push({
+      challengeId: application.challengeId,
+      title: titles[application.challengeId] ?? application.challengeId,
+      applicationId: application.id,
+      type: application.type,
+      statut: application.statut,
+    });
+  }
+
+  return { eligible, challengesError };
+}
 
 export function SubmissionNewPage() {
   const { user } = useAuth();
+  const backendUserId =
+    user?.backendUserId !== undefined && user?.backendUserId !== null
+      ? String(user.backendUserId)
+      : null;
+
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [challengeId, setChallengeId] = useState(params.get("challengeId") ?? "");
+  const showToast = useToast();
+  const createAction = useAction();
+  const submitAction = useAction();
+
+  const [challengeId, setChallengeId] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [branch, setBranch] = useState("main");
   const [commitSha, setCommitSha] = useState("");
-  const [ack, setAck] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [deadline, setDeadline] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [created, setCreated] = useState<Submission | null>(null);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  const valid = challengeId.trim() && repoUrl.trim().startsWith("http") && branch.trim() && ack;
+  const state = useAsyncData<NewSubmissionData | null>(
+    async () => (backendUserId ? loadEligibleChallenges(backendUserId) : null),
+    [backendUserId],
+  );
 
-  const submit = async () => {
-    if (!user?.id || !valid) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const created: any = await submissionsApi.create({
+  const validationErrors = {
+    challengeId: !challengeId ? "Select a challenge you are validated for." : undefined,
+    repoUrl: !repoUrl.trim()
+      ? "Repository URL is required."
+      : !GITHUB_URL_PATTERN.test(repoUrl.trim())
+        ? "Enter a public GitHub URL, e.g. https://github.com/owner/repo."
+        : undefined,
+    branch: !branch.trim()
+      ? "Branch is required."
+      : /\s/.test(branch.trim())
+        ? "Branch name cannot contain spaces."
+        : undefined,
+    commitSha:
+      commitSha.trim() && !COMMIT_SHA_PATTERN.test(commitSha.trim())
+        ? "Enter a 7–40 character hexadecimal commit SHA."
+        : undefined,
+    deadline:
+      deadline.trim() && Number.isNaN(Date.parse(deadline.trim()))
+        ? "Enter a valid ISO-8601 date-time, e.g. 2026-12-31T23:59:00Z."
+        : undefined,
+  };
+
+  const fieldStatus = (message?: string) =>
+    attempted && message ? { type: "error" as const, message } : undefined;
+
+  const handleCreateDraft = async () => {
+    setAttempted(true);
+    if (!backendUserId || !challengeId) return;
+    if (
+      validationErrors.repoUrl ||
+      validationErrors.branch ||
+      validationErrors.commitSha ||
+      validationErrors.deadline
+    ) {
+      return;
+    }
+    createAction.clearError();
+    submitAction.clearError();
+    const succeeded = await createAction.run(async () => {
+      const draft = await submissionsApi.create({
         challengeId,
-        developerId: user.id,
-        repoUrl,
-        branch,
-        commitSha: commitSha || undefined,
-      } as any);
-      // submit (freeze)
-      const submitted = created?.id
-        ? await submissionsApi.submit(created.id, { commitSha: commitSha || undefined })
-        : created;
-      const id = (submitted as any)?.id ?? created?.id;
-      if (id) navigate(`/dev/submissions/${id}`);
-      else navigate("/dev");
-    } catch (e: any) {
-      setError(e?.message ?? "Could not create submission.");
-    } finally {
-      setSaving(false);
+        applicantId: backendUserId,
+        repoUrl: repoUrl.trim(),
+        branch: branch.trim(),
+      });
+      setCreated(draft);
+    });
+    if (succeeded) {
+      setIsConfirmOpen(true);
     }
   };
 
+  const handleSubmit = async () => {
+    if (!created) return;
+    submitAction.clearError();
+    let targetId = created.id ?? "";
+    const succeeded = await submitAction.run(async () => {
+      if (!created.id) {
+        throw new Error("The draft has no submission id, so it cannot be submitted.");
+      }
+      const submitted = await submissionsApi.submit(created.id, {
+        commitSha: commitSha.trim() || undefined,
+        deadline: deadline.trim() || undefined,
+      });
+      targetId = submitted?.id ?? created.id;
+    });
+    if (succeeded) {
+      showToast({
+        body: "Submission submitted",
+        uniqueID: `submission-submitted-${targetId}`,
+      });
+      setIsConfirmOpen(false);
+      navigate(`/dev/submissions/${targetId}`);
+    } else {
+      setIsConfirmOpen(false);
+    }
+  };
+
+  if (!backendUserId) {
+    return (
+      <Layout
+        height="fill"
+        contentWidth={960}
+        header={
+          <PageHeader
+            title="New submission"
+            description="Create a submission from a validated challenge registration and freeze its commit."
+          />
+        }
+        content={
+          <LayoutContent role="main" padding={6}>
+            <Banner
+              status="warning"
+              title="Identity not linked to MS2"
+              description="Your signed-in account is not linked to an MS2 participant record, so a submission cannot be created. Open your profile to check the link."
+              endContent={
+                <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
+              }
+            />
+          </LayoutContent>
+        }
+      />
+    );
+  }
+
+  const freezeTarget = commitSha.trim()
+    ? `commit ${commitSha.trim()}`
+    : "the current head of the branch";
+  const freezeDescription = `Submitting freezes ${freezeTarget} on branch ${
+    branch.trim() || "main"
+  } of ${repoUrl.trim() || "the repository"}. This action cannot be undone.`;
+
   return (
-    <Stack gap={6}>
-      <PageHeader title="New submission" subtitle="Submit a frozen Git commit for a challenge." />
-      <Card padding={5}>
-        <Stack gap={4}>
-          <TextInput label="Challenge ID" value={challengeId} onChange={setChallengeId} placeholder="challenge id" isRequired />
-          <TextInput label="GitHub repository URL" value={repoUrl} onChange={setRepoUrl} placeholder="https://github.com/org/repo" type="url" isRequired />
-          <TextInput label="Branch" value={branch} onChange={setBranch} placeholder="main" />
-          <TextInput label="Commit SHA (optional, will be frozen)" value={commitSha} onChange={setCommitSha} placeholder="abc1234" />
-          <Stack gap={2}>
-            <Text type="label">Confirmation</Text>
-            <Stack gap={2} align="center">
-              <Button label={ack ? "Acknowledged" : "I understand the commit is frozen"} variant={ack ? "secondary" : "ghost"} onClick={() => setAck(!ack)} />
-              {ack ? <Badge label="Ready" variant="success" /> : <Badge label="Required" variant="warning" /> }
-            </Stack>
-          </Stack>
-          {error ? <Text type="body" color="secondary">{error}</Text> : null}
-          <Stack gap={2} align="center" wrap="wrap">
-            <Button label="Submit" variant="primary" isDisabled={!valid || saving} isLoading={saving} onClick={() => void submit()} />
-            <Button label="Cancel" variant="ghost" onClick={() => navigate("/dev")} />
-          </Stack>
-        </Stack>
-      </Card>
-    </Stack>
+    <Layout
+      height="fill"
+      contentWidth={960}
+      header={
+        <PageHeader
+          title="New submission"
+          description="Create a submission from a validated challenge registration and freeze its commit."
+        />
+      }
+      content={
+        <LayoutContent role="main" padding={6}>
+          <VStack gap={6} maxWidth={760}>
+            {createAction.error ? <ErrorNotice message={createAction.error} /> : null}
+            {submitAction.error ? <ErrorNotice message={submitAction.error} /> : null}
+
+            <StateView
+              state={state}
+              onRetry={state.reload}
+              emptyTitle="No validated registrations"
+              emptyDescription="Submitting requires a validated challenge application."
+              skeletonRows={5}
+              render={(data) => {
+                if (!data) return null;
+                if (data.eligible.length === 0) {
+                  return (
+                    <VStack gap={4}>
+                      {data.challengesError ? (
+                        <Banner
+                          status="warning"
+                          title="Challenge catalog unavailable"
+                          description={data.challengesError}
+                        />
+                      ) : null}
+                      <EmptyState
+                        title="No validated registration found"
+                        description="A submission can only be created for a challenge where your application is VALIDEE, VERIFIEE or GAGNANTE. Register for a challenge and wait for validation first."
+                        actions={
+                          <HStack gap={2} wrap="wrap">
+                            <Button label="Browse challenges" variant="primary" href="/challenges" />
+                            <Button
+                              label="View registrations"
+                              variant="secondary"
+                              href="/dev/registrations"
+                            />
+                          </HStack>
+                        }
+                      />
+                    </VStack>
+                  );
+                }
+
+                return (
+                  <VStack gap={4}>
+                    {data.challengesError ? (
+                      <Banner
+                        status="warning"
+                        title="Challenge catalog unavailable"
+                        description={`${data.challengesError} Challenge labels fall back to challenge ids.`}
+                      />
+                    ) : null}
+
+                    {created ? (
+                      <Banner
+                        status="success"
+                        title="Draft created"
+                        description={`Submission ${created.id ?? "(id not returned)"} is saved. Confirm the commit freeze to submit it.`}
+                        endContent={
+                          <Button
+                            label="Submit and freeze commit"
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setIsConfirmOpen(true)}
+                          />
+                        }
+                      />
+                    ) : null}
+
+                    <Card padding={6}>
+                      <VStack gap={4}>
+                        <SectionHeading
+                          title="Submission details"
+                          description="Step 1 saves a draft. Step 2 confirms and freezes the commit."
+                          level={2}
+                        />
+
+                        <Selector
+                          label="Challenge"
+                          options={data.eligible.map((entry) => ({
+                            value: entry.challengeId,
+                            label: entry.title,
+                          }))}
+                          value={challengeId || undefined}
+                          onChange={setChallengeId}
+                          placeholder="Select a validated challenge"
+                          description="Only challenges with a validated application are listed."
+                          isRequired
+                          hasSearch
+                          isDisabled={created !== null}
+                          status={fieldStatus(validationErrors.challengeId)}
+                        />
+
+                        <TextInput
+                          label="Repository URL"
+                          type="url"
+                          value={repoUrl}
+                          onChange={setRepoUrl}
+                          placeholder="https://github.com/owner/repo"
+                          description="Public GitHub repository containing your work."
+                          isRequired
+                          isDisabled={created !== null}
+                          status={fieldStatus(validationErrors.repoUrl)}
+                        />
+
+                        <Grid columns={{ minWidth: 240 }} gap={4}>
+                          <TextInput
+                            label="Branch"
+                            value={branch}
+                            onChange={setBranch}
+                            placeholder="main"
+                            description="Defaults to main."
+                            isRequired
+                            isDisabled={created !== null}
+                            status={fieldStatus(validationErrors.branch)}
+                          />
+                          <TextInput
+                            label="Commit SHA"
+                            value={commitSha}
+                            onChange={setCommitSha}
+                            placeholder="e.g. 3f2a9c1"
+                            description="Optional — pin the exact commit to freeze."
+                            isOptional
+                            isDisabled={created !== null}
+                            status={fieldStatus(validationErrors.commitSha)}
+                          />
+                        </Grid>
+
+                        <TextInput
+                          label="Deadline"
+                          value={deadline}
+                          onChange={setDeadline}
+                          placeholder="2026-12-31T23:59:00Z"
+                          description="Optional ISO-8601 date-time for the submission deadline."
+                          isOptional
+                          isDisabled={created !== null}
+                          status={fieldStatus(validationErrors.deadline)}
+                        />
+
+                        <HStack gap={3} wrap="wrap">
+                          <Button
+                            label={
+                              created ? "Draft already created" : "Create submission draft"
+                            }
+                            variant="primary"
+                            isLoading={createAction.isPending}
+                            isDisabled={created !== null}
+                            onClick={handleCreateDraft}
+                          />
+                          <Button
+                            label="Cancel"
+                            variant="secondary"
+                            href="/dev"
+                            isDisabled={createAction.isPending || submitAction.isPending}
+                          />
+                        </HStack>
+                      </VStack>
+                    </Card>
+                  </VStack>
+                );
+              }}
+            />
+          </VStack>
+
+          <ConfirmAction
+            isOpen={isConfirmOpen && created !== null}
+            onOpenChange={setIsConfirmOpen}
+            title="Freeze commit and submit?"
+            description={freezeDescription}
+            actionLabel="Freeze and submit"
+            actionVariant="primary"
+            isActionLoading={submitAction.isPending}
+            onAction={handleSubmit}
+          />
+        </LayoutContent>
+      }
+    />
   );
 }

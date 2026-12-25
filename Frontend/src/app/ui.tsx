@@ -1,92 +1,241 @@
-import { Stack } from "@astryxdesign/core/Stack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
+/**
+ * Astryx-native UI primitives shared by every Arène screen.
+ * No raw divs, inline styles, raw hex/px, or Card-wrapped dense lists.
+ */
+
+import type { ReactNode } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { LayoutHeader } from "@astryxdesign/core/Layout";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import type { ViewState } from "./view-state";
+
+const styles = stylex.create({
+  fill: { flex: 1 },
+});
 
 export function PageHeader({
   title,
-  subtitle,
-  action,
+  description,
+  actions,
 }: {
   title: string;
-  subtitle?: string;
-  action?: { label: string; onClick: () => void; variant?: "primary" | "secondary" | "ghost" };
+  description?: string;
+  actions?: ReactNode;
 }) {
   return (
-    <Stack gap={2}>
-      <Stack gap={3} align="center" justify="between" wrap="wrap">
-        <Heading level={2}>{title}</Heading>
-        {action ? (
-          <Button label={action.label} variant={action.variant ?? "primary"} onClick={action.onClick} />
-        ) : null}
-      </Stack>
-      {subtitle ? <Text type="large" color="secondary">{subtitle}</Text> : null}
-    </Stack>
+    <LayoutHeader hasDivider padding={6} label={title}>
+      <HStack gap={4} vAlign="center">
+        <VStack gap={1} xstyle={styles.fill}>
+          <Heading level={1}>{title}</Heading>
+          {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
+        </VStack>
+        {actions}
+      </HStack>
+    </LayoutHeader>
   );
 }
 
-export function Stat({ label, value, tone = "neutral" }: { label: string; value: string; tone?: "neutral" | "info" | "success" | "warning" | "error" }) {
+export function SectionHeading({
+  title,
+  description,
+  actions,
+  level = 2,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  level?: 2 | 3 | 4;
+}) {
   return (
-    <Card padding={4}>
-      <Stack gap={2}>
-        <Text type="supporting" color="secondary">{label}</Text>
-        <Stack gap={2} align="center">
-          <Heading level={3}>{value}</Heading>
-          {tone !== "neutral" ? <Badge label={tone} variant={tone} /> : null}
-        </Stack>
-      </Stack>
-    </Card>
+    <HStack gap={4} vAlign="center">
+      <VStack gap={1} xstyle={styles.fill}>
+        <Heading level={level}>{title}</Heading>
+        {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
+      </VStack>
+      {actions}
+    </HStack>
   );
 }
 
-export function Empty({ title, message, actionLabel, onAction }: { title: string; message: string; actionLabel?: string; onAction?: () => void }) {
+export function LoadingContent({ rows = 4 }: { rows?: number }) {
   return (
-    <Card padding={6}>
-      <Stack gap={3} align="center">
-        <Heading level={4}>{title}</Heading>
-        <Text type="body" color="secondary">{message}</Text>
-        {actionLabel && onAction ? <Button label={actionLabel} variant="secondary" onClick={onAction} /> : null}
-      </Stack>
-    </Card>
+    <VStack gap={3}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} height={40} index={i} />
+      ))}
+    </VStack>
   );
 }
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+export function ErrorNotice({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
-    <Card padding={6}>
-      <Stack gap={2} align="center">
-        <Text type="body" color="secondary">{label}</Text>
-      </Stack>
-    </Card>
+    <Banner
+      status="error"
+      title="Could not load this content"
+      description={message}
+      endContent={
+        onRetry ? <Button label="Retry" variant="secondary" size="sm" onClick={onRetry} /> : undefined
+      }
+    />
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function StateView<T>({
+  state,
+  render,
+  emptyTitle = "Nothing here yet",
+  emptyDescription,
+  emptyActions,
+  onRetry,
+  skeletonRows = 4,
+}: {
+  state: ViewState<T>;
+  render: (data: T) => ReactNode;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyActions?: ReactNode;
+  onRetry?: () => void;
+  skeletonRows?: number;
+}) {
+  if (state.status === "loading") return <LoadingContent rows={skeletonRows} />;
+  if (state.status === "error") {
+    return <ErrorNotice message={state.error.message} onRetry={onRetry} />;
+  }
+  if (state.status === "empty") {
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        actions={emptyActions}
+      />
+    );
+  }
+  return <>{render(state.data)}</>;
+}
+
+export function DataTable<T>({
+  data,
+  columns,
+  idKey,
+  emptyTitle = "No matching records",
+  hasHover = true,
+}: {
+  data: T[];
+  columns: TableColumn<T & Record<string, unknown>>[];
+  idKey: (keyof T & string) | ((item: T) => string | number);
+  emptyTitle?: string;
+  hasHover?: boolean;
+}) {
   return (
-    <Card padding={6}>
-      <Stack gap={3}>
-        <Heading level={4}>Something went wrong</Heading>
-        <Text type="body" color="secondary">{message}</Text>
-        {onRetry ? <Button label="Retry" variant="secondary" onClick={onRetry} /> : null}
-      </Stack>
-    </Card>
+    <Table
+      data={data as unknown as Record<string, unknown>[]}
+      columns={columns as unknown as TableColumn<Record<string, unknown>>[]}
+      idKey={idKey as unknown as (keyof Record<string, unknown> & string) | ((item: Record<string, unknown>) => string | number)}
+      hasHover={hasHover}
+      emptyState={<EmptyState title={emptyTitle} isCompact />}
+    />
   );
 }
 
-export function formatDate(value?: string) {
+export function ConfirmAction({
+  isOpen,
+  title,
+  description,
+  actionLabel,
+  onAction,
+  onOpenChange,
+  isActionLoading,
+  actionVariant = "destructive",
+}: {
+  isOpen: boolean;
+  title: string;
+  description: string;
+  actionLabel: string;
+  onAction: () => void | Promise<void>;
+  onOpenChange: (isOpen: boolean) => void;
+  isActionLoading?: boolean;
+  actionVariant?: "destructive" | "primary" | "secondary";
+}) {
+  return (
+    <AlertDialog
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      actionLabel={actionLabel}
+      onAction={onAction}
+      actionVariant={actionVariant}
+      isActionLoading={isActionLoading}
+    />
+  );
+}
+
+const STATUS_VARIANTS: Record<string, "neutral" | "info" | "success" | "warning" | "error"> = {
+  DRAFT: "neutral",
+  PUBLISHED: "success",
+  IN_PROGRESS: "info",
+  JUDGING: "warning",
+  CLOSED: "neutral",
+  CANCELLED: "error",
+  PENDING: "warning",
+  ACCEPTED: "success",
+  REJECTED: "error",
+  WITHDRAWN: "neutral",
+  SUBMITTED: "info",
+  VERIFYING: "warning",
+  PASSED: "success",
+  QUEUED: "neutral",
+  RUNNING: "info",
+  COMPLETED: "success",
+  FAIL: "error",
+  PASS: "success",
+  ERROR: "error",
+  ACTIVE: "success",
+  SUSPENDED: "error",
+};
+
+export function StatusBadge({ status }: { status?: string | null }) {
+  const label = status ?? "UNKNOWN";
+  return <Badge label={label} variant={STATUS_VARIANTS[label] ?? "neutral"} />;
+}
+
+export function formatDate(value?: string | null): string {
   if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-export function formatMoney(amount?: number, currency = "EUR") {
-  if (amount == null) return "—";
+export function formatDateTime(value?: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function formatCurrency(amount?: number | string | null, currency?: string | null): string {
+  if (amount === undefined || amount === null) return "—";
+  const numeric = typeof amount === "number" ? amount : Number(amount);
+  if (Number.isNaN(numeric)) return String(amount);
+  const code = currency || "TND";
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: code, maximumFractionDigits: 0 }).format(numeric);
   } catch {
-    return `${amount} ${currency}`;
+    return `${numeric} ${code}`;
   }
 }

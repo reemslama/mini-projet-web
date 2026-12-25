@@ -1,73 +1,240 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Stack } from "@astryxdesign/core/Stack";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/Stack";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
 import { Card } from "@astryxdesign/core/Card";
-import { Badge } from "@astryxdesign/core/Badge";
-import { reputationApi, type ReputationProfile, type Badge as RepBadge } from "../../api-clients/ms6-reputation";
-import { PageHeader, Loading, ErrorState, Empty, Stat } from "../../app/ui";
+import { Text, Heading } from "@astryxdesign/core/Text";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Link } from "@astryxdesign/core/Link";
+import { Selector } from "@astryxdesign/core/Selector";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Divider } from "@astryxdesign/core/Divider";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import {
+  PageHeader,
+  SectionHeading,
+  StateView,
+  DataTable,
+  formatDate,
+  formatDateTime,
+} from "../../app/ui";
+import { useAsyncData } from "../../app/view-state";
+import {
+  reputationApi,
+  type Badge as ReputationBadge,
+  type RankingEntry,
+  type ReputationProfile,
+} from "../../api-clients/ms6-reputation";
+
+type ReputationData = {
+  profile: ReputationProfile;
+  badges: ReputationBadge[];
+  rankings: RankingEntry[];
+};
+
+const RANKING_COLUMNS: TableColumn<RankingEntry>[] = [
+  {
+    key: "rank",
+    header: "Rank",
+    renderCell: (entry) => <Text>{entry.rank ?? "—"}</Text>,
+  },
+  {
+    key: "developer",
+    header: "Developer",
+    renderCell: (entry) => {
+      const label = entry.displayName ?? entry.developerId ?? "Unknown developer";
+      return entry.developerId ? (
+        <Link href={`/reputation/${entry.developerId}`}>{label}</Link>
+      ) : (
+        <Text>{label}</Text>
+      );
+    },
+  },
+  {
+    key: "score",
+    header: "Score",
+    align: "end",
+    renderCell: (entry) => <Text hasTabularNumbers>{entry.score ?? "—"}</Text>,
+  },
+];
+
+function RankingsTable({ rows }: { rows: RankingEntry[] }) {
+  return (
+    <DataTable<RankingEntry>
+      data={rows}
+      columns={RANKING_COLUMNS}
+      idKey={(entry) => `${entry.developerId ?? "row"}-${entry.rank ?? 0}`}
+      emptyTitle="No rankings available"
+    />
+  );
+}
+
+function SkillRankings({ skill }: { skill: string }) {
+  const state = useAsyncData<RankingEntry[]>(
+    (_signal) => reputationApi.rankings({ skill }),
+    [skill],
+  );
+  return (
+    <StateView
+      state={state}
+      onRetry={state.reload}
+      emptyTitle="No rankings for this skill"
+      emptyDescription="No developer is ranked for the selected skill yet."
+      render={(rows) => <RankingsTable rows={rows} />}
+    />
+  );
+}
 
 export function ReputationPage() {
-  const { id = "" } = useParams();
-  const [profile, setProfile] = useState<ReputationProfile | null>(null);
-  const [badges, setBadges] = useState<RepBadge[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const params = useParams<{ id: string }>();
+  const developerId = params.id ?? "";
+  const [skill, setSkill] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [p, b] = await Promise.all([
-        reputationApi.profile(id),
-        reputationApi.badges(id).catch(() => []),
-      ]);
-      setProfile(p);
-      setBadges(Array.isArray(b) ? b : []);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load reputation.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const state = useAsyncData<ReputationData>(
+    (_signal) => {
+      if (!developerId) {
+        return Promise.reject(new Error("No developer id was provided."));
+      }
+      return Promise.all([
+        reputationApi.profile(developerId),
+        reputationApi.badges(developerId),
+        reputationApi.rankings(),
+      ]).then(([profile, badges, rankings]) => ({ profile, badges, rankings }));
+    },
+    [developerId],
+  );
 
-  useEffect(() => { void load(); }, [id]);
-
-  if (loading) return <Loading label="Loading reputation…" />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-
-  const p: any = profile ?? {};
   return (
-    <Stack gap={6}>
-      <PageHeader title={p.developerName ?? "Reputation"} subtitle={`Developer ${id}`} />
-      <Grid columns={{ minWidth: 200, max: 4 }} gap={4}>
-        <Stat label="Total score" value={String(p.totalScore ?? p.score ?? "—")} />
-        <Stat label="Rank" value={String(p.rank ?? "—")} />
-        <Stat label="Challenges won" value={String(p.wins ?? p.challengesWon ?? "—")} />
-        <Stat label="Badges" value={String(badges.length)} />
-      </Grid>
+    <Layout
+      height="auto"
+      contentWidth={1440}
+      header={
+        <PageHeader
+          title="Reputation"
+          description="Scorecard, earned badges and skill rankings."
+        />
+      }
+      content={
+        <LayoutContent role="main" padding={6}>
+          <StateView
+            state={state}
+            onRetry={state.reload}
+            emptyTitle="No reputation data"
+            emptyDescription="No reputation profile is available for this developer yet."
+            skeletonRows={6}
+            render={({ profile, badges, rankings }) => {
+              const skills = profile.skills ?? [];
+              const skillOptions = skills.map((item) => ({ value: item, label: item }));
+              return (
+                <VStack gap={8}>
+                  <VStack gap={4}>
+                    <SectionHeading
+                      title="Scorecard"
+                      description={`${profile.displayName ?? developerId} · Updated ${formatDateTime(profile.updatedAt)}`}
+                    />
+                    <Grid columns={{ minWidth: 220, max: 3, repeat: "fit" }} gap={3}>
+                      <Card padding={4}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Reputation score
+                          </Text>
+                          <Heading level={2}>{profile.score ?? "—"}</Heading>
+                        </VStack>
+                      </Card>
+                      <Card padding={4}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Challenges won
+                          </Text>
+                          <Heading level={2}>{profile.challengesWon ?? "—"}</Heading>
+                        </VStack>
+                      </Card>
+                      <Card padding={4}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Submissions passed
+                          </Text>
+                          <Heading level={2}>{profile.submissionsPassed ?? "—"}</Heading>
+                        </VStack>
+                      </Card>
+                    </Grid>
+                    <VStack gap={2}>
+                      <SectionHeading title="Skills" level={3} />
+                      {skills.length > 0 ? (
+                        <List hasDividers density="compact">
+                          {skills.map((item) => (
+                            <ListItem key={item} label={item} />
+                          ))}
+                        </List>
+                      ) : (
+                        <Text type="supporting" color="secondary">
+                          No skills recorded for this profile.
+                        </Text>
+                      )}
+                    </VStack>
+                  </VStack>
 
-      <Card padding={5}>
-        <Stack gap={3}>
-          <Heading level={4}>Badges</Heading>
-          {badges.length === 0 ? <Empty title="No badges yet" message="Badges appear when challenges are completed and verified." /> : (
-            <Stack gap={2} align="center" wrap="wrap">
-              {badges.map((b: any, i) => <Badge key={b.id ?? i} label={b.name ?? b.label ?? "Badge"} variant="success" />)}
-            </Stack>
-          )}
-        </Stack>
-      </Card>
+                  <Divider />
 
-      <Card padding={5}>
-        <Stack gap={2}>
-          <Heading level={4}>Skills</Heading>
-          <Stack gap={2} align="center" wrap="wrap">
-            {(p.skills ?? []).length ? (p.skills ?? []).map((s: string) => <Badge key={s} label={s} variant="neutral" />) : <Text type="body" color="secondary">No skills recorded yet.</Text>}
-          </Stack>
-        </Stack>
-      </Card>
-    </Stack>
+                  <VStack gap={4}>
+                    <SectionHeading title="Badges" description="Badges awarded to this developer." />
+                    {badges.length > 0 ? (
+                      <List hasDividers density="balanced">
+                        {badges.map((badge, index) => (
+                          <ListItem
+                            key={badge.id ?? badge.code ?? index}
+                            label={badge.label ?? badge.code ?? "Badge"}
+                            description={badge.code ? `Code: ${badge.code}` : undefined}
+                            endContent={
+                              <Text type="supporting" color="secondary">
+                                {formatDate(badge.awardedAt)}
+                              </Text>
+                            }
+                          />
+                        ))}
+                      </List>
+                    ) : (
+                      <EmptyState
+                        title="No badges yet"
+                        description="This developer has not been awarded any badges."
+                        isCompact
+                      />
+                    )}
+                  </VStack>
+
+                  <Divider />
+
+                  <VStack gap={4}>
+                    <SectionHeading
+                      title="Rankings"
+                      description="Developers ranked by reputation score."
+                      actions={
+                        skillOptions.length > 0 ? (
+                          <Selector
+                            label="Filter by skill"
+                            options={skillOptions}
+                            value={skill}
+                            onChange={setSkill}
+                            hasClear
+                            placeholder="All skills"
+                            width={240}
+                          />
+                        ) : undefined
+                      }
+                    />
+                    {skill ? (
+                      <SkillRankings skill={skill} />
+                    ) : (
+                      <RankingsTable rows={rankings} />
+                    )}
+                  </VStack>
+                </VStack>
+              );
+            }}
+          />
+        </LayoutContent>
+      }
+    />
   );
 }
