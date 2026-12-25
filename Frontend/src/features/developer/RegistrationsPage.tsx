@@ -35,6 +35,14 @@ function errorMessage(err: unknown, fallback: string): string {
     : fallback;
 }
 
+function applicationTypeLabel(type?: string | null): string {
+  if (type === "EQUIPE") return "Team";
+  if (type === "SOLO") return "Solo";
+  return type ?? "—";
+}
+
+const WITHDRAWABLE_STATUSES = new Set(["EN_ATTENTE", "VALIDEE", "VERIFIEE"]);
+
 async function loadRegistrations(backendUserId: string): Promise<RegistrationsData> {
   const [applicationsResult, challengesResult] = await Promise.allSettled([
     participantsApi.listApplications({ deposantId: backendUserId }),
@@ -103,15 +111,15 @@ export function RegistrationsPage() {
         header={
           <PageHeader
             title="Registrations"
-            description="Your challenge applications and their status."
+            description="Track your challenge applications and their status."
           />
         }
         content={
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so your registrations cannot be loaded. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile to load your registrations."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -123,10 +131,10 @@ export function RegistrationsPage() {
   }
 
   const pendingTitle = pending?.challengeId
-    ? state.data?.challengeTitles[pending.challengeId] ?? pending.challengeId
+    ? state.data?.challengeTitles[pending.challengeId] ?? "this challenge"
     : null;
   const pendingDescription = pending
-    ? `This will withdraw your ${pending.type === "EQUIPE" ? "team" : "solo"} application${
+    ? `This will withdraw your ${applicationTypeLabel(pending.type).toLowerCase()} application${
         pendingTitle ? ` for ${pendingTitle}` : ""
       }. This action cannot be undone.`
     : "";
@@ -138,7 +146,7 @@ export function RegistrationsPage() {
       header={
         <PageHeader
           title="Registrations"
-          description="Your challenge applications and their status."
+          description="Track your challenge applications and their status."
           actions={
             <Button label="Browse challenges" variant="secondary" href="/challenges" />
           }
@@ -198,7 +206,7 @@ export function RegistrationsPage() {
                     header: "Type",
                     renderCell: (application) => (
                       <Text type="body" color="secondary">
-                        {application.type ?? "—"}
+                        {applicationTypeLabel(application.type)}
                       </Text>
                     ),
                   },
@@ -219,18 +227,23 @@ export function RegistrationsPage() {
                   {
                     key: "actions",
                     header: "Actions",
-                    renderCell: (application) => (
-                      <Button
-                        label="Withdraw"
-                        variant="secondary"
-                        size="sm"
-                        isDisabled={!application.id || action.isPending}
-                        onClick={() => {
-                          action.clearError();
-                          setPending(application);
-                        }}
-                      />
-                    ),
+                    renderCell: (application) => {
+                      const canWithdraw =
+                        Boolean(application.id) &&
+                        (application.statut ? WITHDRAWABLE_STATUSES.has(application.statut) : true);
+                      return (
+                        <Button
+                          label="Withdraw"
+                          variant="secondary"
+                          size="sm"
+                          isDisabled={!canWithdraw || action.isPending}
+                          onClick={() => {
+                            action.clearError();
+                            setPending(application);
+                          }}
+                        />
+                      );
+                    },
                   },
                 ];
 

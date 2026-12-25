@@ -1,5 +1,3 @@
-import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Card } from "@astryxdesign/core/Card";
@@ -11,15 +9,12 @@ import { Link } from "@astryxdesign/core/Link";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Icon } from "@astryxdesign/core/Icon";
-import type { TableColumn } from "@astryxdesign/core/Table";
 import {
   AcademicCapIcon,
-  BeakerIcon,
+  BuildingOffice2Icon,
   CheckIcon,
-  ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   CodeBracketIcon,
-  FingerPrintIcon,
   ShieldCheckIcon,
   TrophyIcon,
 } from "@heroicons/react/24/outline";
@@ -35,7 +30,6 @@ import {
 import { useAuth } from "../../core/auth/auth";
 import { useAsyncData } from "../../app/view-state";
 import {
-  DataTable,
   StateView,
   SectionHeading,
   StatusBadge,
@@ -69,8 +63,9 @@ function HeroStats() {
       reputationApi.rankings(),
     ]);
     const rankings = Array.isArray(rankingsResult) ? rankingsResult : [];
+    const challenges = Array.isArray(challengePage.content) ? challengePage.content : [];
     return {
-      totalChallenges: challengePage.totalElements ?? (Array.isArray(challengePage.content) ? challengePage.content.length : 0),
+      totalChallenges: challengePage.totalElements ?? challenges.length,
       rankedDevelopers: rankings.length,
       topScore: rankings[0]?.score,
     };
@@ -83,16 +78,10 @@ function HeroStats() {
       skeletonRows={1}
       render={({ totalChallenges, rankedDevelopers, topScore }) => (
         <HStack gap={8} wrap="wrap">
+          <StatBlock value={String(totalChallenges)} label="Challenges" />
+          <StatBlock value={String(rankedDevelopers)} label="Ranked developers" />
           <StatBlock
-            value={String(totalChallenges)}
-            label="Challenges"
-          />
-          <StatBlock
-            value={String(rankedDevelopers)}
-            label="Ranked developers"
-          />
-          <StatBlock
-            value={topScore === undefined ? "—" : String(topScore)}
+            value={topScore === undefined || topScore === null ? "—" : String(topScore)}
             label="Top reputation score"
           />
         </HStack>
@@ -102,10 +91,10 @@ function HeroStats() {
 }
 
 function prizeSummary(prizes: Prize[] | null): string {
-  if (prizes === null) return "Prize unavailable";
+  if (prizes === null) return "Prize details unavailable";
   if (prizes.length === 0) return "No prizes announced";
   const currency = prizes[0]?.currency ?? "EUR";
-  const total = prizes.reduce((sum, prize) => sum + prize.amount, 0);
+  const total = prizes.reduce((sum, prize) => sum + (prize.amount ?? 0), 0);
   return formatCurrency(total, currency);
 }
 
@@ -124,8 +113,7 @@ function SpotlightCard({
             No challenge published yet
           </Text>
           <Text type="supporting" color="secondary">
-            The first open challenge will appear here as soon as a company
-            publishes it.
+            The first open challenge will appear here as soon as a company publishes it.
           </Text>
         </VStack>
       </Card>
@@ -136,18 +124,18 @@ function SpotlightCard({
 
   return (
     <Card padding={5} elevation="low">
-      <VStack gap={3}>
+      <VStack gap={4}>
         <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-          <StatusBadge status={challenge.status} />
-          <Text type="supporting" color="secondary">
-            {`Deadline ${formatDate(challenge.deadline)}`}
+          <Text type="supporting" color="secondary" weight="semibold">
+            Featured challenge
           </Text>
+          <StatusBadge status={challenge.status} />
         </HStack>
         <VStack gap={2}>
-          <Heading level={3} maxLines={2}>
+          <Heading level={3} maxLines={2} textWrap="balance">
             <Link href={href}>{challenge.title}</Link>
           </Heading>
-          <Text type="body" color="secondary" maxLines={2}>
+          <Text type="body" color="secondary" maxLines={3}>
             {challenge.description}
           </Text>
         </VStack>
@@ -159,82 +147,53 @@ function SpotlightCard({
           </HStack>
         ) : null}
         <Divider />
-        <HStack gap={3} vAlign="end" hAlign="between" wrap="wrap">
+        <HStack gap={4} vAlign="end" hAlign="between" wrap="wrap">
           <VStack gap={0}>
             <Text type="supporting" color="secondary">
               Prize pool
             </Text>
-            <Text type="body" weight="semibold">
+            <Text type="body" weight="semibold" hasTabularNumbers>
               {prizeSummary(prizes)}
             </Text>
           </VStack>
-          <Link href={href} type="body" weight="semibold">
-            View challenge
-          </Link>
-        </HStack>
-      </VStack>
-    </Card>
-  );
-}
-
-function TopDeveloperCard({ developer }: { developer: RankingEntry | null }) {
-  return (
-    <Card padding={4} height="100%">
-      <VStack gap={2} height="100%">
-        <HStack gap={2} vAlign="center">
-          <Icon icon={TrophyIcon} size="sm" color="secondary" />
-          <Text type="supporting" color="secondary">
-            Top ranked developer
-          </Text>
-        </HStack>
-        {developer ? (
-          <VStack gap={0}>
-            <Text type="body" weight="semibold" maxLines={1}>
-              {developer.displayName ?? "Unnamed developer"}
+          <VStack gap={0} hAlign="end">
+            <Text type="supporting" color="secondary">
+              Deadline
             </Text>
-            <Text type="supporting" color="secondary" hasTabularNumbers>
-              {`${developer.score ?? "—"} reputation points`}
+            <Text type="body" weight="semibold" hasTabularNumbers>
+              {formatDate(challenge.deadline)}
             </Text>
           </VStack>
-        ) : (
-          <Text type="supporting" color="secondary">
-            No ranked developers yet.
-          </Text>
-        )}
-        <StackItem size="fill" />
-        <Link href="/leaderboard" type="supporting" weight="medium">
-          View leaderboard
+        </HStack>
+        <Link href={href} type="body" weight="semibold">
+          View challenge
         </Link>
       </VStack>
     </Card>
   );
 }
 
-function SandboxCard() {
+function ProofPoint({
+  icon,
+  title,
+  description,
+}: {
+  icon: typeof ShieldCheckIcon;
+  title: string;
+  description: string;
+}) {
   return (
-    <Card padding={4} height="100%">
-      <VStack gap={2} height="100%">
-        <HStack gap={2} vAlign="center">
-          <Icon icon={ShieldCheckIcon} size="sm" color="secondary" />
-          <Text type="supporting" color="secondary">
-            Verification
-          </Text>
-        </HStack>
-        <VStack gap={1}>
-          <Text type="body" weight="semibold">
-            Verified in a sandbox
-          </Text>
-          <Text type="supporting" color="secondary">
-            Acceptance criteria run against each submission before experts
-            score the work.
-          </Text>
-        </VStack>
-        <StackItem size="fill" />
-        <Link href="/#how-it-works" type="supporting" weight="medium">
-          How it works
-        </Link>
+    <HStack gap={2} vAlign="start">
+      <Icon icon={icon} size="sm" color="secondary" />
+      <VStack gap={0}>
+        <Text type="supporting" weight="semibold">
+          {title}
+        </Text>
+        <Text type="supporting" color="secondary">
+          {description}
+        </Text>
       </VStack>
-    </Card>
+    </HStack>
   );
 }
 
@@ -276,11 +235,53 @@ function HeroShowcase() {
       onRetry={state.reload}
       skeletonRows={3}
       render={({ challenge, prizes, topDeveloper }) => (
-        <VStack gap={3}>
+        <VStack gap={4}>
           <SpotlightCard challenge={challenge} prizes={prizes} />
           <Grid columns={{ minWidth: 180, max: 2 }} gap={3} align="stretch">
-            <TopDeveloperCard developer={topDeveloper} />
-            <SandboxCard />
+            <Card padding={4} height="100%">
+              <VStack gap={2} height="100%">
+                <HStack gap={2} vAlign="center">
+                  <Icon icon={TrophyIcon} size="sm" color="secondary" />
+                  <Text type="supporting" color="secondary">
+                    Reputation teaser
+                  </Text>
+                </HStack>
+                {topDeveloper ? (
+                  <VStack gap={0}>
+                    <Text type="body" weight="semibold" maxLines={1}>
+                      {topDeveloper.displayName ?? "Unnamed developer"}
+                    </Text>
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {`${topDeveloper.score ?? "—"} reputation points`}
+                    </Text>
+                  </VStack>
+                ) : (
+                  <Text type="supporting" color="secondary">
+                    Rankings appear after verified challenge results.
+                  </Text>
+                )}
+                <StackItem size="fill" />
+                <Link href="/leaderboard" type="supporting" weight="medium">
+                  View leaderboard
+                </Link>
+              </VStack>
+            </Card>
+            <Card padding={4} height="100%">
+              <VStack gap={2} height="100%">
+                <HStack gap={2} vAlign="center">
+                  <Icon icon={ShieldCheckIcon} size="sm" color="secondary" />
+                  <Text type="supporting" color="secondary">
+                    Verification
+                  </Text>
+                </HStack>
+                <Text type="body" weight="semibold">
+                  Verified before it is scored
+                </Text>
+                <Text type="supporting" color="secondary">
+                  Submissions run against acceptance criteria in a sandbox, then experts review the result.
+                </Text>
+              </VStack>
+            </Card>
           </Grid>
         </VStack>
       )}
@@ -291,42 +292,41 @@ function HeroShowcase() {
 function Hero() {
   return (
     <Section paddingInline={6} paddingBlock={8}>
-      <Grid
-        columns={{ minWidth: 340, max: 2, repeat: "fit" }}
-        gap={8}
-        align="center"
-      >
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={8} align="start">
         <VStack gap={6}>
-          <VStack gap={4} maxWidth={560}>
+          <VStack gap={4} maxWidth={640}>
+            <Text type="label" color="secondary" weight="semibold">
+              The competitive engineering marketplace
+            </Text>
             <Heading level={1} type="display-2" textWrap="balance">
-              Real challenges. Verified code.
+              Real challenges. Verified code. Earned reputation.
             </Heading>
             <Text type="large" color="secondary">
-              Arène runs company hackathons and bounties from brief to verdict.
-              Submit a repository, see the sandbox checks and expert scores, and
-              build a public reputation.
+              Arène connects companies with developers through real technical challenges.
+              Submit working code, pass sandbox checks, and build public proof of skill.
             </Text>
           </VStack>
           <HStack gap={3} wrap="wrap">
-            <Button
-              label="Explore challenges"
-              variant="primary"
-              size="lg"
-              href="/challenges"
-            />
-            <Button
-              label="Create a challenge"
-              variant="secondary"
-              size="lg"
-              href="/company/challenges/new"
-            />
+            <Button label="Explore challenges" variant="primary" size="lg" href="/challenges" />
+            <Button label="For companies" variant="secondary" size="lg" href="/company/challenges/new" />
           </HStack>
           <VStack gap={4} maxWidth={560}>
             <Divider />
             <HeroStats />
+            <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
+              <ProofPoint
+                icon={ShieldCheckIcon}
+                title="Sandbox verified"
+                description="Acceptance criteria run before expert scoring."
+              />
+              <ProofPoint
+                icon={TrophyIcon}
+                title="Public reputation"
+                description="Verified outcomes contribute to rankings and badges."
+              />
+            </Grid>
           </VStack>
         </VStack>
-
         <HeroShowcase />
       </Grid>
     </Section>
@@ -349,7 +349,7 @@ function FeaturedChallengeCard({ item }: { item: FeaturedChallenge }) {
           <VStack gap={3}>
             <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
               <StatusBadge status={challenge.status} />
-              <Text type="supporting" color="secondary">
+              <Text type="supporting" color="secondary" hasTabularNumbers>
                 {`Closes ${formatDate(challenge.deadline)}`}
               </Text>
             </HStack>
@@ -374,7 +374,7 @@ function FeaturedChallengeCard({ item }: { item: FeaturedChallenge }) {
             <Text type="supporting" color="secondary">
               Prize pool
             </Text>
-            <Text type="body" weight="semibold">
+            <Text type="body" weight="semibold" hasTabularNumbers>
               {prizeSummary(prizes)}
             </Text>
           </VStack>
@@ -390,7 +390,7 @@ function FeaturedChallengeCard({ item }: { item: FeaturedChallenge }) {
 function FeaturedChallenges() {
   const state = useAsyncData<FeaturedChallenge[]>(async () => {
     const page = await challengesApi.list({ size: 6 });
-    const items = Array.isArray(page.content) ? page.content.slice(0, 6) : [];
+    const items = Array.isArray(page.content) ? page.content.slice(0, 3) : [];
     return Promise.all(
       items.map(async (challenge): Promise<FeaturedChallenge> => {
         if (!challenge.id) {
@@ -429,32 +429,32 @@ function FeaturedChallenges() {
 
 const HOW_IT_WORKS_STEPS = [
   {
-    label: "Register",
-    title: "Find a challenge and enter",
+    label: "Publish",
+    title: "A company defines the brief",
     icon: ClipboardDocumentListIcon,
     description:
-      "Companies publish the brief, criteria, deadline and prizes. Developers apply solo or with a team.",
+      "Each challenge sets the problem, deadline, prize, and acceptance criteria up front.",
   },
   {
-    label: "Submit",
-    title: "Send your repository",
+    label: "Build",
+    title: "Developers submit real code",
     icon: CodeBracketIcon,
     description:
-      "Submit the repository, branch and commit you want evaluated for the challenge.",
+      "Submit the repository, branch, and commit you want evaluated — solo or with a team.",
   },
   {
     label: "Verify",
-    title: "Get checked and scored",
+    title: "Work is checked and scored",
     icon: ShieldCheckIcon,
     description:
-      "Acceptance criteria run in a sandbox, similarity is checked, and experts score the work against a rubric.",
+      "Automated sandbox checks run first. Experts then score submissions against the rubric.",
   },
   {
-    label: "Rank",
-    title: "Earn reputation and prizes",
+    label: "Earn",
+    title: "Results become reputation",
     icon: TrophyIcon,
     description:
-      "Passed submissions and wins build public reputation. Winners and rankings appear on the leaderboard.",
+      "Winners get prizes and every verified outcome contributes to a public reputation profile.",
   },
 ] as const;
 
@@ -463,11 +463,11 @@ function HowItWorks() {
     <Section variant="muted" paddingInline={6} paddingBlock={8}>
       <VStack gap={8}>
         <VStack gap={2} maxWidth={640}>
-          <Heading level={2} id="how-it-works">
-            From open challenge to public ranking
+          <Heading level={2} id="how-it-works" textWrap="balance">
+            From challenge to verified reputation
           </Heading>
           <Text type="body" color="secondary">
-            Four clear stages, from the brief to the final ranking.
+            A clear process for companies posting work and developers proving skill.
           </Text>
         </VStack>
         <Grid columns={{ minWidth: 220, max: 4 }} gap={6}>
@@ -493,17 +493,17 @@ function HowItWorks() {
 }
 
 const COMPANY_CAPABILITIES = [
-  "Publish a challenge with a deadline, tags, prizes and weighted acceptance criteria.",
-  "Review applications from solo developers and teams.",
-  "Assign experts and rubrics, then declare winners from the scored submissions.",
-  "Follow submissions and sandbox verdicts from one workspace.",
+  "Publish a challenge with a deadline, tags, prizes, and acceptance criteria.",
+  "Review applications and assign experts with a scoring rubric.",
+  "Track submissions and sandbox verdicts from one workspace.",
+  "Select winners based on verified, scored results.",
 ] as const;
 
 const DEVELOPER_CAPABILITIES = [
-  "Register solo or with a team on any open challenge.",
-  "Submit a repository URL, branch and commit.",
-  "Track sandbox checks and the expert verdict for each submission.",
-  "Earn reputation, badges and a place on the leaderboard.",
+  "Find open challenges that match your skills.",
+  "Submit a repository, branch, and commit for evaluation.",
+  "See sandbox checks and expert feedback on your work.",
+  "Earn reputation, badges, and a visible leaderboard rank.",
 ] as const;
 
 function CapabilityRow({ children }: { children: string }) {
@@ -522,203 +522,57 @@ function CapabilityRow({ children }: { children: string }) {
 function AudienceSplit() {
   return (
     <Section paddingInline={6} paddingBlock={8}>
-      <VStack gap={8}>
-        <VStack gap={2} maxWidth={640}>
-          <Heading level={2}>For companies and for developers</Heading>
-          <Text type="body" color="secondary">
-            Both sides work from the same challenge record, from publication to
-            final verdict.
-          </Text>
-        </VStack>
-        <Grid columns={{ minWidth: 300, max: 2 }} gap={8}>
-          <VStack gap={4}>
-            <VStack gap={1}>
-              <Heading level={3}>For companies</Heading>
-              <Text type="body" color="secondary">
-                Open a challenge, collect applications and judge work against
-                your own criteria.
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={8}>
+        <VStack gap={5}>
+          <VStack gap={2} maxWidth={560}>
+            <HStack gap={2} vAlign="center">
+              <Icon icon={BuildingOffice2Icon} size="md" color="secondary" />
+              <Text type="label" color="secondary" weight="semibold">
+                For companies
               </Text>
-            </VStack>
-            <VStack gap={3}>
-              {COMPANY_CAPABILITIES.map((capability) => (
-                <CapabilityRow key={capability}>{capability}</CapabilityRow>
-              ))}
-            </VStack>
-            <HStack>
-              <Link href="/company/challenges/new" type="body" weight="semibold">
-                Create a challenge
-              </Link>
             </HStack>
+            <Heading level={2} textWrap="balance">
+              Hire from real work, not claims
+            </Heading>
+            <Text type="body" color="secondary">
+              Post a real technical challenge and evaluate developers on working code,
+              automated checks, and expert review.
+            </Text>
           </VStack>
-
-          <VStack gap={4}>
-            <VStack gap={1}>
-              <Heading level={3}>For developers</Heading>
-              <Text type="body" color="secondary">
-                Join with a team or solo, submit your repository and see exactly
-                how it was scored.
-              </Text>
-            </VStack>
-            <VStack gap={3}>
-              {DEVELOPER_CAPABILITIES.map((capability) => (
-                <CapabilityRow key={capability}>{capability}</CapabilityRow>
-              ))}
-            </VStack>
-            <HStack>
-              <Link href="/challenges" type="body" weight="semibold">
-                Explore challenges
-              </Link>
-            </HStack>
+          <VStack gap={3}>
+            {COMPANY_CAPABILITIES.map((item) => (
+              <CapabilityRow key={item}>{item}</CapabilityRow>
+            ))}
           </VStack>
-        </Grid>
-      </VStack>
-    </Section>
-  );
-}
-
-const VERIFICATION_PILLARS = [
-  {
-    title: "Acceptance criteria",
-    icon: ClipboardDocumentCheckIcon,
-    description:
-      "Organisers define weighted criteria, with an optional test command, that a submission must meet.",
-  },
-  {
-    title: "Sandbox run",
-    icon: BeakerIcon,
-    description:
-      "Verification runs the criteria and records passed, failed and total checks, coverage and duration.",
-  },
-  {
-    title: "Similarity check",
-    icon: FingerPrintIcon,
-    description:
-      "Submissions are compared against others to surface overlap and flag matches for review.",
-  },
-  {
-    title: "Expert rubric",
-    icon: AcademicCapIcon,
-    description:
-      "Experts score submissions against a rubric; weighted scores feed the leaderboard and decide winners.",
-  },
-] as const;
-
-function VerificationPillars() {
-  return (
-    <Section variant="muted" paddingInline={6} paddingBlock={8}>
-      <VStack gap={8}>
-        <VStack gap={2} maxWidth={640}>
-          <Heading level={2}>What gets checked</Heading>
-          <Text type="body" color="secondary">
-            A submission is scored on published criteria, a sandbox run, a
-            similarity report and an expert rubric.
-          </Text>
-        </VStack>
-        <Grid columns={{ minWidth: 280, max: 2 }} gap={6}>
-          {VERIFICATION_PILLARS.map((pillar) => (
-            <VStack key={pillar.title} gap={3}>
-              <Divider />
-              <HStack gap={2} vAlign="center">
-                <Icon icon={pillar.icon} size="md" color="secondary" />
-                <Heading level={3}>{pillar.title}</Heading>
-              </HStack>
-              <Text type="body" color="secondary">
-                {pillar.description}
-              </Text>
-            </VStack>
-          ))}
-        </Grid>
-      </VStack>
-    </Section>
-  );
-}
-
-const LEADERBOARD_COLUMNS: TableColumn<RankingEntry>[] = [
-  {
-    key: "rank",
-    header: "Rank",
-    renderCell: (entry) => (
-      <Text hasTabularNumbers>{entry.rank ?? "—"}</Text>
-    ),
-  },
-  {
-    key: "displayName",
-    header: "Developer",
-    renderCell: (entry) => entry.displayName ?? "—",
-  },
-  {
-    key: "score",
-    header: "Score",
-    align: "end",
-    renderCell: (entry) => (
-      <Text hasTabularNumbers>{entry.score ?? "—"}</Text>
-    ),
-  },
-];
-
-function LeaderboardTeaser() {
-  const state = useAsyncData(() => reputationApi.rankings(), []);
-
-  return (
-    <StateView
-      state={state}
-      onRetry={state.reload}
-      emptyTitle="No ranked developers yet"
-      emptyDescription="Rankings appear after challenges are judged and reputation events are recorded."
-      skeletonRows={5}
-      render={(entries) => {
-        const rows = Array.isArray(entries) ? entries.slice(0, 5) : [];
-        if (rows.length === 0) {
-          return (
-            <VStack gap={1}>
-              <Text type="body" weight="semibold">
-                No ranked developers yet
-              </Text>
-              <Text type="supporting" color="secondary">
-                Rankings appear after challenges are judged and reputation events are recorded.
-              </Text>
-            </VStack>
-          );
-        }
-        return (
-          <DataTable
-            data={rows}
-            columns={LEADERBOARD_COLUMNS}
-            idKey={(entry) =>
-              entry.developerId ?? `${entry.rank ?? "r"}-${entry.displayName ?? "d"}`
-            }
-          />
-        );
-      }}
-    />
-  );
-}
-
-function LeaderboardSection() {
-  return (
-    <Section paddingInline={6} paddingBlock={8}>
-      <Grid columns={{ minWidth: 320, max: 2 }} gap={8}>
-        <VStack gap={4} maxWidth={440}>
-          <Heading level={2} textWrap="balance">
-            Reputation you can point to
-          </Heading>
-          <Text type="body" color="secondary">
-            Passed submissions and wins record reputation events. Scores,
-            badges and rankings are public on each developer profile.
-          </Text>
           <HStack>
-            <Button
-              label="Full leaderboard"
-              variant="secondary"
-              href="/leaderboard"
-            />
+            <Button label="Create a challenge" variant="secondary" href="/company/challenges/new" />
           </HStack>
         </VStack>
-        <VStack gap={3}>
-          <Text type="supporting" color="secondary" weight="semibold">
-            Top 5 developers by reputation
-          </Text>
-          <LeaderboardTeaser />
+
+        <VStack gap={5}>
+          <VStack gap={2} maxWidth={560}>
+            <HStack gap={2} vAlign="center">
+              <Icon icon={AcademicCapIcon} size="md" color="secondary" />
+              <Text type="label" color="secondary" weight="semibold">
+                For developers
+              </Text>
+            </HStack>
+            <Heading level={2} textWrap="balance">
+              Turn solved challenges into proof
+            </Heading>
+            <Text type="body" color="secondary">
+              Pick a challenge, ship a solution, and build a reputation based on
+              outcomes that can be verified.
+            </Text>
+          </VStack>
+          <VStack gap={3}>
+            {DEVELOPER_CAPABILITIES.map((item) => (
+              <CapabilityRow key={item}>{item}</CapabilityRow>
+            ))}
+          </VStack>
+          <HStack>
+            <Button label="Browse challenges" variant="secondary" href="/challenges" />
+          </HStack>
         </VStack>
       </Grid>
     </Section>
@@ -729,38 +583,20 @@ function FinalCta() {
   const { isAuthenticated, login } = useAuth();
 
   return (
-    <Section variant="muted" paddingInline={6} paddingBlock={10}>
-      <VStack gap={5} hAlign="center">
-        <VStack gap={2} hAlign="center" maxWidth={560}>
-          <Heading level={2} justify="center" textWrap="balance">
-            Pick a challenge or publish one
-          </Heading>
-          <Text type="body" color="secondary" justify="center">
-            Browse what is open now, or bring a problem with clear criteria and
-            prizes.
-          </Text>
-        </VStack>
-        <HStack gap={3} wrap="wrap" hAlign="center">
-          <Button
-            label="Browse challenges"
-            variant="primary"
-            size="lg"
-            href="/challenges"
-          />
-          {isAuthenticated ? (
-            <Button
-              label="Create a challenge"
-              variant="secondary"
-              size="lg"
-              href="/company/challenges/new"
-            />
+    <Section variant="muted" paddingInline={6} paddingBlock={8}>
+      <VStack gap={4} maxWidth={640}>
+        <Heading level={2} textWrap="balance">
+          Ready to compete on real work?
+        </Heading>
+        <Text type="body" color="secondary">
+          Explore open challenges, or sign in to register and submit your solution.
+        </Text>
+        <HStack gap={3} wrap="wrap">
+          <Button label="Explore challenges" variant="primary" size="lg" href="/challenges" />
+          {!isAuthenticated ? (
+            <Button label="Sign in" variant="secondary" size="lg" onClick={() => login()} />
           ) : (
-            <Button
-              label="Sign in"
-              variant="secondary"
-              size="lg"
-              clickAction={() => login()}
-            />
+            <Button label="Go to profile" variant="secondary" size="lg" href="/profile" />
           )}
         </HStack>
       </VStack>
@@ -769,45 +605,28 @@ function FinalCta() {
 }
 
 export function LandingPage() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    const target = document.getElementById(hash.slice(1));
-    if (!target) return;
-    const top = target.getBoundingClientRect().top + window.scrollY - 72;
-    window.scrollTo({ top, behavior: "smooth" });
-  }, [hash]);
-
   return (
     <Layout
       height="auto"
-      contentWidth={1400}
+      contentWidth={1200}
       content={
         <LayoutContent role="main" padding={0}>
-          <VStack gap={0}>
-            <Hero />
-            <Section paddingInline={6} paddingBlock={8}>
-              <VStack gap={6}>
-                <SectionHeading
-                  title="Featured challenges"
-                  description="Open hackathons and bounties from the challenge catalogue."
-                  actions={
-                    <Button
-                      label="View all challenges"
-                      variant="secondary"
-                      href="/challenges"
-                    />
-                  }
-                />
-                <FeaturedChallenges />
-              </VStack>
-            </Section>
-            <HowItWorks />
-            <AudienceSplit />
-            <VerificationPillars />
-            <LeaderboardSection />
-            <FinalCta />
-          </VStack>
+          <Hero />
+          <Divider />
+          <Section paddingInline={6} paddingBlock={8}>
+            <VStack gap={6}>
+              <SectionHeading
+                title="Open challenges"
+                description="Real briefs from companies, with clear criteria and visible rewards."
+                level={2}
+                actions={<Button label="View all challenges" variant="ghost" href="/challenges" />}
+              />
+              <FeaturedChallenges />
+            </VStack>
+          </Section>
+          <HowItWorks />
+          <AudienceSplit />
+          <FinalCta />
         </LayoutContent>
       }
     />

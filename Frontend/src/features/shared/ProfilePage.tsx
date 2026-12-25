@@ -37,6 +37,16 @@ function parseSkills(value: string): string[] {
     .filter(Boolean);
 }
 
+function roleLabel(role: string): string {
+  const labels: Record<string, string> = {
+    DEVELOPER: "Developer",
+    COMPANY: "Company",
+    ADMIN: "Admin",
+    EXPERT: "Expert",
+  };
+  return labels[role] ?? role.replaceAll("_", " ").toLowerCase();
+}
+
 function ParticipantForm({
   participant,
   userId,
@@ -178,11 +188,11 @@ export function ProfilePage() {
   return (
     <Layout
       height="auto"
-      contentWidth={1440}
+      contentWidth={1200}
       header={
         <PageHeader
           title="Profile"
-          description="Your Keycloak identity and linked participant record."
+          description="Manage your developer identity and the information shown for your participation."
           actions={
             backendId ? (
               <Button
@@ -201,7 +211,7 @@ export function ProfilePage() {
               <VStack gap={1}>
                 <SectionHeading
                   title="Account"
-                  description="Details from your signed-in account."
+                  description="Your signed-in account details."
                 />
               </VStack>
               <VStack gap={4}>
@@ -212,7 +222,11 @@ export function ProfilePage() {
                     description="Email address"
                   />
                   <ListItem
-                    label={user.roles.length > 0 ? user.roles.join(", ") : "No roles assigned"}
+                    label={
+                      user.roles.length > 0
+                        ? user.roles.map(roleLabel).join(", ")
+                        : "No roles assigned"
+                    }
                     description="Roles"
                   />
                 </List>
@@ -225,8 +239,8 @@ export function ProfilePage() {
               <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
                 <VStack gap={1}>
                   <SectionHeading
-                    title="Participant profile"
-                    description="Edit the profile information visible for your participation."
+                    title="Profile details"
+                    description="Edit the information used across your challenges and reputation."
                   />
                 </VStack>
                 <VStack gap={4}>

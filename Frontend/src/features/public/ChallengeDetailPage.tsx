@@ -4,7 +4,6 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Card } from "@astryxdesign/core/Card";
-import { Section } from "@astryxdesign/core/Section";
 import { Text, Heading } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -15,6 +14,8 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { useToast } from "@astryxdesign/core/Toast";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Link } from "@astryxdesign/core/Link";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import {
   challengesApi,
@@ -28,7 +29,6 @@ import { useAction, useAsyncData } from "../../app/view-state";
 import {
   ConfirmAction,
   DataTable,
-  SectionHeading,
   StateView,
   StatusBadge,
   formatCurrency,
@@ -51,19 +51,13 @@ const CRITERIA_COLUMNS: TableColumn<AcceptanceCriterion>[] = [
     key: "weight",
     header: "Weight",
     align: "end",
-    renderCell: (criterion) => (
-      <Text hasTabularNumbers>{String(criterion.weight)}</Text>
-    ),
+    renderCell: (criterion) => <Text hasTabularNumbers>{String(criterion.weight)}</Text>,
   },
   {
     key: "testCommand",
     header: "Test command",
     renderCell: (criterion) =>
-      criterion.testCommand ? (
-        <Text type="code">{criterion.testCommand}</Text>
-      ) : (
-        "—"
-      ),
+      criterion.testCommand ? <Text type="code">{criterion.testCommand}</Text> : "—",
   },
 ];
 
@@ -81,29 +75,26 @@ const PRIZE_COLUMNS: TableColumn<Prize>[] = [
       <Text hasTabularNumbers>{formatCurrency(prize.amount, prize.currency)}</Text>
     ),
   },
-  {
-    key: "currency",
-    header: "Currency",
-    renderCell: (prize) => prize.currency,
-  },
 ];
 
 const TABS = ["overview", "criteria", "prizes"] as const;
+
+function prizeTotal(prizes: Prize[]): string {
+  if (prizes.length === 0) return "No prizes announced";
+  const currency = prizes[0]?.currency ?? "EUR";
+  const total = prizes.reduce((sum, prize) => sum + (prize.amount ?? 0), 0);
+  return formatCurrency(total, currency);
+}
 
 function OverviewTab({ challenge }: { challenge: Challenge }) {
   return (
     <VStack gap={5}>
       <Text type="body">{challenge.description}</Text>
       <MetadataList columns="multi" orientation="vertical" label={{ position: "top" }}>
-        <MetadataListItem label="Deadline">
-          {formatDateTime(challenge.deadline)}
-        </MetadataListItem>
-        <MetadataListItem label="Published">
-          {formatDateTime(challenge.publishedAt)}
-        </MetadataListItem>
-        <MetadataListItem label="Created">
-          {formatDateTime(challenge.createdAt)}
-        </MetadataListItem>
+        <MetadataListItem label="Deadline">{formatDateTime(challenge.deadline)}</MetadataListItem>
+        {challenge.publishedAt ? (
+          <MetadataListItem label="Published">{formatDateTime(challenge.publishedAt)}</MetadataListItem>
+        ) : null}
       </MetadataList>
     </VStack>
   );
@@ -113,8 +104,8 @@ function CriteriaTab({ criteria }: { criteria: AcceptanceCriterion[] }) {
   if (criteria.length === 0) {
     return (
       <EmptyState
-        title="No acceptance criteria defined"
-        description="The organiser has not published acceptance criteria for this challenge yet."
+        title="No acceptance criteria published"
+        description="The organizer has not published acceptance criteria for this challenge yet."
       />
     );
   }
@@ -146,7 +137,7 @@ function RegistrationPanel({
   challengeId: string;
   challengeTitle: string;
 }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, login } = useAuth();
   const showToast = useToast();
   const [type, setType] = useState<"SOLO" | "EQUIPE">("SOLO");
   const [motivation, setMotivation] = useState("");
@@ -159,16 +150,24 @@ function RegistrationPanel({
       ? String(user.backendUserId)
       : undefined;
 
-  if (!isAuthenticated || !deposantId) {
+  if (!isAuthenticated) {
+    return (
+      <VStack gap={3}>
+        <Heading level={3}>Register for this challenge</Heading>
+        <Text type="supporting" color="secondary">
+          Sign in to submit your application and track your submission.
+        </Text>
+        <Button label="Sign in to register" variant="primary" onClick={() => login()} />
+      </VStack>
+    );
+  }
+
+  if (!deposantId) {
     return (
       <Banner
         status="warning"
         title="Account not ready for registration"
-        description={
-          isAuthenticated
-            ? "Your account is signed in, but your participant profile is not linked yet. Contact support or complete your profile setup before registering."
-            : "Sign in to register for this challenge."
-        }
+        description="Your account is signed in, but your participant profile is not linked yet. Complete your profile setup before registering."
       />
     );
   }
@@ -178,7 +177,7 @@ function RegistrationPanel({
       <Banner
         status="success"
         title="Application submitted"
-        description={`Your registration for “${challengeTitle}” was sent to the participants service.`}
+        description={`Your registration for “${challengeTitle}” was sent.`}
       />
     );
   }
@@ -201,9 +200,9 @@ function RegistrationPanel({
   return (
     <VStack gap={4}>
       <VStack gap={1}>
-        <Heading level={2}>Register</Heading>
+        <Heading level={3}>Register for this challenge</Heading>
         <Text type="supporting" color="secondary">
-          Submit your application to participate in this challenge.
+          Apply as a solo developer or as a team.
         </Text>
       </VStack>
       <Selector
@@ -227,9 +226,7 @@ function RegistrationPanel({
         rows={4}
         isRequired
       />
-      {error ? (
-        <Banner status="error" title="Registration failed" description={error} />
-      ) : null}
+      {error ? <Banner status="error" title="Registration failed" description={error} /> : null}
       <Button
         label="Register"
         variant="primary"
@@ -266,11 +263,8 @@ export function ChallengeDetailPage() {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (value === "overview") {
-          next.delete("tab");
-        } else {
-          next.set("tab", value);
-        }
+        if (value === "overview") next.delete("tab");
+        else next.set("tab", value);
         return next;
       },
       { replace: true },
@@ -300,26 +294,37 @@ export function ChallengeDetailPage() {
             onRetry={state.reload}
             skeletonRows={6}
             render={({ challenge, criteria, prizes }) => (
-              <VStack gap={8}>
-                <VStack gap={4}>
-                  <SectionHeading
-                    title={challenge.title}
-                    description={`Deadline ${formatDateTime(challenge.deadline)}`}
-                    actions={<StatusBadge status={challenge.status} />}
-                  />
+              <VStack gap={6}>
+                <VStack gap={3}>
+                  <Link href="/challenges" type="supporting" color="secondary">
+                    Back to challenges
+                  </Link>
+                  <HStack gap={3} vAlign="start" hAlign="between" wrap="wrap">
+                    <VStack gap={2} maxWidth={760}>
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <StatusBadge status={challenge.status} />
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {`Deadline ${formatDateTime(challenge.deadline)}`}
+                        </Text>
+                      </HStack>
+                      <Heading level={1} textWrap="balance">
+                        {challenge.title}
+                      </Heading>
+                      <Text type="body" color="secondary" maxLines={3}>
+                        {challenge.description}
+                      </Text>
+                    </VStack>
+                  </HStack>
                   {challenge.tags && challenge.tags.length > 0 ? (
                     <HStack gap={1} wrap="wrap">
                       {challenge.tags.map((tag) => (
-                        <Badge key={tag} label={tag} />
+                        <Badge key={tag} label={tag} variant="neutral" />
                       ))}
                     </HStack>
                   ) : null}
                 </VStack>
 
-                <Grid
-                  columns={{ minWidth: 320, max: 2, repeat: "fit" }}
-                  gap={6}
-                >
+                <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={6} align="start">
                   <VStack gap={4}>
                     <TabList value={tab} onChange={setTab} hasDivider>
                       <Tab value="overview" label="Overview" />
@@ -331,14 +336,33 @@ export function ChallengeDetailPage() {
                     {tab === "prizes" ? <PrizesTab prizes={prizes} /> : null}
                   </VStack>
 
-                  <Section variant="transparent" padding={0}>
+                  <VStack gap={4}>
+                    <Card padding={5}>
+                      <VStack gap={4}>
+                        <Heading level={3}>Challenge summary</Heading>
+                        <MetadataList columns="single" orientation="vertical" label={{ position: "top" }}>
+                          <MetadataListItem label="Prize pool">
+                            <Text hasTabularNumbers>{prizeTotal(prizes)}</Text>
+                          </MetadataListItem>
+                          <MetadataListItem label="Deadline">
+                            <Text hasTabularNumbers>{formatDateTime(challenge.deadline)}</Text>
+                          </MetadataListItem>
+                          <MetadataListItem label="Acceptance criteria">
+                            <Text hasTabularNumbers>{String(criteria.length)}</Text>
+                          </MetadataListItem>
+                          <MetadataListItem label="Verification">
+                            Sandbox checks and expert scoring
+                          </MetadataListItem>
+                        </MetadataList>
+                      </VStack>
+                    </Card>
                     <Card padding={5}>
                       <RegistrationPanel
                         challengeId={challenge.id ?? id ?? ""}
                         challengeTitle={challenge.title}
                       />
                     </Card>
-                  </Section>
+                  </VStack>
                 </Grid>
               </VStack>
             )}

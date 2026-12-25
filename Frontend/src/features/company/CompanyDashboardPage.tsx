@@ -61,7 +61,7 @@ type DashboardData = {
 function challengeTitleFor(challenges: Challenge[], challengeId?: string): string {
   if (!challengeId) return "—";
   const match = challenges.find((challenge) => challenge.id === challengeId);
-  return match?.title?.trim() || challengeId;
+  return match?.title?.trim() || "Untitled challenge";
 }
 
 function timestampOf(value?: string | null): number {
@@ -70,19 +70,12 @@ function timestampOf(value?: string | null): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-const APPLICATION_BADGE_LABELS: Record<NonNullable<Candidature["statut"]>, string> = {
-  EN_ATTENTE: "PENDING",
-  VALIDEE: "ACCEPTED",
-  REJETEE: "REJECTED",
-  VERIFIEE: "VERIFIED",
-  GAGNANTE: "WINNER",
-};
-
-function applicationBadgeStatus(
-  statut?: Candidature["statut"],
-): string | undefined {
-  if (!statut) return undefined;
-  return APPLICATION_BADGE_LABELS[statut] ?? statut;
+function applicationTypeLabel(application: Candidature): string {
+  if (application.type === "EQUIPE") {
+    return application.equipeNom ? `Team · ${application.equipeNom}` : "Team";
+  }
+  if (application.type === "SOLO") return "Solo";
+  return "—";
 }
 
 export function CompanyDashboardPage() {
@@ -166,12 +159,12 @@ export function CompanyDashboardPage() {
       header={
         <PageHeader
           title="Company overview"
-          description="Challenges, applications, and evaluations across your workspace."
+          description="Track your challenges, review applications, and follow evaluation progress."
           actions={
             <HStack gap={2} wrap="wrap">
-              <Button label="Monitoring" variant="secondary" href="/company/monitoring" />
+              <Button label="Open monitoring" variant="secondary" href="/company/monitoring" />
               <Button
-                label="New challenge"
+                label="Create challenge"
                 variant="primary"
                 href="/company/challenges/new"
               />
@@ -200,9 +193,13 @@ export function CompanyDashboardPage() {
                 const publishedCount = data.challenges.filter(
                   (challenge) => challenge.status === "PUBLISHED",
                 ).length;
+                const pendingCount = data.applications.filter(
+                  (application) => application.statut === "EN_ATTENTE",
+                ).length;
                 const stats = [
                   { label: "Challenges", value: data.totalChallenges },
                   { label: "Published", value: publishedCount },
+                  { label: "Pending decisions", value: pendingCount },
                   { label: "Applications", value: data.applications.length },
                   { label: "Evaluations", value: data.evaluations.length },
                 ];
@@ -227,10 +224,10 @@ export function CompanyDashboardPage() {
                         ) : (
                           <Text>{challenge.title || "Untitled challenge"}</Text>
                         )}
-                        <Text type="supporting" color="secondary">
-                          {challenge.enterpriseId
-                            ? `Enterprise id: ${challenge.enterpriseId}`
-                            : "No enterprise id provided"}
+                        <Text type="supporting" color="secondary" maxLines={1}>
+                          {challenge.tags && challenge.tags.length > 0
+                            ? challenge.tags.join(", ")
+                            : "No tags"}
                         </Text>
                       </VStack>
                     ),
@@ -244,14 +241,6 @@ export function CompanyDashboardPage() {
                     key: "deadline",
                     header: "Deadline",
                     renderCell: (challenge) => formatDate(challenge.deadline),
-                  },
-                  {
-                    key: "tags",
-                    header: "Tags",
-                    renderCell: (challenge) =>
-                      challenge.tags && challenge.tags.length > 0
-                        ? challenge.tags.join(", ")
-                        : "—",
                   },
                   {
                     key: "actions",
@@ -286,16 +275,10 @@ export function CompanyDashboardPage() {
                     renderCell: (application) => (
                       <VStack gap={1}>
                         <Text>
-                          {application.deposantNomComplet ??
-                            application.deposantId ??
-                            "—"}
+                          {application.deposantNomComplet ?? "Applicant"}
                         </Text>
                         <Text type="supporting" color="secondary">
-                          {application.type === "EQUIPE"
-                            ? application.equipeNom
-                              ? `Team · ${application.equipeNom}`
-                              : "Team"
-                            : application.type ?? "—"}
+                          {applicationTypeLabel(application)}
                         </Text>
                       </VStack>
                     ),
@@ -310,14 +293,16 @@ export function CompanyDashboardPage() {
                     key: "motivation",
                     header: "Motivation",
                     renderCell: (application) => (
-                      <Text maxLines={2}>{application.motivation ?? "—"}</Text>
+                      <Text maxLines={2} color={application.motivation ? "primary" : "secondary"}>
+                        {application.motivation ?? "No motivation provided"}
+                      </Text>
                     ),
                   },
                   {
                     key: "status",
                     header: "Status",
                     renderCell: (application) => (
-                      <StatusBadge status={applicationBadgeStatus(application.statut)} />
+                      <StatusBadge status={application.statut} />
                     ),
                   },
                   {
@@ -347,7 +332,7 @@ export function CompanyDashboardPage() {
                         </HStack>
                       ) : (
                         <Text type="supporting" color="secondary">
-                          Decided
+                          Decision recorded
                         </Text>
                       ),
                   },
@@ -355,13 +340,33 @@ export function CompanyDashboardPage() {
 
                 return (
                   <VStack gap={8}>
+                    {pendingCount > 0 ? (
+                      <Banner
+                        status="info"
+                        title={
+                          pendingCount === 1
+                            ? "1 application needs a decision"
+                            : `${pendingCount} applications need a decision`
+                        }
+                        description="Review pending applications below or open monitoring for the full challenge view."
+                        endContent={
+                          <Button
+                            label="Review in monitoring"
+                            variant="secondary"
+                            size="sm"
+                            href="/company/monitoring"
+                          />
+                        }
+                      />
+                    ) : null}
+
                     <VStack gap={4}>
                       <SectionHeading
                         title="At a glance"
-                        description="Live counts from challenges, participants, and evaluation services."
+                        description="Live counts from your challenges, applications, and evaluations."
                       />
                       <Grid
-                        columns={{ minWidth: 180, repeat: "fit", max: 4 }}
+                        columns={{ minWidth: 180, repeat: "fit", max: 5 }}
                         gap={3}
                       >
                         {stats.map((stat) => (
@@ -382,10 +387,10 @@ export function CompanyDashboardPage() {
                     <VStack gap={4}>
                       <SectionHeading
                         title="Challenges"
-                        description="Challenges in this workspace, with their publishing status and deadlines."
+                        description="Your challenges, their status, and the next place to manage them."
                         actions={
                           <Button
-                            label="New challenge"
+                            label="Create challenge"
                             variant="secondary"
                             size="sm"
                             href="/company/challenges/new"
@@ -405,7 +410,7 @@ export function CompanyDashboardPage() {
                     <VStack gap={4}>
                       <SectionHeading
                         title="Recent applications"
-                        description="Newest applications for this workspace's challenges. Accept or reject pending ones."
+                        description="Newest applications across your challenges. Pending decisions can be handled here."
                         actions={
                           <Button
                             label="Open monitoring"
@@ -424,7 +429,7 @@ export function CompanyDashboardPage() {
                             application.challengeId ?? ""
                           }`
                         }
-                        emptyTitle="No applications for these challenges yet"
+                        emptyTitle="No applications yet"
                       />
                     </VStack>
                   </VStack>

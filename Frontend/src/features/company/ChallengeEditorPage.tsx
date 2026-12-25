@@ -185,7 +185,7 @@ function ChallengeEditorForm({
       : undefined;
   const enterpriseIdError = enterpriseId.trim()
     ? undefined
-    : "Enter the enterpriseId that owns this challenge.";
+    : "Enter the company workspace ID for this challenge.";
 
   const basicsErrors = [titleError, descriptionError, deadlineError, enterpriseIdError].filter(
     (message): message is string => Boolean(message),
@@ -450,7 +450,7 @@ function ChallengeEditorForm({
                 <VStack gap={5}>
                   <SectionHeading
                     title="Basics"
-                    description="Core details shown to developers on the public challenge page."
+                    description="Set the core brief developers will see before they register or submit."
                   />
                   <FormLayout defaultOptionality="optional">
                     <TextInput
@@ -500,12 +500,12 @@ function ChallengeEditorForm({
                       description="Comma-separated tags."
                     />
                     <TextInput
-                      label="Enterprise ID"
+                      label="Company workspace ID"
                       value={enterpriseId}
                       onChange={setEnterpriseId}
                       isRequired
-                      placeholder="Enterprise identifier"
-                      description="MS7 enterprises are not implemented yet, so enter the enterpriseId directly."
+                      placeholder="Workspace identifier"
+                      description="The identifier for the company workspace that owns this challenge."
                       status={
                         showBasicsErrors && enterpriseIdError
                           ? { type: "error", message: enterpriseIdError }
@@ -520,7 +520,7 @@ function ChallengeEditorForm({
                 <VStack gap={5}>
                   <SectionHeading
                     title="Acceptance criteria"
-                    description="Checks used to evaluate submissions. Weights and optional sandbox commands are saved with the challenge."
+                    description="Define how submissions will be evaluated. Add weights and optional sandbox test commands."
                     actions={
                       <Button
                         label="Add criterion"
@@ -533,7 +533,7 @@ function ChallengeEditorForm({
                   {criteria.length === 0 ? (
                     <EmptyState
                       title="No acceptance criteria yet"
-                      description="Add at least one criterion so submissions can be evaluated consistently."
+                      description="Add criteria when you want submissions evaluated against specific checks. You can still save a draft without them."
                       actions={
                         <Button
                           label="Add criterion"
@@ -590,6 +590,7 @@ function ChallengeEditorForm({
                               min={0}
                               step={1}
                               isRequired
+                              description="Higher values count more in evaluation."
                               status={
                                 showCriteriaErrors &&
                                 (!Number.isFinite(criterion.weight) ||
@@ -609,6 +610,7 @@ function ChallengeEditorForm({
                               }
                               isOptional
                               placeholder="npm test"
+                              description="Optional command run during automated verification."
                             />
                           </Grid>
                           <HStack hAlign="end">
@@ -630,7 +632,7 @@ function ChallengeEditorForm({
                 <VStack gap={5}>
                   <SectionHeading
                     title="Prizes"
-                    description="Prize podium for the challenge. Add one row per rank."
+                    description="Add a prize for each ranking position you want to reward."
                     actions={
                       <Button
                         label="Add prize"
@@ -643,7 +645,7 @@ function ChallengeEditorForm({
                   {prizes.length === 0 ? (
                     <EmptyState
                       title="No prizes configured"
-                      description="Add a prize podium if this challenge awards prizes."
+                      description="Add prizes if this challenge awards winners. You can still save a draft without prizes."
                       actions={
                         <Button
                           label="Add prize"
@@ -708,7 +710,8 @@ function ChallengeEditorForm({
                                 updatePrize(index, { currency: value })
                               }
                               isRequired
-                              placeholder="EUR"
+                              placeholder="TND"
+                              description="Three-letter currency code."
                               status={
                                 showPrizesErrors && !prize.currency.trim()
                                   ? {
@@ -753,7 +756,7 @@ function ChallengeEditorForm({
                     <MetadataListItem label="Tags">
                       {tags.length > 0 ? tags.join(", ") : "—"}
                     </MetadataListItem>
-                    <MetadataListItem label="Enterprise ID">
+                    <MetadataListItem label="Company workspace ID">
                       {enterpriseId.trim() || "—"}
                     </MetadataListItem>
                   </MetadataList>
@@ -780,9 +783,9 @@ function ChallengeEditorForm({
                               {index + 1}. {criterion.description.trim() || "(no description)"}
                             </Text>
                             <Text type="supporting" color="secondary">
-                              id: {criterion.id.trim() || "—"} · weight: {criterion.weight}
+                              Weight: {criterion.weight}
                               {criterion.testCommand?.trim()
-                                ? ` · test: ${criterion.testCommand.trim()}`
+                                ? ` · Test: ${criterion.testCommand.trim()}`
                                 : ""}
                             </Text>
                           </VStack>
@@ -828,7 +831,7 @@ function ChallengeEditorForm({
                   <Banner
                     status="info"
                     title="Ready to publish"
-                    description="Publishing saves the current challenge, acceptance criteria, and prizes, then makes the challenge public."
+                    description="Publishing saves the current details, criteria, and prizes, then makes the challenge public."
                   />
                   <MetadataList>
                     <MetadataListItem label="Title">
@@ -850,8 +853,7 @@ function ChallengeEditorForm({
                     ) : null}
                   </MetadataList>
                   <Text type="supporting" color="secondary">
-                    Use “Publish challenge” below to confirm. You will be taken to the
-                    public challenge page.
+                    After publishing, you’ll be taken to the public challenge page.
                   </Text>
                 </VStack>
               ) : null}

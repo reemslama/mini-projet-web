@@ -201,8 +201,8 @@ export function SubmissionNewPage() {
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so a submission cannot be created. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile before creating a submission."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -285,8 +285,8 @@ export function SubmissionNewPage() {
                     {created ? (
                       <Banner
                         status="success"
-                        title="Draft created"
-                        description={`Submission ${created.id ?? "(id not returned)"} is saved. Confirm the commit freeze to submit it.`}
+                        title="Draft saved"
+                        description="Your submission draft is saved. Review the details, then submit to freeze the commit for verification."
                         endContent={
                           <Button
                             label="Submit and freeze commit"

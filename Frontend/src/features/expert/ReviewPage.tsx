@@ -12,7 +12,6 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Divider } from "@astryxdesign/core/Divider";
 import { useToast } from "@astryxdesign/core/Toast";
 import {
@@ -128,7 +127,7 @@ function ReviewWorkspace({
     );
     if (invalid) {
       setValidationError(
-        "Enter a numeric score between 0 and the maximum for every criterion.",
+        "Enter a score between 0 and the maximum for every criterion before submitting.",
       );
       return;
     }
@@ -162,48 +161,45 @@ function ReviewWorkspace({
     <VStack gap={6}>
       <VStack gap={3}>
         <SectionHeading
-          title="Submission"
+          title="Submission context"
           description={
             data.challenge
-              ? `${data.challenge.title} · ${data.challenge.status ?? "Status unknown"}`
-              : "Challenge details unavailable."
+              ? `Reviewing a submission for ${data.challenge.title}.`
+              : "Challenge details are unavailable for this submission."
           }
         />
         {data.challenge === null ? (
           <Banner
             status="warning"
             title="Challenge details unavailable"
-            description="The challenge service did not return details for this submission's challenge."
+            description="The challenge service did not return details for this submission's challenge. You can still review the submission evidence below."
           />
         ) : null}
         <MetadataList columns={2}>
+          <MetadataListItem label="Challenge">
+            {data.challenge?.title ?? "Unknown challenge"}
+          </MetadataListItem>
+          <MetadataListItem label="Challenge status">
+            {data.challenge?.status ? <StatusBadge status={data.challenge.status} /> : "—"}
+          </MetadataListItem>
           <MetadataListItem label="Repository">
             <Link href={data.submission.repoUrl} isExternalLink>
               {data.submission.repoUrl}
             </Link>
           </MetadataListItem>
           <MetadataListItem label="Branch">{data.submission.branch}</MetadataListItem>
-          <MetadataListItem label="Status">
+          <MetadataListItem label="Submission status">
             <StatusBadge status={data.submission.status} />
           </MetadataListItem>
-          <MetadataListItem label="Commit SHA">
+          <MetadataListItem label="Commit">
             {data.submission.commitSha ? (
               <Text type="code">{data.submission.commitSha}</Text>
             ) : (
-              "—"
+              "Not provided"
             )}
           </MetadataListItem>
           <MetadataListItem label="Submitted at">
             {formatDateTime(data.submission.submittedAt)}
-          </MetadataListItem>
-          <MetadataListItem label="Applicant ID">
-            {data.submission.applicantId}
-          </MetadataListItem>
-          <MetadataListItem label="Submission ID">
-            {data.submission.id ?? submissionId}
-          </MetadataListItem>
-          <MetadataListItem label="Challenge">
-            {data.challenge?.title ?? data.submission.challengeId}
           </MetadataListItem>
         </MetadataList>
       </VStack>
@@ -211,23 +207,27 @@ function ReviewWorkspace({
       <Divider />
 
       <VStack gap={3}>
-        <SectionHeading title="Verification verdict" />
+        <SectionHeading
+          title="Verification outcome"
+          description="Automated verification results for this submission."
+        />
         {data.verdict ? (
           <MetadataList columns={2}>
             <MetadataListItem label="Result">
               {data.verdict.result ? (
                 <StatusBadge status={data.verdict.result} />
               ) : (
-                "—"
+                "No result"
               )}
             </MetadataListItem>
-            <MetadataListItem label="Passed / Failed / Total">
-              {`${data.verdict.passed ?? "—"} / ${data.verdict.failed ?? "—"} / ${data.verdict.total ?? "—"}`}
+            <MetadataListItem label="Tests passed">
+              {data.verdict.passed ?? "—"} of {data.verdict.total ?? "—"}
             </MetadataListItem>
+            <MetadataListItem label="Tests failed">{data.verdict.failed ?? "—"}</MetadataListItem>
             <MetadataListItem label="Coverage">
               {data.verdict.coverage !== undefined && data.verdict.coverage !== null
                 ? String(data.verdict.coverage)
-                : "—"}
+                : "Not reported"}
             </MetadataListItem>
             <MetadataListItem label="Verified at">
               {formatDateTime(data.verdict.verifiedAt)}
@@ -235,18 +235,18 @@ function ReviewWorkspace({
             <MetadataListItem label="Logs">
               {data.verdict.logsUrl ? (
                 <Link href={data.verdict.logsUrl} isExternalLink>
-                  Open logs
+                  Open verification logs
                 </Link>
               ) : (
-                "—"
+                "No logs link"
               )}
             </MetadataListItem>
           </MetadataList>
         ) : (
           <Banner
             status="info"
-            title="No verdict recorded"
-            description="The submission service has no verification verdict for this submission yet."
+            title="No verification verdict yet"
+            description="This submission does not have a recorded verification verdict. You can still evaluate it if the challenge rubric is available."
           />
         )}
       </VStack>
@@ -256,19 +256,19 @@ function ReviewWorkspace({
       <VStack gap={3}>
         <SectionHeading
           title="Similarity check"
-          description="Plagiarism similarity report from the verification service."
+          description="Automated similarity signal from the verification service. Flagged submissions may need closer manual review."
         />
         {data.similarity ? (
           <MetadataList columns={2}>
-            <MetadataListItem label="Max similarity">
+            <MetadataListItem label="Highest similarity">
               {similarityPercent(data.similarity.maxSimilarity)}
             </MetadataListItem>
-            <MetadataListItem label="Flagged">
+            <MetadataListItem label="Review signal">
               {data.similarity.flagged === undefined ? (
-                "—"
+                "Not reported"
               ) : (
                 <Badge
-                  label={data.similarity.flagged ? "Flagged" : "Not flagged"}
+                  label={data.similarity.flagged ? "Flagged for review" : "No flag"}
                   variant={data.similarity.flagged ? "warning" : "success"}
                 />
               )}
@@ -276,7 +276,7 @@ function ReviewWorkspace({
             <MetadataListItem label="Analyzed at">
               {formatDateTime(data.similarity.analyzedAt)}
             </MetadataListItem>
-            <MetadataListItem label="Matches">
+            <MetadataListItem label="Matches found">
               {data.similarity.matches?.length ?? 0}
             </MetadataListItem>
           </MetadataList>
@@ -293,9 +293,11 @@ function ReviewWorkspace({
 
       <VStack gap={4}>
         <SectionHeading
-          title="Rubric evaluation"
+          title="Score this submission"
           description={
-            rubric ? rubric.name ?? "Evaluation rubric" : "No rubric is defined for this challenge."
+            rubric
+              ? `Use the ${rubric.name ?? "challenge rubric"} to score each criterion. Your weighted score contributes to the challenge ranking.`
+              : "No rubric is defined for this challenge."
           }
         />
         {rubric === null ? (
@@ -308,8 +310,8 @@ function ReviewWorkspace({
         {rubric && !expert ? (
           <Banner
             status="warning"
-            title="No expert profile linked to your account"
-            description="No MS4 expert record matches your Keycloak account id. Ask an administrator to register an expert profile before scoring submissions."
+            title="Expert profile required"
+            description="No expert profile is linked to your account. An administrator must register your expert profile before you can submit scores."
           />
         ) : null}
         {rubric && expert && criteria.length === 0 ? (
@@ -325,15 +327,15 @@ function ReviewWorkspace({
               <VStack gap={3}>
                 <Banner
                   status="info"
-                  title="You already evaluated this submission"
+                  title="You already scored this submission"
                   description={`Recorded ${formatDateTime(myEvaluation.evaluatedAt)}${
                     myEvaluation.weightedScore !== undefined
-                      ? ` with a weighted score of ${myEvaluation.weightedScore.toFixed(1)} / 100`
-                      : ""
-                  }.`}
+                      ? ` with a weighted score of ${myEvaluation.weightedScore.toFixed(1)} out of 100.`
+                      : "."
+                  }`}
                 />
                 <MetadataList columns={2}>
-                  <MetadataListItem label="Weighted score">
+                  <MetadataListItem label="Your weighted score">
                     {myEvaluation.weightedScore !== undefined
                       ? `${myEvaluation.weightedScore.toFixed(1)} / 100`
                       : "—"}
@@ -341,8 +343,8 @@ function ReviewWorkspace({
                   <MetadataListItem label="Evaluated at">
                     {formatDateTime(myEvaluation.evaluatedAt)}
                   </MetadataListItem>
-                  <MetadataListItem label="Comment">
-                    {myEvaluation.comment ?? "—"}
+                  <MetadataListItem label="Your comment">
+                    {myEvaluation.comment ?? "No comment provided"}
                   </MetadataListItem>
                 </MetadataList>
               </VStack>
@@ -353,8 +355,8 @@ function ReviewWorkspace({
                 return (
                   <TextInput
                     key={key}
-                    label={`${criterion.label} (max ${criterion.maxScore})`}
-                    description={`Weight: ${criterion.weight}%`}
+                    label={`${criterion.label} (0–${criterion.maxScore})`}
+                    description={`Weight: ${criterion.weight}% of the final score`}
                     value={scores[key] ?? ""}
                     onChange={(value) =>
                       setScores((previous) => ({ ...previous, [key]: value }))
@@ -380,6 +382,9 @@ function ReviewWorkspace({
                   max={100}
                   hasValueLabel
                 />
+                <Text type="supporting" color="secondary">
+                  This preview is calculated from the scores you entered and each criterion’s weight. Submitting saves your evaluation.
+                </Text>
               </VStack>
               <TextArea
                 label="Comment"
@@ -388,7 +393,7 @@ function ReviewWorkspace({
                 isOptional
                 rows={3}
                 isDisabled={hasExistingEvaluation}
-                placeholder="Feedback for the submission"
+                placeholder="Share clear feedback about strengths, issues, or next steps"
               />
             </VStack>
             {validationError ? (
@@ -415,9 +420,13 @@ function ReviewWorkspace({
               />
               {hasExistingEvaluation ? (
                 <Text type="supporting" color="secondary">
-                  An evaluation from your expert profile already exists for this submission.
+                  Your evaluation is already recorded for this submission.
                 </Text>
-              ) : null}
+              ) : (
+                <Text type="supporting" color="secondary">
+                  Scores can’t be edited after submission.
+                </Text>
+              )}
             </HStack>
           </VStack>
         ) : null}
@@ -427,7 +436,7 @@ function ReviewWorkspace({
 
       <VStack gap={3}>
         <SectionHeading
-          title="Evaluations for this submission"
+          title="All evaluations"
           description="All expert evaluations recorded for this submission."
         />
         {data.evaluations.length === 0 ? (
@@ -439,7 +448,7 @@ function ReviewWorkspace({
             {data.evaluations.map((evaluation, index) => (
               <ListItem
                 key={evaluation.id ?? `${evaluation.expert?.id ?? "expert"}-${index}`}
-                label={evaluation.expert?.displayName ?? "Unknown expert"}
+                label={evaluation.expert?.displayName ?? "Expert evaluator"}
                 description={
                   evaluation.comment
                     ? `${evaluation.comment} · ${formatDateTime(evaluation.evaluatedAt)}`
@@ -490,9 +499,9 @@ function ReviewRail({
     <VStack gap={6}>
       <VStack gap={3}>
         <SectionHeading
-          title="Leaderboard"
+          title="Challenge ranking"
           level={3}
-          description="Weighted average scores for this challenge."
+          description="Current weighted average scores for this challenge."
         />
         {data.leaderboard.length === 0 ? (
           <Text type="supporting" color="secondary">
@@ -503,14 +512,16 @@ function ReviewRail({
             {data.leaderboard.map((entry, index) => (
               <ListItem
                 key={entry.submissionId ?? `leaderboard-${index}`}
-                label={`#${entry.rank ?? index + 1} · ${entry.submissionId ?? "Unknown submission"}`}
+                label={`Rank #${entry.rank ?? index + 1}`}
                 description={
-                  entry.applicantId ? `Applicant ${entry.applicantId}` : undefined
+                  entry.evaluationsCount !== undefined
+                    ? `${entry.evaluationsCount} evaluation${entry.evaluationsCount === 1 ? "" : "s"}`
+                    : undefined
                 }
                 endContent={
                   <Text hasTabularNumbers>
                     {entry.averageScore !== undefined
-                      ? entry.averageScore.toFixed(1)
+                      ? `${entry.averageScore.toFixed(1)} / 100`
                       : "—"}
                   </Text>
                 }
@@ -524,9 +535,9 @@ function ReviewRail({
 
       <VStack gap={3}>
         <SectionHeading
-          title="Winners"
+          title="Declared winners"
           level={3}
-          description="Declared winners for this challenge."
+          description="Final winners recorded for this challenge."
         />
         {data.winners.length === 0 ? (
           <Text type="supporting" color="secondary">
@@ -534,37 +545,44 @@ function ReviewRail({
           </Text>
         ) : (
           <List hasDividers density="compact">
-            {data.winners.map((winner, index) => (
-              <ListItem
-                key={winner.id ?? winner.submissionId ?? `winner-${index}`}
-                label={`#${winner.rank ?? index + 1} · ${winner.submissionId ?? "Unknown submission"}`}
-                description={
-                  winner.applicantId ? `Applicant ${winner.applicantId}` : undefined
-                }
-                endContent={
-                  <VStack gap={0.5}>
+            {data.winners.map((winner, index) => {
+              const rank = winner.rank ?? index + 1;
+              const placeLabel =
+                rank === 1 ? "1st place" : rank === 2 ? "2nd place" : rank === 3 ? "3rd place" : `Place ${rank}`;
+              return (
+                <ListItem
+                  key={winner.id ?? winner.submissionId ?? `winner-${index}`}
+                  label={placeLabel}
+                  description={winner.prizeAmount !== undefined ? `Prize: ${formatCurrency(winner.prizeAmount)}` : "Prize not recorded"}
+                  endContent={
                     <Text hasTabularNumbers>
-                      {winner.score !== undefined ? winner.score.toFixed(1) : "—"}
+                      {winner.score !== undefined ? `${winner.score.toFixed(1)} / 100` : "Score unavailable"}
                     </Text>
-                    {winner.prizeAmount !== undefined ? (
-                      <Text type="supporting" color="secondary">
-                        {formatCurrency(winner.prizeAmount)}
-                      </Text>
-                    ) : null}
-                  </VStack>
-                }
-              />
-            ))}
+                  }
+                />
+              );
+            })}
           </List>
         )}
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button
-            label="Declare winners"
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsConfirmOpen(true)}
-          />
-        </HStack>
+        {data.winners.length === 0 ? (
+          <VStack gap={2}>
+            <HStack gap={3} vAlign="center" wrap="wrap">
+              <Button
+                label="Declare winners"
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsConfirmOpen(true)}
+              />
+            </HStack>
+            <Text type="supporting" color="secondary">
+              Declaring winners records the top 3 ranked submissions for this challenge. This action cannot be undone.
+            </Text>
+          </VStack>
+        ) : (
+          <Text type="supporting" color="secondary">
+            Winners are already recorded for this challenge.
+          </Text>
+        )}
         {error ? (
           <Banner
             status="error"
@@ -580,7 +598,7 @@ function ReviewRail({
         <SectionHeading
           title="Similarity matches"
           level={3}
-          description="Submissions with overlapping content."
+          description="Other submissions with overlapping content."
         />
         {data.similarity === null ? (
           <Text type="supporting" color="secondary">
@@ -598,7 +616,7 @@ function ReviewRail({
                 label={
                   match.otherSubmissionId ? (
                     <Link href={`/expert/review/${match.otherSubmissionId}`}>
-                      {match.otherSubmissionId}
+                      Open matching submission
                     </Link>
                   ) : (
                     "Unknown submission"
@@ -619,7 +637,7 @@ function ReviewRail({
         isOpen={isConfirmOpen}
         onOpenChange={setIsConfirmOpen}
         title="Declare winners for this challenge?"
-        description="This computes the top 3 from the weighted leaderboard and locks them as winners. This cannot be undone."
+        description="This computes the top 3 from the weighted leaderboard and records them as winners. This action cannot be undone."
         actionLabel="Declare winners"
         actionVariant="primary"
         onAction={handleDeclareWinners}
@@ -673,8 +691,8 @@ export function ReviewPage() {
           title="Review submission"
           description={
             state.status === "ready"
-              ? state.data.challenge?.title ?? state.data.submission.challengeId
-              : "Submission details, verification and expert evaluation."
+              ? state.data.challenge?.title ?? "Submission review"
+              : "Review submission context, verification, and scoring."
           }
           actions={
             <Button

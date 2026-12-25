@@ -208,11 +208,24 @@ export function ChallengesPage() {
                 />
               </Grid>
               <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-                <Text type="supporting" color="secondary">
-                  {search.trim()
-                    ? "Title filter applies to the current page. Status, tag, and prize filters update results from the server."
-                    : "Status, tag, and prize filters update results from the server."}
-                </Text>
+                <VStack gap={1}>
+                  <Text type="supporting" color="secondary">
+                    {search.trim()
+                      ? "Title filter applies to the current page. Status, tag, and prize filters update results from the server."
+                      : "Status, tag, and prize filters update results from the server."}
+                  </Text>
+                  {activeFilterCount > 0 ? (
+                    <HStack gap={1} wrap="wrap">
+                      <Text type="supporting" color="secondary" weight="semibold">
+                        Active filters:
+                      </Text>
+                      {search.trim() ? <Badge label={`Title: ${search.trim()}`} variant="neutral" /> : null}
+                      {statusFilter ? <Badge label={`Status: ${STATUS_LABELS[statusFilter]}`} variant="neutral" /> : null}
+                      {tag.trim() ? <Badge label={`Tag: ${tag.trim()}`} variant="neutral" /> : null}
+                      {minPrize !== null ? <Badge label={`Min prize: ${minPrize}`} variant="neutral" /> : null}
+                    </HStack>
+                  ) : null}
+                </VStack>
                 {activeFilterCount > 0 ? (
                   <Button
                     label="Clear filters"
@@ -258,11 +271,13 @@ export function ChallengesPage() {
 
                 return (
                   <VStack gap={4}>
-                    {searchQuery ? (
+                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                       <Text type="supporting" color="secondary">
-                        {`Showing ${visible.length} of ${content.length} challenges on this page.`}
+                        {searchQuery
+                          ? `Showing ${visible.length} of ${content.length} challenges on this page.`
+                          : `${totalElements} challenge${totalElements === 1 ? "" : "s"} found.`}
                       </Text>
-                    ) : null}
+                    </HStack>
                     <DataTable
                       data={visible}
                       columns={COLUMNS}

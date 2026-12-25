@@ -29,6 +29,12 @@ function userDisplayName(user?: Utilisateur): string {
   return joined || user.pseudo || "—";
 }
 
+function roleLabel(role?: string | null): string {
+  if (role === "CHEF") return "Team lead";
+  if (role === "MEMBRE") return "Member";
+  return role ?? "—";
+}
+
 const memberColumns: TableColumn<MemberRow>[] = [
   {
     key: "member",
@@ -37,7 +43,7 @@ const memberColumns: TableColumn<MemberRow>[] = [
   },
   {
     key: "pseudo",
-    header: "Pseudo",
+    header: "Username",
     renderCell: (member) => (
       <Text type="body" color="secondary">
         {member.utilisateur?.pseudo ?? "—"}
@@ -58,7 +64,7 @@ const memberColumns: TableColumn<MemberRow>[] = [
     header: "Role",
     renderCell: (member) =>
       member.role ? (
-        <Badge label={member.role} variant={member.role === "CHEF" ? "info" : "neutral"} />
+        <Badge label={roleLabel(member.role)} variant={member.role === "CHEF" ? "info" : "neutral"} />
       ) : (
         <Text type="body" color="secondary">
           —
@@ -100,15 +106,15 @@ export function TeamsPage() {
         header={
           <PageHeader
             title="Teams"
-            description="Teams you belong to, grouped with their members."
+            description="Teams you belong to and the members in each team."
           />
         }
         content={
           <LayoutContent role="main" padding={6}>
             <Banner
               status="warning"
-              title="Identity not linked to MS2"
-              description="Your signed-in account is not linked to an MS2 participant record, so your teams cannot be loaded. Open your profile to check the link."
+              title="Profile not linked yet"
+              description="Your account is signed in, but no participant profile is linked. Link your profile to load your teams."
               endContent={
                 <Button label="Open profile" variant="secondary" size="sm" href="/profile" />
               }
@@ -126,7 +132,7 @@ export function TeamsPage() {
       header={
         <PageHeader
           title="Teams"
-          description="Teams you belong to, grouped with their members."
+          description="Teams you belong to and the members in each team."
         />
       }
       content={
@@ -134,15 +140,15 @@ export function TeamsPage() {
           <VStack gap={6}>
             <Banner
               status="info"
-              title="Team creation is not available in MS2"
-              description="The current MS2 participants API only returns the teams a user already belongs to. Creating a team or inviting members is not supported yet, so no create action is offered here."
+              title="Team creation is not available yet"
+              description="You can view teams you already belong to here. Creating a team or inviting members is not available yet."
             />
 
             <StateView
               state={state}
               onRetry={state.reload}
               emptyTitle="No teams yet"
-              emptyDescription="You are not a member of any team returned by MS2. Creating and inviting teams is not available in the current MS2 API."
+              emptyDescription="You are not a member of any team yet. Team creation and invitations are not available right now."
               skeletonRows={5}
               render={(teams) => {
                 if (!teams) return null;

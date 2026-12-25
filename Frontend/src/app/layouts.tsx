@@ -50,7 +50,7 @@ function BrandHeading() {
     <TopNavHeading
       heading="Arène"
       headingHref="/"
-      subheading="Hackathons & bounties"
+      subheading="Real challenges. Verified code."
     />
   );
 }
@@ -88,7 +88,7 @@ function PublicFooter() {
               Arène
             </Text>
             <Text type="supporting" color="secondary">
-              Hackathons &amp; bounties
+              Real challenges. Verified code.
             </Text>
           </VStack>
           <HStack gap={4} vAlign="center" wrap="wrap">
@@ -117,7 +117,7 @@ function PublicFooter() {
         </HStack>
         <Divider />
         <Text type="supporting" color="secondary">
-          Arène — hackathons and bounties
+          Built for developers and companies who value verified work.
         </Text>
       </VStack>
     </Section>
@@ -150,7 +150,6 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   href="/leaderboard"
                   isSelected={pathname === "/leaderboard"}
                 />
-                <TopNavItem label="How it works" href="/#how-it-works" />
               </>
             }
             endContent={
