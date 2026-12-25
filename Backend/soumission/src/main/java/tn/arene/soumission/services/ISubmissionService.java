@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import tn.arene.soumission.dto.ChallengeEligibilityResponse;
+import tn.arene.soumission.dto.ParticipantProfileResponse;
+import tn.arene.soumission.dto.SubmissionContextResponse;
 import tn.arene.soumission.dto.SubmissionCreateRequest;
 import tn.arene.soumission.dto.SubmissionResponse;
 import tn.arene.soumission.entities.Submission;
@@ -35,4 +38,16 @@ public interface ISubmissionService {
 
 	/** Accès interne pour les autres services : ne jamais exposer depuis un contrôleur. */
 	Submission requireEntity(UUID id);
+
+	// Sync 1 (MS1 seulement) : vérifier l'éligibilité d'un défi avant soumission.
+	ChallengeEligibilityResponse checkChallengeEligibility(UUID challengeId);
+
+	// Sync 2 (MS2 seulement) : récupérer le profil candidat + stats locales.
+	ParticipantProfileResponse getApplicantProfile(UUID applicantId);
+
+	// Sync 3 (MS1 + MS2) : vue enrichie d'une soumission avec défi et candidat.
+	SubmissionContextResponse getSubmissionContext(UUID submissionId);
+
+	// Async support : retirer les brouillons d'un défi clôturé (commande RabbitMQ).
+	int withdrawDraftsByChallenge(UUID challengeId);
 }
