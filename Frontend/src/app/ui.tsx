@@ -4,7 +4,6 @@
  */
 
 import type { ReactNode } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -15,12 +14,8 @@ import { LayoutHeader } from "@astryxdesign/core/Layout";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Table, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import type { ViewState } from "./view-state";
-
-const styles = stylex.create({
-  fill: { flex: 1 },
-});
 
 export function PageHeader({
   title,
@@ -34,10 +29,12 @@ export function PageHeader({
   return (
     <LayoutHeader hasDivider padding={6} label={title}>
       <HStack gap={4} vAlign="center">
-        <VStack gap={1} xstyle={styles.fill}>
-          <Heading level={1}>{title}</Heading>
-          {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
-        </VStack>
+        <StackItem size="fill">
+          <VStack gap={1}>
+            <Heading level={1}>{title}</Heading>
+            {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
+          </VStack>
+        </StackItem>
         {actions}
       </HStack>
     </LayoutHeader>
@@ -57,10 +54,12 @@ export function SectionHeading({
 }) {
   return (
     <HStack gap={4} vAlign="center">
-      <VStack gap={1} xstyle={styles.fill}>
-        <Heading level={level}>{title}</Heading>
-        {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
-      </VStack>
+      <StackItem size="fill">
+        <VStack gap={1}>
+          <Heading level={level}>{title}</Heading>
+          {description ? <Text type="supporting" color="secondary">{description}</Text> : null}
+        </VStack>
+      </StackItem>
       {actions}
     </HStack>
   );
