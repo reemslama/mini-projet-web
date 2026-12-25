@@ -1,8 +1,29 @@
-# Frontend — Arène
+# bun-react-tailwind-template
 
-Application cliente Angular 21 (Node 22) de la plateforme Arène.
+To install dependencies:
 
-- Consommation des API via l’API Gateway.
-- Authentification via Keycloak (OIDC / JWT, PKCE).
+```bash
+bun install
+```
 
-Détail dans le document technique et la présentation.
+To start a development server:
+
+```bash
+bun dev
+```
+
+To run for production:
+
+```bash
+bun start
+```
+
+To type check:
+
+```bash
+bun check
+```
+
+Run `bun fmt` to format the code.
+
+This project was created using `bun init` in bun v1.4.4. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.

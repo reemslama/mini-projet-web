@@ -1,0 +1,691 @@
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Link } from "@astryxdesign/core/Link";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { Selector } from "@astryxdesign/core/Selector";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
+import {
+  challengesApi,
+  type Challenge,
+  type ChallengeListParams,
+  type ChallengePage,
+} from "../../api-clients/ms1-challenges";
+import {
+  participantsApi,
+  type ApplicationFilters,
+  type Candidature,
+} from "../../api-clients/ms2-participants";
+import {
+  submissionsApi,
+  type Submission,
+  type SubmissionStatus,
+} from "../../api-clients/ms3-submissions";
+import {
+  evaluationApi,
+  type Evaluation,
+  type Expert,
+  type Rubric,
+} from "../../api-clients/ms4-evaluation";
+import {
+  ConfirmAction,
+  DataTable,
+  LoadingContent,
+  PageHeader,
+  SectionHeading,
+  StateView,
+  StatusBadge,
+  formatDate,
+  formatDateTime,
+} from "../../app/ui";
+import { useAction, useAsyncData } from "../../app/view-state";
+
+type SignalOption = { signal?: AbortSignal };
+
+// The generated clients do not thread RequestOptions yet; keep signal support
+// explicit so in-flight reads abort when the selection or tab changes.
+const listChallenges = challengesApi.list as (
+  params?: ChallengeListParams,
+  options?: SignalOption,
+) => Promise<ChallengePage>;
+const listApplications = participantsApi.listApplications as (
+  filters?: ApplicationFilters,
+  options?: SignalOption,
+) => Promise<Candidature[]>;
+const listSubmissions = submissionsApi.list as (
+  challengeId: string,
+  status?: SubmissionStatus,
+  options?: SignalOption,
+) => Promise<Submission[]>;
+const listRubrics = evaluationApi.listRubrics as (
+  challengeId: string,
+  options?: SignalOption,
+) => Promise<Rubric[]>;
+const listEvaluations = evaluationApi.listEvaluations as (
+  options?: SignalOption,
+) => Promise<Evaluation[]>;
+const listExperts = evaluationApi.listExperts as (
+  options?: SignalOption,
+) => Promise<Expert[]>;
+
+type MonitoringTab = "applications" | "submissions" | "jury";
+type DecisionStatus = "VALIDEE" | "REJETEE";
+
+type MonitoringData =
+  | { tab: "applications"; challengeId: string; applications: Candidature[] }
+  | { tab: "submissions"; challengeId: string; submissions: Submission[] }
+  | {
+      tab: "jury";
+      challengeId: string;
+      rubrics: Rubric[];
+      experts: Expert[];
+      evaluations: Evaluation[];
+      submissions: Submission[];
+    };
+
+const TABS: { value: MonitoringTab; label: string }[] = [
+  { value: "applications", label: "Applications" },
+  { value: "submissions", label: "Submissions" },
+  { value: "jury", label: "Jury" },
+];
+
+const EMPTY_COPY: Record<MonitoringTab, string> = {
+  applications:
+    "Choose a challenge above to review and decide on its applications.",
+  submissions:
+    "Choose a challenge above to inspect its submitted repositories and verification status.",
+  jury: "Choose a challenge above to see its rubrics, experts, and evaluations.",
+};
+
+const APPLICATION_BADGE_LABELS: Record<NonNullable<Candidature["statut"]>, string> = {
+  EN_ATTENTE: "PENDING",
+  VALIDEE: "ACCEPTED",
+  REJETEE: "REJECTED",
+  VERIFIEE: "VERIFIED",
+  GAGNANTE: "WINNER",
+};
+
+function applicationBadgeStatus(
+  statut?: Candidature["statut"],
+): string | undefined {
+  if (!statut) return undefined;
+  return APPLICATION_BADGE_LABELS[statut] ?? statut;
+}
+
+function challengeOptions(challenges: Challenge[], selectedId: string | null) {
+  const options = challenges
+    .filter((challenge): challenge is Challenge & { id: string } =>
+      Boolean(challenge.id),
+    )
+    .map((challenge) => ({
+      value: challenge.id,
+      label: challenge.title?.trim() || challenge.id,
+    }));
+  if (selectedId && !options.some((option) => option.value === selectedId)) {
+    options.push({ value: selectedId, label: selectedId });
+  }
+  return options;
+}
+
+function expertColumns(evaluations: Evaluation[]): TableColumn<Expert>[] {
+  return [
+    {
+      key: "name",
+      header: "Expert",
+      renderCell: (expert) => expert.displayName ?? expert.keycloakId ?? "—",
+    },
+    {
+      key: "keycloakId",
+      header: "Keycloak ID",
+      renderCell: (expert) => expert.keycloakId ?? "—",
+    },
+    {
+      key: "domains",
+      header: "Domains",
+      renderCell: (expert) =>
+        expert.domains && expert.domains.length > 0
+          ? expert.domains.join(", ")
+          : "—",
+    },
+    {
+      key: "evaluations",
+      header: "Evaluations",
+      renderCell: (expert) => {
+        const count = evaluations.filter((evaluation) => {
+          const evaluationExpert = evaluation.expert;
+          if (!evaluationExpert) return false;
+          if (expert.id && evaluationExpert.id) {
+            return evaluationExpert.id === expert.id;
+          }
+          return (
+            Boolean(expert.keycloakId) &&
+            evaluationExpert.keycloakId === expert.keycloakId
+          );
+        }).length;
+        return String(count);
+      },
+    },
+  ];
+}
+
+function evaluationColumns(submissions: Submission[]): TableColumn<Evaluation>[] {
+  const submissionById = new Map<string, Submission>();
+  for (const submission of submissions) {
+    if (submission.id) submissionById.set(submission.id, submission);
+  }
+
+  return [
+    {
+      key: "submission",
+      header: "Submission",
+      renderCell: (evaluation) => {
+        if (!evaluation.submissionId) return "—";
+        const submission = submissionById.get(evaluation.submissionId);
+        const label =
+          submission?.repoUrl ||
+          submission?.branch ||
+          evaluation.submissionId;
+        return (
+          <Link href={`/expert/review/${evaluation.submissionId}`}>{label}</Link>
+        );
+      },
+    },
+    {
+      key: "expert",
+      header: "Expert",
+      renderCell: (evaluation) =>
+        evaluation.expert?.displayName ??
+        evaluation.expert?.keycloakId ??
+        "—",
+    },
+    {
+      key: "rubric",
+      header: "Rubric",
+      renderCell: (evaluation) => evaluation.rubric?.name ?? "—",
+    },
+    {
+      key: "score",
+      header: "Weighted score",
+      renderCell: (evaluation) =>
+        evaluation.weightedScore !== undefined
+          ? String(evaluation.weightedScore)
+          : "—",
+    },
+    {
+      key: "evaluated",
+      header: "Evaluated",
+      renderCell: (evaluation) => formatDateTime(evaluation.evaluatedAt),
+    },
+  ];
+}
+
+export function MonitoringPage() {
+  const showToast = useToast();
+  const action = useAction();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [pendingDecision, setPendingDecision] = useState<{
+    application: Candidature;
+    statut: DecisionStatus;
+  } | null>(null);
+
+  const selectedChallengeId = searchParams.get("challengeId");
+  const tabParam = searchParams.get("tab");
+  const activeTab: MonitoringTab =
+    tabParam === "submissions" || tabParam === "jury" ? tabParam : "applications";
+
+  const updateParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
+
+  const challengesState = useAsyncData<Challenge[]>(
+    async (signal) => {
+      const page = await listChallenges({ size: 50 }, { signal });
+      return page.content;
+    },
+    [],
+  );
+
+  const state = useAsyncData<MonitoringData>(
+    async (signal) => {
+      if (activeTab === "applications") {
+        const applications = selectedChallengeId
+          ? await listApplications(
+              { challengeId: selectedChallengeId },
+              { signal },
+            )
+          : [];
+        return {
+          tab: "applications" as const,
+          challengeId: selectedChallengeId ?? "",
+          applications,
+        };
+      }
+
+      if (activeTab === "submissions") {
+        const submissions = selectedChallengeId
+          ? await listSubmissions(selectedChallengeId, undefined, { signal })
+          : [];
+        return {
+          tab: "submissions" as const,
+          challengeId: selectedChallengeId ?? "",
+          submissions,
+        };
+      }
+
+      if (!selectedChallengeId) {
+        return {
+          tab: "jury" as const,
+          challengeId: "",
+          rubrics: [],
+          experts: [],
+          evaluations: [],
+          submissions: [],
+        };
+      }
+
+      const [rubrics, evaluations, experts, submissions] = await Promise.all([
+        listRubrics(selectedChallengeId, { signal }),
+        listEvaluations({ signal }),
+        listExperts({ signal }),
+        listSubmissions(selectedChallengeId, undefined, { signal }),
+      ]);
+
+      const submissionIds = new Set(
+        submissions
+          .map((submission) => submission.id)
+          .filter((id): id is string => typeof id === "string"),
+      );
+      const scopedEvaluations = evaluations.filter(
+        (evaluation) =>
+          typeof evaluation.submissionId === "string" &&
+          submissionIds.has(evaluation.submissionId),
+      );
+
+      return {
+        tab: "jury" as const,
+        challengeId: selectedChallengeId,
+        rubrics,
+        experts,
+        evaluations: scopedEvaluations,
+        submissions,
+      };
+    },
+    [selectedChallengeId, activeTab],
+  );
+
+  const openDecision = (application: Candidature, statut: DecisionStatus) => {
+    action.clearError();
+    setPendingDecision({ application, statut });
+  };
+
+  const handleConfirmDecision = async () => {
+    if (!pendingDecision) return;
+    const { application, statut } = pendingDecision;
+    const applicationId = application.id;
+    if (!applicationId) {
+      setPendingDecision(null);
+      return;
+    }
+    const succeeded = await action.run(() =>
+      participantsApi.updateApplication(applicationId, { statut }),
+    );
+    setPendingDecision(null);
+    if (!succeeded) return;
+    showToast({
+      body:
+        statut === "VALIDEE"
+          ? `Application from ${application.deposantNomComplet ?? "the applicant"} accepted.`
+          : `Application from ${application.deposantNomComplet ?? "the applicant"} rejected.`,
+      uniqueID: "monitoring-application-decision",
+    });
+    state.reload();
+  };
+
+  const applicationColumns: TableColumn<Candidature>[] = [
+    {
+      key: "applicant",
+      header: "Applicant",
+      renderCell: (application) => (
+        <VStack gap={1}>
+          <Text>
+            {application.deposantNomComplet ?? application.deposantId ?? "—"}
+          </Text>
+          <Text type="supporting" color="secondary">
+            {application.type === "EQUIPE"
+              ? application.equipeNom
+                ? `Team · ${application.equipeNom}`
+                : "Team"
+              : application.type ?? "—"}
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "motivation",
+      header: "Motivation",
+      renderCell: (application) => (
+        <Text maxLines={2}>{application.motivation ?? "—"}</Text>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      renderCell: (application) => (
+        <StatusBadge status={applicationBadgeStatus(application.statut)} />
+      ),
+    },
+    {
+      key: "applied",
+      header: "Applied",
+      renderCell: (application) => formatDate(application.dateCandidature),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      renderCell: (application) =>
+        application.statut === "EN_ATTENTE" ? (
+          <HStack gap={2} wrap="wrap">
+            <Button
+              label="Accept"
+              size="sm"
+              variant="secondary"
+              onClick={() => openDecision(application, "VALIDEE")}
+            />
+            <Button
+              label="Reject"
+              size="sm"
+              variant="destructive"
+              onClick={() => openDecision(application, "REJETEE")}
+            />
+          </HStack>
+        ) : (
+          <Text type="supporting" color="secondary">
+            Decided
+          </Text>
+        ),
+    },
+  ];
+
+  const submissionColumns: TableColumn<Submission>[] = [
+    {
+      key: "repository",
+      header: "Repository",
+      renderCell: (submission) =>
+        submission.repoUrl ? (
+          <Link href={submission.repoUrl} isExternalLink>
+            {submission.repoUrl}
+          </Link>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "branch",
+      header: "Branch",
+      renderCell: (submission) => submission.branch ?? "—",
+    },
+    {
+      key: "applicant",
+      header: "Applicant",
+      renderCell: (submission) => submission.applicantId ?? "—",
+    },
+    {
+      key: "status",
+      header: "Status",
+      renderCell: (submission) => <StatusBadge status={submission.status} />,
+    },
+    {
+      key: "submitted",
+      header: "Submitted",
+      renderCell: (submission) => formatDateTime(submission.submittedAt),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      renderCell: (submission) => {
+        if (!submission.id) return "—";
+        return (
+          <HStack gap={3} wrap="wrap">
+            <Link href={`/dev/submissions/${submission.id}`}>
+              Submission detail
+            </Link>
+            <Link href={`/expert/review/${submission.id}`}>Expert review</Link>
+          </HStack>
+        );
+      },
+    },
+  ];
+
+  const rubricColumns: TableColumn<Rubric>[] = [
+    {
+      key: "name",
+      header: "Rubric",
+      renderCell: (rubric) => rubric.name ?? "—",
+    },
+    {
+      key: "criteria",
+      header: "Criteria",
+      renderCell: (rubric) =>
+        rubric.criteria && rubric.criteria.length > 0
+          ? rubric.criteria
+              .map((criterion) => `${criterion.label} (${criterion.weight}%)`)
+              .join(" · ")
+          : "—",
+    },
+  ];
+
+  const pendingIsAccept = pendingDecision?.statut === "VALIDEE";
+  const pendingApplicant =
+    pendingDecision?.application.deposantNomComplet ??
+    pendingDecision?.application.deposantId ??
+    "this applicant";
+
+  return (
+    <Layout
+      height="fill"
+      contentWidth={1440}
+      header={
+        <PageHeader
+          title="Monitoring"
+          description="Track applications, submissions, and jury setup for each challenge."
+          actions={
+            <Button
+              label="New challenge"
+              variant="secondary"
+              href="/company/challenges/new"
+            />
+          }
+        />
+      }
+      content={
+        <LayoutContent role="main" padding={6}>
+          <VStack gap={6}>
+            {action.error ? (
+              <Banner
+                status="error"
+                title="Application update failed"
+                description={action.error}
+                isDismissable
+                onDismiss={action.clearError}
+              />
+            ) : null}
+
+            <StateView
+              state={challengesState}
+              onRetry={challengesState.reload}
+              emptyTitle="No challenges yet"
+              emptyDescription="Create a challenge before monitoring its applications and submissions."
+              emptyActions={
+                <Button
+                  label="New challenge"
+                  variant="primary"
+                  href="/company/challenges/new"
+                />
+              }
+              skeletonRows={2}
+              render={(challenges) => (
+                <Selector
+                  label="Challenge"
+                  options={challengeOptions(challenges, selectedChallengeId)}
+                  value={selectedChallengeId}
+                  onChange={(value) => updateParam("challengeId", value)}
+                  hasClear
+                  placeholder="Select a challenge"
+                  description="The selected challenge is kept in the URL so the view can be shared."
+                />
+              )}
+            />
+
+            <TabList
+              value={activeTab}
+              onChange={(value) => updateParam("tab", value)}
+              hasDivider
+            >
+              {TABS.map((tab) => (
+                <Tab key={tab.value} value={tab.value} label={tab.label} />
+              ))}
+            </TabList>
+
+            {!selectedChallengeId ? (
+              <EmptyState
+                title="No challenge selected"
+                description={EMPTY_COPY[activeTab]}
+                actions={
+                  <Button
+                    label="New challenge"
+                    variant="primary"
+                    href="/company/challenges/new"
+                  />
+                }
+              />
+            ) : (
+              <StateView
+                state={state}
+                onRetry={state.reload}
+                skeletonRows={5}
+                render={(data) => {
+                  if (
+                    data.tab !== activeTab ||
+                    data.challengeId !== selectedChallengeId
+                  ) {
+                    return <LoadingContent rows={5} />;
+                  }
+
+                  if (data.tab === "applications") {
+                    return (
+                      <DataTable
+                        data={data.applications}
+                        columns={applicationColumns}
+                        idKey={(application) =>
+                          application.id ??
+                          `${application.deposantId ?? "application"}-${
+                            application.challengeId ?? ""
+                          }`
+                        }
+                        emptyTitle="No applications for this challenge"
+                      />
+                    );
+                  }
+
+                  if (data.tab === "submissions") {
+                    return (
+                      <DataTable
+                        data={data.submissions}
+                        columns={submissionColumns}
+                        idKey={(submission) =>
+                          submission.id ??
+                          `${submission.repoUrl ?? submission.branch ?? "submission"}-${
+                            submission.applicantId ?? ""
+                          }`
+                        }
+                        emptyTitle="No submissions for this challenge"
+                      />
+                    );
+                  }
+
+                  return (
+                    <VStack gap={8}>
+                      <VStack gap={4}>
+                        <SectionHeading
+                          title="Rubrics"
+                          description="Weighted scoring grids defined for this challenge."
+                        />
+                        <DataTable
+                          data={data.rubrics}
+                          columns={rubricColumns}
+                          idKey={(rubric) =>
+                            rubric.id ?? rubric.name ?? "rubric"
+                          }
+                          emptyTitle="No rubrics for this challenge yet"
+                        />
+                      </VStack>
+
+                      <VStack gap={4}>
+                        <SectionHeading
+                          title="Jury experts"
+                          description="Experts registered in the evaluation service."
+                        />
+                        <DataTable
+                          data={data.experts}
+                          columns={expertColumns(data.evaluations)}
+                          idKey={(expert) =>
+                            expert.id ?? expert.keycloakId ?? "expert"
+                          }
+                          emptyTitle="No experts registered yet"
+                        />
+                      </VStack>
+
+                      <VStack gap={4}>
+                        <SectionHeading
+                          title="Evaluations"
+                          description="Evaluations recorded for submissions in this challenge."
+                        />
+                        <DataTable
+                          data={data.evaluations}
+                          columns={evaluationColumns(data.submissions)}
+                          idKey={(evaluation) =>
+                            evaluation.id ??
+                            `${evaluation.submissionId ?? ""}-${
+                              evaluation.expert?.id ?? ""
+                            }`
+                          }
+                          emptyTitle="No evaluations recorded for this challenge yet"
+                        />
+                      </VStack>
+                    </VStack>
+                  );
+                }}
+              />
+            )}
+          </VStack>
+
+          <ConfirmAction
+            isOpen={pendingDecision !== null}
+            title={pendingIsAccept ? "Accept application?" : "Reject application?"}
+            description={
+              pendingIsAccept
+                ? `Accept the application from ${pendingApplicant}?`
+                : `Reject the application from ${pendingApplicant}?`
+            }
+            actionLabel={pendingIsAccept ? "Accept application" : "Reject application"}
+            actionVariant={pendingIsAccept ? "primary" : "destructive"}
+            isActionLoading={action.isPending}
+            onAction={handleConfirmDecision}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) setPendingDecision(null);
+            }}
+          />
+        </LayoutContent>
+      }
+    />
+  );
+}
