@@ -28,7 +28,7 @@ export function PageHeader({
 }) {
   return (
     <LayoutHeader hasDivider padding={6} label={title}>
-      <HStack gap={4} vAlign="center">
+      <HStack gap={4} vAlign="center" wrap="wrap">
         <StackItem size="fill">
           <VStack gap={1}>
             <Heading level={1}>{title}</Heading>
@@ -53,7 +53,7 @@ export function SectionHeading({
   level?: 2 | 3 | 4;
 }) {
   return (
-    <HStack gap={4} vAlign="center">
+    <HStack gap={4} vAlign="center" wrap="wrap">
       <StackItem size="fill">
         <VStack gap={1}>
           <Heading level={level}>{title}</Heading>
