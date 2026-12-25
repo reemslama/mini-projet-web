@@ -200,8 +200,8 @@ export function ProfilePage() {
             <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
               <VStack gap={1}>
                 <SectionHeading
-                  title="Keycloak identity"
-                  description="Details supplied by your authenticated Keycloak session."
+                  title="Account"
+                  description="Details from your signed-in account."
                 />
               </VStack>
               <VStack gap={4}>
@@ -215,10 +215,6 @@ export function ProfilePage() {
                     label={user.roles.length > 0 ? user.roles.join(", ") : "No roles assigned"}
                     description="Roles"
                   />
-                  <ListItem
-                    label={backendId ?? "Not linked"}
-                    description="MS2 participant ID"
-                  />
                 </List>
               </VStack>
             </Grid>
@@ -230,7 +226,7 @@ export function ProfilePage() {
                 <VStack gap={1}>
                   <SectionHeading
                     title="Participant profile"
-                    description="Edit the MS2 participant record linked to your account."
+                    description="Edit the profile information visible for your participation."
                   />
                 </VStack>
                 <VStack gap={4}>
@@ -255,8 +251,8 @@ export function ProfilePage() {
             ) : (
               <Banner
                 status="warning"
-                title="Identity not linked to a participant record"
-                description="Your Keycloak account is not linked to an MS2 participant record, so there is no profile to load or edit. Ensure a participant record exists for your account before editing profile details."
+                title="Profile not linked yet"
+                description="Your account is signed in, but no participant profile is linked yet. Profile details will appear here once your account is linked."
               />
             )}
           </VStack>

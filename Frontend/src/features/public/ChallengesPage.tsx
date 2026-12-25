@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Card } from "@astryxdesign/core/Card";
+
 import { Grid } from "@astryxdesign/core/Grid";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
@@ -37,9 +37,18 @@ const STATUS_VALUES: ChallengeStatus[] = [
   "CANCELLED",
 ];
 
+const STATUS_LABELS: Record<ChallengeStatus, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  IN_PROGRESS: "In progress",
+  JUDGING: "Judging",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+};
+
 const STATUS_OPTIONS = STATUS_VALUES.map((status) => ({
   value: status,
-  label: status.replace("_", " "),
+  label: STATUS_LABELS[status],
 }));
 
 const COLUMNS: TableColumn<Challenge>[] = [
@@ -163,11 +172,11 @@ export function ChallengesPage() {
       content={
         <LayoutContent role="main" padding={6}>
           <VStack gap={6}>
-            <Card padding={4}>
+            <VStack gap={3}>
               <Grid columns={{ minWidth: 180, max: 4 }} gap={4}>
                 <TextInput
-                  label="Search"
-                  placeholder="Search this page…"
+                  label="Filter this page"
+                  placeholder="Title or description"
                   value={search}
                   onChange={(value) => updateParams({ search: value })}
                   startIcon="search"
@@ -198,21 +207,22 @@ export function ChallengesPage() {
                   min={0}
                 />
               </Grid>
-            </Card>
-
-            {activeFilterCount > 0 ? (
               <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                 <Text type="supporting" color="secondary">
-                  {`${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} active`}
+                  {search.trim()
+                    ? "Title filter applies to the current page. Status, tag, and prize filters update results from the server."
+                    : "Status, tag, and prize filters update results from the server."}
                 </Text>
-                <Button
-                  label="Clear filters"
-                  variant="secondary"
-                  size="sm"
-                  onClick={clearFilters}
-                />
+                {activeFilterCount > 0 ? (
+                  <Button
+                    label="Clear filters"
+                    variant="secondary"
+                    size="sm"
+                    onClick={clearFilters}
+                  />
+                ) : null}
               </HStack>
-            ) : null}
+            </VStack>
 
             <StateView
               state={state}
@@ -230,8 +240,9 @@ export function ChallengesPage() {
               }
               skeletonRows={6}
               render={(data) => {
+                const content = Array.isArray(data.content) ? data.content : [];
                 const visible = searchQuery
-                  ? data.content.filter((challenge) => {
+                  ? content.filter((challenge) => {
                       const haystack = [
                         challenge.title,
                         challenge.description,
@@ -241,25 +252,26 @@ export function ChallengesPage() {
                         .toLowerCase();
                       return haystack.includes(searchQuery);
                     })
-                  : data.content;
-                const totalPages = Math.max(1, data.totalPages);
+                  : content;
+                const totalPages = Math.max(1, data.totalPages ?? 1);
+                const totalElements = data.totalElements ?? content.length;
 
                 return (
                   <VStack gap={4}>
                     {searchQuery ? (
                       <Text type="supporting" color="secondary">
-                        {`Search is applied to the current page: ${visible.length} of ${data.content.length} shown.`}
+                        {`Showing ${visible.length} of ${content.length} challenges on this page.`}
                       </Text>
                     ) : null}
                     <DataTable
                       data={visible}
                       columns={COLUMNS}
                       idKey={(challenge) => challenge.id ?? challenge.title}
-                      emptyTitle="No challenges match the search on this page"
+                      emptyTitle="No challenges match this page filter"
                     />
                     <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                       <Text type="supporting" color="secondary">
-                        {`Page ${Math.min(page + 1, totalPages)} of ${totalPages} · ${data.totalElements} challenge${data.totalElements === 1 ? "" : "s"}`}
+                        {`Page ${Math.min(page + 1, totalPages)} of ${totalPages} · ${totalElements} challenge${totalElements === 1 ? "" : "s"}`}
                       </Text>
                       <HStack gap={2}>
                         <Button

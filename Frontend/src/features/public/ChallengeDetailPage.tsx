@@ -98,14 +98,11 @@ function OverviewTab({ challenge }: { challenge: Challenge }) {
         <MetadataListItem label="Deadline">
           {formatDateTime(challenge.deadline)}
         </MetadataListItem>
-        <MetadataListItem label="Enterprise ID">
-          <Text type="code">{challenge.enterpriseId}</Text>
+        <MetadataListItem label="Published">
+          {formatDateTime(challenge.publishedAt)}
         </MetadataListItem>
         <MetadataListItem label="Created">
           {formatDateTime(challenge.createdAt)}
-        </MetadataListItem>
-        <MetadataListItem label="Published">
-          {formatDateTime(challenge.publishedAt)}
         </MetadataListItem>
       </MetadataList>
     </VStack>
@@ -166,11 +163,11 @@ function RegistrationPanel({
     return (
       <Banner
         status="warning"
-        title="Identity not linked to a participant record"
+        title="Account not ready for registration"
         description={
           isAuthenticated
-            ? "Your account is signed in, but it is not linked to an MS2 participant record yet. Registration requires a backend participant id."
-            : "Sign in with an account linked to an MS2 participant record to register for this challenge."
+            ? "Your account is signed in, but your participant profile is not linked yet. Contact support or complete your profile setup before registering."
+            : "Sign in to register for this challenge."
         }
       />
     );

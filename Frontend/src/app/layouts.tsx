@@ -19,8 +19,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Section } from "@astryxdesign/core/Section";
+import { Selector } from "@astryxdesign/core/Selector";
 import { useAuth } from "../core/auth/auth";
 import type { AppRole } from "../core/models/arena.models";
+import { useThemeMode } from "./theme-mode-context";
+import { THEME_MODE_OPTIONS } from "./theme-mode";
 
 /** Routes every Astryx link through React Router for client-side navigation. */
 export const RouterLinkAdapter = forwardRef<
@@ -48,6 +51,22 @@ function BrandHeading() {
       heading="Arène"
       headingHref="/"
       subheading="Hackathons & bounties"
+    />
+  );
+}
+
+function ThemeModeControl() {
+  const { mode, setMode } = useThemeMode();
+  return (
+    <Selector
+      label="Color mode"
+      isLabelHidden
+      size="sm"
+      value={mode}
+      onChange={(value) => {
+        if (value === "light" || value === "dark" || value === "system") setMode(value);
+      }}
+      options={THEME_MODE_OPTIONS}
     />
   );
 }
@@ -136,6 +155,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             }
             endContent={
               <HStack gap={2} vAlign="center">
+                <ThemeModeControl />
                 {isAuthenticated ? (
                   <>
                     <Button
@@ -229,6 +249,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
           }
           endContent={
             <HStack gap={2} vAlign="center">
+              <ThemeModeControl />
               {isAuthenticated && user ? <Text type="supporting">{user.name}</Text> : null}
               {isAuthenticated ? (
                 <Button label="Sign out" variant="ghost" size="sm" clickAction={() => logout()} />

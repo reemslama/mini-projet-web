@@ -64,12 +64,13 @@ function StatBlock({ value, label }: { value: string; label: string }) {
 
 function HeroStats() {
   const state = useAsyncData(async () => {
-    const [challengePage, rankings] = await Promise.all([
+    const [challengePage, rankingsResult] = await Promise.all([
       challengesApi.list({ size: 20 }),
       reputationApi.rankings(),
     ]);
+    const rankings = Array.isArray(rankingsResult) ? rankingsResult : [];
     return {
-      totalChallenges: challengePage.totalElements,
+      totalChallenges: challengePage.totalElements ?? (Array.isArray(challengePage.content) ? challengePage.content.length : 0),
       rankedDevelopers: rankings.length,
       topScore: rankings[0]?.score,
     };
@@ -239,17 +240,19 @@ function SandboxCard() {
 
 function HeroShowcase() {
   const state = useAsyncData<HeroSpotlight>(async () => {
-    const [challengePage, rankings] = await Promise.all([
+    const [challengePage, rankingsResult] = await Promise.all([
       challengesApi.list({ size: 20 }),
       reputationApi.rankings(),
     ]);
+    const rankings = Array.isArray(rankingsResult) ? rankingsResult : [];
+    const challenges = Array.isArray(challengePage.content) ? challengePage.content : [];
     const openChallenge =
-      challengePage.content.find(
+      challenges.find(
         (challenge) =>
           challenge.status === "PUBLISHED" ||
           challenge.status === "IN_PROGRESS" ||
           challenge.status === "JUDGING",
-      ) ?? challengePage.content[0] ?? null;
+      ) ?? challenges[0] ?? null;
 
     let prizes: Prize[] | null = [];
     if (openChallenge?.id) {
@@ -387,7 +390,7 @@ function FeaturedChallengeCard({ item }: { item: FeaturedChallenge }) {
 function FeaturedChallenges() {
   const state = useAsyncData<FeaturedChallenge[]>(async () => {
     const page = await challengesApi.list({ size: 6 });
-    const items = page.content.slice(0, 6);
+    const items = Array.isArray(page.content) ? page.content.slice(0, 6) : [];
     return Promise.all(
       items.map(async (challenge): Promise<FeaturedChallenge> => {
         if (!challenge.id) {
@@ -428,34 +431,30 @@ const HOW_IT_WORKS_STEPS = [
   {
     label: "Register",
     title: "Find a challenge and enter",
-    modules: "MS1 · MS2",
     icon: ClipboardDocumentListIcon,
     description:
-      "Companies publish criteria, deadlines and prizes. Developers apply solo or with a team.",
+      "Companies publish the brief, criteria, deadline and prizes. Developers apply solo or with a team.",
   },
   {
     label: "Submit",
-    title: "Send a repository and branch",
-    modules: "MS3",
+    title: "Send your repository",
     icon: CodeBracketIcon,
     description:
-      "The submission service records the repository URL, branch and commit for each applicant.",
+      "Submit the repository, branch and commit you want evaluated for the challenge.",
   },
   {
     label: "Verify",
-    title: "Run criteria and expert review",
-    modules: "MS5 · MS4",
+    title: "Get checked and scored",
     icon: ShieldCheckIcon,
     description:
-      "Acceptance tests run in a sandbox, similarity is checked, and experts score the submission against a rubric.",
+      "Acceptance criteria run in a sandbox, similarity is checked, and experts score the work against a rubric.",
   },
   {
     label: "Rank",
-    title: "Collect reputation and prizes",
-    modules: "MS6",
+    title: "Earn reputation and prizes",
     icon: TrophyIcon,
     description:
-      "Passed submissions and wins add reputation. Winners and rankings are published per challenge and on the leaderboard.",
+      "Passed submissions and wins build public reputation. Winners and rankings appear on the leaderboard.",
   },
 ] as const;
 
@@ -468,13 +467,12 @@ function HowItWorks() {
             From open challenge to public ranking
           </Heading>
           <Text type="body" color="secondary">
-            Four stages, each handled by a dedicated service, so organisers and
-            developers work from the same record.
+            Four clear stages, from the brief to the final ranking.
           </Text>
         </VStack>
         <Grid columns={{ minWidth: 220, max: 4 }} gap={6}>
           {HOW_IT_WORKS_STEPS.map((step) => (
-            <VStack key={step.modules} gap={3}>
+            <VStack key={step.label} gap={3}>
               <Divider />
               <HStack gap={2} vAlign="center">
                 <Icon icon={step.icon} size="md" color="secondary" />
@@ -485,9 +483,6 @@ function HowItWorks() {
               <Heading level={3}>{step.title}</Heading>
               <Text type="body" color="secondary">
                 {step.description}
-              </Text>
-              <Text type="code" color="secondary">
-                {step.modules}
               </Text>
             </VStack>
           ))}
@@ -671,15 +666,30 @@ function LeaderboardTeaser() {
       emptyTitle="No ranked developers yet"
       emptyDescription="Rankings appear after challenges are judged and reputation events are recorded."
       skeletonRows={5}
-      render={(entries) => (
-        <DataTable
-          data={entries.slice(0, 5)}
-          columns={LEADERBOARD_COLUMNS}
-          idKey={(entry) =>
-            entry.developerId ?? `${entry.rank ?? "r"}-${entry.displayName ?? "d"}`
-          }
-        />
-      )}
+      render={(entries) => {
+        const rows = Array.isArray(entries) ? entries.slice(0, 5) : [];
+        if (rows.length === 0) {
+          return (
+            <VStack gap={1}>
+              <Text type="body" weight="semibold">
+                No ranked developers yet
+              </Text>
+              <Text type="supporting" color="secondary">
+                Rankings appear after challenges are judged and reputation events are recorded.
+              </Text>
+            </VStack>
+          );
+        }
+        return (
+          <DataTable
+            data={rows}
+            columns={LEADERBOARD_COLUMNS}
+            idKey={(entry) =>
+              entry.developerId ?? `${entry.rank ?? "r"}-${entry.displayName ?? "d"}`
+            }
+          />
+        );
+      }}
     />
   );
 }

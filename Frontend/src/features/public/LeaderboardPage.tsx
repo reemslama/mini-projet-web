@@ -80,10 +80,11 @@ export function LeaderboardPage() {
               }
               skeletonRows={6}
               render={(entries) => {
-                const totalPages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
+                const rows = Array.isArray(entries) ? entries : [];
+                const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
                 const currentPage = Math.min(page, totalPages - 1);
                 const start = currentPage * PAGE_SIZE;
-                const paged = entries.slice(start, start + PAGE_SIZE);
+                const paged = rows.slice(start, start + PAGE_SIZE);
 
                 return (
                   <VStack gap={4}>
@@ -98,7 +99,7 @@ export function LeaderboardPage() {
                     />
                     <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                       <Text type="supporting" color="secondary">
-                        {`Showing ${start + 1}–${Math.min(start + PAGE_SIZE, entries.length)} of ${entries.length}`}
+                        {`Showing ${rows.length === 0 ? 0 : start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} of ${rows.length}`}
                       </Text>
                       <HStack gap={2}>
                         <Button

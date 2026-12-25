@@ -307,7 +307,7 @@ export function AdminPage() {
                 skeletonRows={4}
                 render={(rankings) => (
                   <DataTable<RankingEntry>
-                    data={rankings}
+                    data={Array.isArray(rankings) ? rankings : []}
                     columns={RANKING_COLUMNS}
                     idKey={(entry) => `${entry.developerId ?? "row"}-${entry.rank ?? 0}`}
                     emptyTitle="No rankings found"

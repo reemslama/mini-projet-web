@@ -81,7 +81,7 @@ function SkillRankings({ skill }: { skill: string }) {
       onRetry={state.reload}
       emptyTitle="No rankings for this skill"
       emptyDescription="No developer is ranked for the selected skill yet."
-      render={(rows) => <RankingsTable rows={rows} />}
+      render={(rows) => <RankingsTable rows={Array.isArray(rows) ? rows : []} />}
     />
   );
 }
