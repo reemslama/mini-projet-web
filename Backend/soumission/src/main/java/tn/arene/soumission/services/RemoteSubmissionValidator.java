@@ -66,6 +66,31 @@ public class RemoteSubmissionValidator {
 		fetchParticipant(applicantId);
 	}
 
+	/** Sync (MS1) : lecture du défi avec gestion d'erreurs distante. */
+	public ChallengeDto getChallenge(UUID challengeId) {
+		if (challengeId == null) {
+			throw new IllegalArgumentException("challengeId est obligatoire");
+		}
+		return fetchChallenge(challengeId);
+	}
+
+	/** Sync (MS2) : lecture du candidat avec gestion d'erreurs distante. */
+	public ParticipantDto getParticipant(UUID applicantId) {
+		if (applicantId == null) {
+			throw new IllegalArgumentException("applicantId est obligatoire");
+		}
+		return fetchParticipant(applicantId);
+	}
+
+	public boolean isChallengeAccepting(ChallengeDto challenge) {
+		String status = challenge.status();
+		if (status == null || !OPEN_STATUSES.contains(status)) {
+			return false;
+		}
+		LocalDateTime deadline = challenge.deadline();
+		return deadline == null || !deadline.isBefore(LocalDateTime.now());
+	}
+
 	private ChallengeDto fetchChallenge(UUID challengeId) {
 		try {
 			ChallengeDto challenge = challengeClient.findById(challengeId);

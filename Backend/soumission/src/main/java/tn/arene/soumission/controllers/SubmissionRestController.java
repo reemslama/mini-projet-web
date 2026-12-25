@@ -22,6 +22,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import tn.arene.soumission.dto.ChallengeEligibilityResponse;
+import tn.arene.soumission.dto.ParticipantProfileResponse;
+import tn.arene.soumission.dto.SubmissionContextResponse;
 import tn.arene.soumission.dto.SubmissionCreateRequest;
 import tn.arene.soumission.dto.SubmissionResponse;
 import tn.arene.soumission.dto.VerdictRequest;
@@ -30,7 +33,7 @@ import tn.arene.soumission.entities.SubmissionStatus;
 import tn.arene.soumission.services.ISubmissionService;
 import tn.arene.soumission.services.IVerdictService;
 
-/** Les 6 endpoints MS3 du contrat gelé (préfixe Gateway /ms3/api/submissions). */
+/** Les 6 endpoints MS3 du contrat gelé + endpoints sync/async workshop. */
 @Tag(name = "Submissions", description = "Cycle de vie des soumissions MS3 (contrat gelé).")
 @RestController
 @RequestMapping("/api/submissions")
@@ -67,6 +70,22 @@ public class SubmissionRestController {
 		return submissionService.findByChallengeId(challengeId, status);
 	}
 
+	// --- Sync 1 (MS1 seulement) ---
+	@Operation(summary = "Vérifier l'éligibilité d'un défi (sync MS1)",
+			description = "Appelle ms1-challenges via OpenFeign/Eureka pour vérifier statut et deadline.")
+	@GetMapping("/challenge/{challengeId}/eligibility")
+	public ChallengeEligibilityResponse eligibility(@PathVariable UUID challengeId) {
+		return submissionService.checkChallengeEligibility(challengeId);
+	}
+
+	// --- Sync 2 (MS2 seulement) ---
+	@Operation(summary = "Profil candidat pour soumissions (sync MS2)",
+			description = "Appelle participants via OpenFeign/Eureka et ajoute les stats locales de soumission.")
+	@GetMapping("/applicant/{applicantId}/profile")
+	public ParticipantProfileResponse applicantProfile(@PathVariable UUID applicantId) {
+		return submissionService.getApplicantProfile(applicantId);
+	}
+
 	@Operation(summary = "Détail d'une soumission")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Soumission trouvée"),
@@ -76,6 +95,14 @@ public class SubmissionRestController {
 	public SubmissionResponse getById(
 			@Parameter(description = "UUID de la soumission", required = true) @PathVariable UUID id) {
 		return submissionService.findById(id);
+	}
+
+	// --- Sync 3 (MS1 + MS2) ---
+	@Operation(summary = "Contexte enrichi d'une soumission (sync MS1 + MS2)",
+			description = "Charge la soumission locale puis enrichit avec le défi (MS1) et le candidat (MS2).")
+	@GetMapping("/{id}/context")
+	public SubmissionContextResponse context(@PathVariable UUID id) {
+		return submissionService.getSubmissionContext(id);
 	}
 
 	/**

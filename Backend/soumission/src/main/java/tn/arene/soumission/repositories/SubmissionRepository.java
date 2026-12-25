@@ -18,4 +18,6 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
 	List<Submission> findByChallengeIdAndStatus(UUID challengeId, SubmissionStatus status);
 
 	Optional<Submission> findByChallengeIdAndApplicantId(UUID challengeId, UUID applicantId);
+
+	List<Submission> findByApplicantId(UUID applicantId);
 }
