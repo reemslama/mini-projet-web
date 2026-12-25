@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
@@ -338,6 +340,12 @@ function LeaderboardTeaser() {
 }
 
 export function LandingPage() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+  }, [hash]);
+
   return (
     <Layout
       height="fill"
