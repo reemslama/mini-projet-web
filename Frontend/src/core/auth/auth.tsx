@@ -1,0 +1,200 @@
+import Keycloak, { type KeycloakInitOptions } from "keycloak-js";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { KEYCLOAK_CONFIG, ROLE_CLAIM_PATH } from "../config/environment";
+import { configureApiAuth } from "../api/http";
+import type { ApiError, AppRole, AuthUser } from "../models/arena.models";
+
+interface AuthContextValue {
+  ready: boolean;
+  isAuthenticated: boolean;
+  user: AuthUser | null;
+  roles: AppRole[];
+  hasRole: (...roles: AppRole[]) => boolean;
+  login: (redirectUri?: string) => Promise<void>;
+  logout: () => Promise<void>;
+  getToken: () => string | undefined;
+  refresh: () => Promise<string | undefined>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const ROLE_MAP: Record<string, AppRole> = {
+  developer: "DEVELOPER",
+  company: "COMPANY",
+  expert: "EXPERT",
+  admin: "ADMIN",
+};
+
+function readClaimPath(source: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((acc, key) => {
+    if (!acc || typeof acc !== "object") return undefined;
+    return (acc as Record<string, unknown>)[key];
+  }, source);
+}
+
+function extractRoles(tokenParsed: unknown): AppRole[] {
+  const raw = readClaimPath(tokenParsed, ROLE_CLAIM_PATH);
+  const list = Array.isArray(raw) ? raw : [];
+  const mapped = list
+    .map((r) => (typeof r === "string" ? ROLE_MAP[r.toLowerCase()] : undefined))
+    .filter((r): r is AppRole => Boolean(r));
+  // ADMIN inherits all roles
+  if (mapped.includes("ADMIN")) {
+    for (const r of ["DEVELOPER", "COMPANY", "EXPERT"] as AppRole[]) {
+      if (!mapped.includes(r)) mapped.push(r);
+    }
+  }
+  return Array.from(new Set(mapped));
+}
+
+function buildUser(kc: Keycloak): AuthUser | null {
+  const parsed = (kc.tokenParsed ?? {}) as Record<string, unknown>;
+  const id = typeof parsed.sub === "string" ? parsed.sub : "";
+  if (!id) return null;
+  const username =
+    (typeof parsed.preferred_username === "string" && parsed.preferred_username) || id;
+  const given = typeof parsed.given_name === "string" ? parsed.given_name : "";
+  const family = typeof parsed.family_name === "string" ? parsed.family_name : "";
+  const name =
+    (typeof parsed.name === "string" && parsed.name) ||
+    [given, family].filter(Boolean).join(" ") ||
+    username;
+  const email = typeof parsed.email === "string" ? parsed.email : undefined;
+  return { id, username, name, email, roles: extractRoles(parsed) };
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const kcRef = useRef<Keycloak | null>(null);
+  const refreshingRef = useRef<Promise<string | undefined> | null>(null);
+
+  const syncFromKeycloak = useCallback(() => {
+    const kc = kcRef.current;
+    if (!kc) return;
+    setIsAuthenticated(Boolean(kc.authenticated));
+    setUser(buildUser(kc));
+  }, []);
+
+  const refresh = useCallback(async (): Promise<string | undefined> => {
+    const kc = kcRef.current;
+    if (!kc || !kc.authenticated) return undefined;
+    if (refreshingRef.current) return refreshingRef.current;
+    refreshingRef.current = (async () => {
+      try {
+        const refreshed = await kc.updateToken(30);
+        if (refreshed) syncFromKeycloak();
+        return kc.token;
+      } catch {
+        // session dead; keep anonymous state
+        setIsAuthenticated(false);
+        setUser(null);
+        return undefined;
+      } finally {
+        refreshingRef.current = null;
+      }
+    })();
+    return refreshingRef.current;
+  }, [syncFromKeycloak]);
+
+  useEffect(() => {
+    const kc = new Keycloak({
+      url: KEYCLOAK_CONFIG.url,
+      realm: KEYCLOAK_CONFIG.realm,
+      clientId: KEYCLOAK_CONFIG.clientId,
+    });
+    kcRef.current = kc;
+
+    configureApiAuth({
+      getToken: () => kc.token,
+      refreshToken: () => refresh(),
+      onForbidden: (_err: ApiError) => {
+        // Navigation handled at route level; keep hook here for future use.
+      },
+    });
+
+    const initOptions: KeycloakInitOptions = {
+      onLoad: "check-sso",
+      pkceMethod: "S256",
+      checkLoginIframe: false,
+    };
+    if (KEYCLOAK_CONFIG.silentCheckSsoRedirectUri) {
+      initOptions.silentCheckSsoRedirectUri = KEYCLOAK_CONFIG.silentCheckSsoRedirectUri;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await kc.init(initOptions);
+      } catch {
+        // Keycloak unreachable: stay anonymous, public routes still work.
+      }
+      if (cancelled) return;
+      syncFromKeycloak();
+      setReady(true);
+    })();
+
+    kc.onAuthSuccess = () => syncFromKeycloak();
+    kc.onAuthRefreshSuccess = () => syncFromKeycloak();
+    kc.onAuthLogout = () => {
+      setIsAuthenticated(false);
+      setUser(null);
+    };
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh, syncFromKeycloak]);
+
+  const login = useCallback(async (redirectUri?: string) => {
+    const kc = kcRef.current;
+    if (!kc) return;
+    await kc.login({ redirectUri: redirectUri ?? window.location.href });
+  }, []);
+
+  const logout = useCallback(async () => {
+    const kc = kcRef.current;
+    if (!kc) return;
+    await kc.logout({ redirectUri: window.location.origin });
+  }, []);
+
+  const roles = user?.roles ?? [];
+
+  const hasRole = useCallback(
+    (...wanted: AppRole[]) => wanted.some((r) => roles.includes(r)),
+    [roles],
+  );
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      ready,
+      isAuthenticated,
+      user,
+      roles,
+      hasRole,
+      login,
+      logout,
+      getToken: () => kcRef.current?.token,
+      refresh,
+    }),
+    [ready, isAuthenticated, user, roles, hasRole, login, logout, refresh],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within <AuthProvider>");
+  return ctx;
+}
