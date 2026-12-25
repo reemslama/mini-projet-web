@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { KEYCLOAK_CONFIG, ROLE_CLAIM_PATH } from "../config/environment";
+import { KEYCLOAK_CONFIG, KEYCLOAK_ENABLED, ROLE_CLAIM_PATH } from "../config/environment";
 import { configureApiAuth } from "../api/http";
 import type { ApiError, AppRole, AuthUser } from "../models/arena.models";
 
@@ -108,20 +108,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncFromKeycloak]);
 
   useEffect(() => {
+    configureApiAuth({
+      getToken: () => kcRef.current?.token,
+      refreshToken: () => refresh(),
+      onForbidden: (_err: ApiError) => {
+        // Navigation handled at route level; keep hook here for future use.
+      },
+    });
+
+    if (!KEYCLOAK_ENABLED) {
+      setReady(true);
+      return;
+    }
+
     const kc = new Keycloak({
       url: KEYCLOAK_CONFIG.url,
       realm: KEYCLOAK_CONFIG.realm,
       clientId: KEYCLOAK_CONFIG.clientId,
     });
     kcRef.current = kc;
-
-    configureApiAuth({
-      getToken: () => kc.token,
-      refreshToken: () => refresh(),
-      onForbidden: (_err: ApiError) => {
-        // Navigation handled at route level; keep hook here for future use.
-      },
-    });
 
     const initOptions: KeycloakInitOptions = {
       onLoad: "check-sso",

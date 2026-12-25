@@ -42,6 +42,8 @@ export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "http://localhost
   "",
 );
 
+export const KEYCLOAK_ENABLED = isRecord(runtime["keycloak"]);
+
 export const KEYCLOAK_CONFIG: KeycloakSettings = {
   url: stringValue(keycloakOverrides["url"], "http://localhost:8080/auth"),
   realm: stringValue(keycloakOverrides["realm"], "arene"),
