@@ -1,0 +1,205 @@
+services:
+
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: arene-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - arene-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    container_name: arene-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: http://localhost:8180
+    ports:
+      - "127.0.0.1:8180:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    networks:
+      - arene-network
+
+  # MYSQL MS4
+  ms4-db:
+    image: mysql:8.4
+    container_name: arene-ms4-db
+    environment:
+      MYSQL_DATABASE: forge_evaluation
+      MYSQL_USER: ms4user
+      MYSQL_PASSWORD: ${MS4_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MS4_DB_ROOT_PASSWORD}
+    volumes:
+      - ms4_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - arene-network
+
+  # EUREKA INSTANCE 1
+  eureka1:
+    image: arene-eureka-server:1.0
+    container_name: arene-eureka1
+    hostname: eureka1
+    command:
+      - "--server.port=8761"
+      - "--eureka.instance.hostname=eureka1"
+      - "--eureka.client.register-with-eureka=true"
+      - "--eureka.client.fetch-registry=true"
+      - "--eureka.client.service-url.defaultZone=http://eureka2:8761/eureka/"
+      - "--logging.file.name=/logs/eureka.log"
+    ports:
+      - "127.0.0.1:18761:8761"
+    volumes:
+      - eureka1_logs:/logs
+    networks:
+      - arene-network
+
+  # EUREKA INSTANCE 2
+  eureka2:
+    image: arene-eureka-server:1.0
+    container_name: arene-eureka2
+    hostname: eureka2
+    command:
+      - "--server.port=8761"
+      - "--eureka.instance.hostname=eureka2"
+      - "--eureka.client.register-with-eureka=true"
+      - "--eureka.client.fetch-registry=true"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+      - "--logging.file.name=/logs/eureka.log"
+    ports:
+      - "127.0.0.1:18762:8761"
+    volumes:
+      - eureka2_logs:/logs
+    networks:
+      - arene-network
+
+  # MS4 INSTANCE 1
+  ms4-evaluation-1:
+    image: arene-ms4-evaluation:1.0
+    container_name: arene-ms4-evaluation-1
+    hostname: ms4-evaluation-1
+    environment: &ms4-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://ms4-db:3306/forge_evaluation
+      SPRING_DATASOURCE_USERNAME: ms4user
+      SPRING_DATASOURCE_PASSWORD: ${MS4_DB_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ms4app
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_MS4_PASSWORD}
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/arene
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+      LOGGING_FILE_NAME: /logs/ms4.log
+    command:
+      - "--eureka.instance.hostname=ms4-evaluation-1"
+      - "--eureka.instance.instance-id=ms4-evaluation-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+    ports:
+      - "127.0.0.1:18084:8084"
+    depends_on:
+      ms4-db:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms4_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS4 INSTANCE 2
+  ms4-evaluation-2:
+    image: arene-ms4-evaluation:1.0
+    container_name: arene-ms4-evaluation-2
+    hostname: ms4-evaluation-2
+    environment: *ms4-env
+    command:
+      - "--eureka.instance.hostname=ms4-evaluation-2"
+      - "--eureka.instance.instance-id=ms4-evaluation-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+    ports:
+      - "127.0.0.1:18087:8084"
+    depends_on:
+      ms4-db:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms4_2_logs:/logs
+    networks:
+      - arene-network
+
+  # API GATEWAY
+  api-gateway:
+    image: arene-api-gateway:1.0
+    container_name: arene-api-gateway
+    command:
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=TRACE"
+      - "--logging.file.name=/logs/gateway.log"
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - gateway_logs:/logs
+    networks:
+      - arene-network
+
+  # FRONTEND ANGULAR
+  frontend:
+    image: arene-frontend:1.0
+    container_name: arene-frontend
+    ports:
+      - "127.0.0.1:14200:80"
+    depends_on:
+      - api-gateway
+    volumes:
+      - frontend_logs:/logs
+    networks:
+      - arene-network
+
+# RESEAU COMMUN
+networks:
+  arene-network:
+    driver: bridge
+
+# VOLUMES
+volumes:
+  keycloak_data:
+  keycloak_db_data:
+  ms4_db_data:
+  eureka1_logs:
+  eureka2_logs:
+  ms4_1_logs:
+  ms4_2_logs:
+  gateway_logs:
+  frontend_logs:
