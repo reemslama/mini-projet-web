@@ -6,7 +6,7 @@
 import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { AppShell } from "@astryxdesign/core/AppShell";
-import { LinkProvider } from "@astryxdesign/core/Link";
+import { Link, LinkProvider } from "@astryxdesign/core/Link";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 import {
   SideNav,
@@ -16,7 +16,9 @@ import {
 } from "@astryxdesign/core/SideNav";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Section } from "@astryxdesign/core/Section";
 import { useAuth } from "../core/auth/auth";
 import type { AppRole } from "../core/models/arena.models";
 
@@ -50,64 +52,122 @@ function BrandHeading() {
   );
 }
 
-function AccountActions() {
-  const { isAuthenticated, user, login, logout } = useAuth();
-  if (!isAuthenticated || !user) {
-    return (
-      <Button
-        label="Sign in"
-        variant="primary"
-        size="sm"
-        clickAction={() => login()}
-      />
-    );
-  }
+function PublicFooter() {
+  const { isAuthenticated, login } = useAuth();
+
   return (
-    <HStack gap={2} vAlign="center">
-      <TopNavItem label={user.name} href="/profile" />
-      <Button label="Sign out" variant="ghost" size="sm" clickAction={() => logout()} />
-    </HStack>
+    <Section
+      variant="section"
+      dividers={["top"]}
+      paddingInline={6}
+      paddingBlock={6}
+    >
+      <VStack gap={4}>
+        <HStack gap={6} vAlign="center" hAlign="between" wrap="wrap">
+          <VStack gap={0}>
+            <Text type="body" weight="bold">
+              Arène
+            </Text>
+            <Text type="supporting" color="secondary">
+              Hackathons &amp; bounties
+            </Text>
+          </VStack>
+          <HStack gap={4} vAlign="center" wrap="wrap">
+            <Link href="/challenges" type="supporting" color="secondary">
+              Challenges
+            </Link>
+            <Link href="/leaderboard" type="supporting" color="secondary">
+              Leaderboard
+            </Link>
+            <Link href="/#how-it-works" type="supporting" color="secondary">
+              How it works
+            </Link>
+            {isAuthenticated ? (
+              <Link href="/profile" type="supporting" color="secondary">
+                Profile
+              </Link>
+            ) : (
+              <Button
+                label="Sign in"
+                variant="ghost"
+                size="sm"
+                clickAction={() => login()}
+              />
+            )}
+          </HStack>
+        </HStack>
+        <Divider />
+        <Text type="supporting" color="secondary">
+          Arène — hackathons and bounties
+        </Text>
+      </VStack>
+    </Section>
   );
 }
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { isAuthenticated, roles } = useAuth();
+  const { isAuthenticated, roles, login, logout } = useAuth();
 
   return (
-    <AppShell
-      variant="section"
-      height="auto"
-      contentPadding={0}
-      topNav={
-        <TopNav
-          label="Arène public navigation"
-          heading={<BrandHeading />}
-          startContent={
-            <>
-              <TopNavItem label="Challenges" href="/challenges" isSelected={pathname.startsWith("/challenges")} />
-              <TopNavItem label="Leaderboard" href="/leaderboard" isSelected={pathname === "/leaderboard"} />
-              <TopNavItem label="How it works" href="/#how-it-works" />
-            </>
-          }
-          endContent={
-            <HStack gap={2} vAlign="center">
-              {isAuthenticated ? (
-                <Button
-                  label="Open workspace"
-                  variant="primary"
-                  size="sm"
-                  href={workspaceHome(roles)}
+    <>
+      <AppShell
+        variant="section"
+        height="auto"
+        contentPadding={0}
+        topNav={
+          <TopNav
+            label="Arène public navigation"
+            heading={<BrandHeading />}
+            startContent={
+              <>
+                <TopNavItem
+                  label="Challenges"
+                  href="/challenges"
+                  isSelected={pathname.startsWith("/challenges")}
                 />
-              ) : null}
-              <AccountActions />
-            </HStack>
-          }
-        />
-      }
-    >
-      {children}
-    </AppShell>
+                <TopNavItem
+                  label="Leaderboard"
+                  href="/leaderboard"
+                  isSelected={pathname === "/leaderboard"}
+                />
+                <TopNavItem label="How it works" href="/#how-it-works" />
+              </>
+            }
+            endContent={
+              <HStack gap={2} vAlign="center">
+                {isAuthenticated ? (
+                  <>
+                    <Button
+                      label="Open workspace"
+                      variant="primary"
+                      size="sm"
+                      href={workspaceHome(roles)}
+                    />
+                    <Button
+                      label="Sign out"
+                      variant="ghost"
+                      size="sm"
+                      clickAction={() => logout()}
+                    />
+                  </>
+                ) : (
+                  <Button
+                    label="Sign in"
+                    variant="primary"
+                    size="sm"
+                    clickAction={() => login()}
+                  />
+                )}
+              </HStack>
+            }
+          />
+        }
+      >
+        {children}
+      </AppShell>
+      <PublicFooter />
+    </>
   );
 }
 

@@ -106,6 +106,96 @@ Actuator (MS6) :
 - `docs/Diagrams/` — diagrammes PlantUML (SVG).
 - `contracts/` — contrats OpenAPI par microservice.
 
+## Déploiement Docker Compose (local)
+
+Toutes les images sont construites par `docker-compose.yml` et partagent le réseau `arene-network` ;
+chaque conteneur est attaché à un volume Docker (données pour les bases, logs pour les services Java/Nginx).
+
+```bash
+cp .env.example .env          # optionnel : valeurs par défaut déjà dans le compose
+docker compose up --build -d  # démarre dans l'ordre : DB/RabbitMQ -> Eureka x2 -> MS3/MS4/MS5 x2 -> Gateway -> Frontend
+docker compose ps
+```
+
+| Service | URL locale | Volume |
+| --- | --- | --- |
+| Frontend Angular | http://localhost:14200 | `frontend_logs` |
+| API Gateway (unique point d'entrée API) | http://localhost:18080 | `gateway_logs` |
+| Eureka 1 / 2 | http://localhost:18761 / 18762 | `eureka1_logs` / `eureka2_logs` |
+| MS3 Soumissions x2 | http://localhost:18083 / 18093 | `ms3_1_logs` / `ms3_2_logs` |
+| MS5 Vérification x2 | http://localhost:18085 / 18095 | `ms5_1_logs` / `ms5_2_logs` |
+| MS4 Évaluation x2 | http://localhost:18084 / 18087 | `ms4_1_logs` / `ms4_2_logs` |
+| RabbitMQ Management | http://localhost:15672 | `rabbitmq_data` |
+| Keycloak | http://localhost:8180 | `keycloak_data` + `keycloak_db_data` |
+
+Bases de données : `ms3-db` (MySQL 8.4, `ms3_db_data`), `ms5-db` (PostgreSQL 16 + pgvector pour les
+migrations Flyway, `ms5_db_data`), `ms4-db` (MySQL 8.4, `ms4_db_data`), `keycloak-db` (PostgreSQL 16).
+
+### Tester le backend (JWT Keycloak)
+
+Keycloak importe au démarrage `keycloak/arene-realm.json` (`start-dev --import-realm`) : realm `arene`,
+client public `arene-frontend` et utilisateur de test `test` / `test` avec les rôles
+`DEVELOPER`, `ADMIN`, `EXPERT`, `COMPANY`.
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8180/realms/arene/protocol/openid-connect/token \
+  -d client_id=arene-frontend -d username=test -d password=test -d grant_type=password \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+
+# Via la Gateway (ou http://localhost:14200/api/... via le frontend)
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:18080/ms3/api/submissions?challengeId=11111111-1111-1111-1111-111111111111"
+curl -X POST http://localhost:18080/ms3/api/submissions \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"challengeId":"11111111-1111-1111-1111-111111111111","applicantId":"22222222-2222-2222-2222-222222222222","repoUrl":"https://github.com/example/test","branch":"main"}'
+```
+
+Swagger par MS via la Gateway : `http://localhost:18080/ms3/v3/api-docs`, `/ms4/v3/api-docs`, `/ms5/v3/api-docs`.
+
+Le frontend appelle uniquement `/api/...` : Nginx reverse-proxy vers `api-gateway:8080`, puis la Gateway
+résout `lb://msN-...` via les deux pairs Eureka (2 instances par MS = round robin). MS3/MS4/MS5 communiquent
+aussi en asynchrone via `rabbitmq` et en synchrone via OpenFeign + Eureka.
+
+### Empreinte mémoire (idle)
+
+Les images exécutent uniquement le JAR (build Maven multi-étapes, pas de JDK dans l'image finale)
+et chaque conteneur est plafonné (`mem_limit`) avec une JVM réglée pour petits heaps :
+`-Xms32/48m -Xmx96/112m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2`.
+Pas de `MaxMetaspaceSize` (le metaspace Spring JPA/Swagger dépasse 80 Mo au démarrage) :
+c'est `mem_limit` qui borne heap + metaspace + mémoire native.
+Sans ces réglages, la JVM réserve 25 % de la RAM de l'hôte par conteneur (d'où > 4 Go au repos).
+Plafond total des 16 conteneurs : **4 352 Mio (4,25 Gio)** ; consommation réelle mesurée au repos :
+**2 425 Mio (2,37 Gio)** (`docker stats --no-stream`).
+
+| Groupe | Limite | Réglage |
+| --- | --- | --- |
+| MS3 / MS4 / MS5 (x2) | 352 Mo | JVM Boot 4 : `-Xms48m -Xmx112m` |
+| Eureka (x2), Gateway | 240 Mo | JVM Boot 3 : `-Xms32m -Xmx96m` |
+| Keycloak | 384 Mo | `JAVA_OPTS_APPEND` : `-Xms64m -Xmx128m` (G1 conservé) |
+| RabbitMQ | 240 Mo | `+P 65536`, pool IO 16 |
+| MySQL x2 | 256 Mo | `innodb_buffer_pool=16M`, `performance_schema=OFF` |
+| PostgreSQL x2 | 160 Mo | `shared_buffers=16MB`, `max_connections=50` |
+| Frontend Nginx | 64 Mo | `worker_processes 2`, statique |
+
+Tester un sous-ensemble sans lancer toute la stack :
+
+```bash
+docker compose up --build -d ms3-db rabbitmq eureka1 eureka2 ms3-soumissions-1
+docker compose up --build -d ms5-db ms5-verification-1
+```
+
+### Push des images sur Docker Hub
+
+```bash
+docker login
+# Remplacer <user> par votre identifiant Docker Hub dans docker-compose.yml (clés `image:`), puis :
+docker compose build
+docker compose push
+```
+
+Sur KillerCoda (cloud), supprimer les lignes `build:` du compose et lancer `docker compose up -d` :
+les images sont alors tirées depuis Docker Hub.
+
 ## Rapport
 
 Validation S4 : conception, contrats d’API, communication, sécurité, données.

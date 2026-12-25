@@ -1,0 +1,8 @@
+target/
+.git/
+.idea/
+docs/
+e2e/
+*.http
+*.docx
+*.log
