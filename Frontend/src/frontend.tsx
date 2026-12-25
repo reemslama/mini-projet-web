@@ -2,8 +2,6 @@
  * Frontend entry: mounts React + Astryx theme + auth + router.
  */
 
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
 import "./index.css";
 
 import { StrictMode } from "react";
