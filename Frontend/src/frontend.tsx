@@ -4,6 +4,7 @@
 
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
+import "./index.css";
 
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
