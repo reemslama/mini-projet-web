@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arène — Build, ship, and compete</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #7c3aed; --primary-hover: #6d28d9; --primary-pressed: #5b21b6; --on-primary: #fff;
+      --secondary: #ec4899; --secondary-text: #9d174d;
+      --accent: #fbbf24; --on-accent: #1e1b2e;
+      --background: #faf5ff; --surface: #ffffff; --surface-dim: #f5f0fa; --surface-container: #f3e8ff;
+      --text-primary: #1e1b2e; --text-secondary: #71677f; --text-muted: #958ba3;
+      --border: #e9d5ff; --border-subtle: #f1e8f8; --outline: #a78bfa;
+      --success: #15803d; --success-bg: #f0fdf4; --success-border: #bbf7d0;
+      --radius-lg: 8px; --radius-xl: 12px; --radius-full: 9999px;
+      --shadow: 0 1px 2px rgba(30,27,46,.05);
+      --font: 'Figtree', system-ui, -apple-system, sans-serif;
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{margin:0;padding:0}
+    body{font-family:var(--font);color:var(--text-primary);background:var(--background);line-height:1.5;-webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    img{max-width:100%;display:block}
+    .container{max-width:1120px;margin:0 auto;padding:0 24px}
+    .muted{color:var(--text-secondary)}
+    .eyebrow{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--primary)}
+
+    /* Nav */
+    .nav{position:sticky;top:0;z-index:20;background:rgba(250,245,255,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--border-subtle)}
+    .nav-inner{min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;letter-spacing:-.02em}
+    .brand-mark{width:36px;height:36px;border-radius:8px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(124,58,237,.25)}
+    .nav-links{display:flex;align-items:center;gap:20px;font-size:14px;font-weight:500;color:var(--text-secondary)}
+    .nav-links a:hover{color:var(--text-primary)}
+    .nav-actions{display:flex;align-items:center;gap:10px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid transparent;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background-color 150ms ease-out,border-color 150ms ease-out,transform 150ms ease-out}
+    .btn:hover{transform:translateY(-1px)}
+    .btn-primary{background:var(--primary);color:var(--on-primary)}
+    .btn-primary:hover{background:var(--primary-hover)}
+    .btn-ghost{background:transparent;color:var(--text-primary);border-color:var(--border)}
+    .btn-ghost:hover{background:var(--surface-container);border-color:#d8b4fe}
+    .btn-surface{background:var(--surface);color:var(--text-primary);border-color:var(--border)}
+
+    /* Hero */
+    .hero{padding:56px 0 24px;position:relative;overflow:hidden}
+    .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:end}
+    .hero-copy{display:flex;flex-direction:column;gap:24px;max-width:680px}
+    .pill{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:var(--accent);color:var(--on-accent);padding:6px 14px;border-radius:var(--radius-full);font-size:12px;font-weight:700;letter-spacing:.02em}
+    .pill-dot{width:8px;height:8px;border-radius:999px;background:var(--on-accent)}
+    h1{margin:0;font-size:56px;line-height:1.06;letter-spacing:-.03em;font-weight:700;max-width:760px}
+    .hero-lead{margin:0;font-size:18px;line-height:1.65;color:var(--text-secondary);max-width:640px}
+    .hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .stats{display:flex;gap:32px;flex-wrap:wrap;padding-top:8px}
+    .stat-value{font-size:28px;font-weight:700;line-height:1.1}
+    .stat-label{font-size:13px;color:var(--text-secondary);margin-top:4px}
+    .hero-aside{display:flex;flex-direction:column;gap:16px}
+
+    /* Cards */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow)}
+    .card-pad{padding:24px}
+    .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:var(--radius-full);font-size:12px;font-weight:600;border:1px solid transparent}
+    .badge-open{background:#ede9fe;color:#6d28d9;border-color:#ddd6fe}
+    .badge-neutral{background:var(--surface-container);color:var(--text-secondary);border-color:var(--border)}
+    .tag-row{display:flex;gap:8px;flex-wrap:wrap}
+    .tag{font-size:12px;font-weight:500;color:var(--text-secondary);background:var(--surface-dim);border:1px solid var(--border-subtle);padding:4px 10px;border-radius:var(--radius-full)}
+    .card-title{margin:0;font-size:24px;line-height:1.25;letter-spacing:-.01em}
+    .card-title a:hover{color:var(--primary)}
+    .meta-row{display:flex;justify-content:space-between;gap:16px;margin-top:18px;padding-top:18px;border-top:1px solid var(--border-subtle)}
+    .meta-label{font-size:12px;color:var(--text-muted);margin-bottom:4px}
+    .meta-value{font-size:15px;font-weight:600}
+    .proof-list{display:flex;flex-direction:column;gap:14px}
+    .proof{display:flex;gap:12px;align-items:flex-start}
+    .proof-icon{width:32px;height:32px;border-radius:8px;background:var(--surface-container);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .proof-title{font-size:14px;font-weight:600;margin:0}
+    .proof-desc{font-size:13px;color:var(--text-secondary);margin:3px 0 0;line-height:1.5}
+    .teaser{display:flex;gap:12px;align-items:center}
+    .avatar{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#c4b5fd,#f9a8d4);display:flex;align-items:center;justify-content:center;font-weight:700;color:#4c1d95;font-size:14px}
+
+    /* Sections */
+    .section{padding:56px 0}
+    .section-head{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:24px;flex-wrap:wrap}
+    .section-head h2{margin:6px 0 0;font-size:36px;line-height:1.15;letter-spacing:-.02em}
+    .section-head p{margin:0;max-width:560px;color:var(--text-secondary);font-size:16px;line-height:1.65}
+    .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+    .grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+    .step{padding:24px}
+    .step-num{width:32px;height:32px;border-radius:8px;background:var(--surface-container);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;margin-bottom:16px;border:1px solid var(--border)}
+    .step h3{margin:0 0 8px;font-size:18px;line-height:1.3}
+    .step p{margin:0;font-size:14px;color:var(--text-secondary);line-height:1.65}
+
+    /* Challenge cards */
+    .challenge-card{padding:24px;display:flex;flex-direction:column;gap:14px;height:100%}
+    .challenge-card h3{margin:0;font-size:20px;line-height:1.3;letter-spacing:-.01em}
+    .challenge-card h3 a:hover{color:var(--primary)}
+    .challenge-desc{margin:0;font-size:14px;color:var(--text-secondary);line-height:1.65}
+    .challenge-footer{margin-top:auto;padding-top:16px;border-top:1px solid var(--border-subtle);display:flex;justify-content:space-between;gap:16px;align-items:end}
+    .link-arrow{font-size:14px;font-weight:600;color:var(--primary)}
+    .link-arrow:hover{text-decoration:underline}
+
+    /* Why */
+    .why-card{padding:24px}
+    .why-card .proof-icon{margin-bottom:14px;width:40px;height:40px}
+    .why-card h3{margin:0 0 8px;font-size:18px}
+    .why-card p{margin:0;font-size:14px;color:var(--text-secondary);line-height:1.65}
+
+    /* CTA */
+    .cta{padding:24px 0 72px}
+    .cta-box{background:var(--surface-dim);border:1px solid var(--border);border-radius:20px;padding:40px;display:flex;justify-content:space-between;gap:24px;align-items:center;flex-wrap:wrap;
+      background-image:radial-gradient(circle at 10% 20%, rgba(124,58,237,.10) 0%, transparent 45%), radial-gradient(circle at 90% 80%, rgba(236,72,153,.08) 0%, transparent 40%)}
+    .cta-box h2{margin:0 0 8px;font-size:32px;line-height:1.2;letter-spacing:-.02em}
+    .cta-box p{margin:0;color:var(--text-secondary);font-size:16px;max-width:620px;line-height:1.65}
+
+    /* Footer */
+    .footer{padding:28px 0 40px;border-top:1px solid var(--border-subtle);color:var(--text-muted);font-size:13px}
+    .footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+    .footer-links{display:flex;gap:18px;flex-wrap:wrap}
+    .footer-links a:hover{color:var(--text-primary)}
+
+    @media (max-width: 980px){
+      .hero-grid,.grid-3,.grid-4{grid-template-columns:1fr}
+      h1{font-size:42px}
+      .section-head h2,.cta-box h2{font-size:30px}
+      .nav-links{display:none}
+    }
+    @media (max-width: 640px){
+      .container{padding:0 16px}
+      h1{font-size:36px}
+      .hero{padding-top:32px}
+      .card-pad,.step,.challenge-card,.why-card{padding:20px}
+      .cta-box{padding:24px}
+      .stats{gap:20px}
+      .meta-row,.challenge-footer{flex-direction:column;align-items:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <!-- Navigation -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 20 12 16 2 20 12 2"/></svg>
+        </span>
+        <span>Arène</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#challenges">Challenges</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#why">Why Arène</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="#">Sign in</a>
+        <a class="btn btn-primary" href="#challenges">Explore challenges</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="pill"><span class="pill-dot"></span>HACKATHONS &amp; BOUNTIES, BUILT FOR REAL WORK</span>
+        <h1>Build real solutions. Earn real reputation.</h1>
+        <p class="hero-lead">Arène connects companies with developers through real technical challenges. Companies publish work that matters. Developers ship solutions, get verified, and build a public track record.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#challenges">Explore challenges</a>
+          <a class="btn btn-surface" href="#">Publish a challenge</a>
+        </div>
+        <div class="stats" aria-label="Platform stats">
+          <div>
+            <div class="stat-value">24</div>
+            <div class="stat-label">Challenges</div>
+          </div>
+          <div>
+            <div class="stat-value">1,400+</div>
+            <div class="stat-label">Ranked developers</div>
+          </div>
+          <div>
+            <div class="stat-value">980</div>
+            <div class="stat-label">Top reputation score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-aside">
+        <article class="card card-pad">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">Featured challenge</div>
+              <h2 class="card-title" style="margin-top:8px;font-size:28px;"><a href="#">Build an AI Support Copilot</a></h2>
+            </div>
+            <span class="badge badge-open">Open</span>
+          </div>
+          <p class="muted" style="margin:0 0 16px;font-size:14px;line-height:1.7;">Create a production-ready assistant that triages support tickets, suggests replies, and hands off edge cases to humans.</p>
+          <div class="tag-row">
+            <span class="tag">AI</span><span class="tag">TypeScript</span><span class="tag">LLM</span><span class="tag">Product</span>
+          </div>
+          <div class="meta-row">
+            <div>
+              <div class="meta-label">Prize pool</div>
+              <div class="meta-value">€5,000</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="meta-label">Deadline</div>
+              <div class="meta-value">Apr 30, 2026</div>
+            </div>
+          </div>
+        </article>
+
+        <div class="card card-pad">
+          <div class="proof-list">
+            <div class="proof">
+              <div class="proof-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4Z"/><path d="m9 12 2 2 4-5"/></svg>
+              </div>
+              <div>
+                <p class="proof-title">Verified by sandbox</p>
+                <p class="proof-desc">Submissions run against real checks, not just screenshots.</p>
+              </div>
+            </div>
+            <div class="proof">
+              <div class="proof-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg>
+              </div>
+              <div>
+                <p class="proof-title">Reputation you can prove</p>
+                <p class="proof-desc">Every result becomes part of a public developer track record.</p>
+              </div>
+            </div>
+            <div class="teaser" style="padding-top:6px;border-top:1px solid var(--border-subtle);margin-top:4px;">
+              <div class="avatar" aria-hidden="true">SK</div>
+              <div>
+                <p class="proof-title">Top developer: Sara K.</p>
+                <p class="proof-desc">980 reputation points · 12 verified wins</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section" id="how-it-works">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">How it works</div>
+          <h2>From challenge to verified reputation.</h2>
+        </div>
+        <p>A simple flow for companies that need real work and developers who want proof they can deliver.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card step">
+          <div class="step-num">1</div>
+          <h3>Company posts</h3>
+          <p>A company publishes a real challenge with clear requirements, a deadline, and a prize pool.</p>
+        </div>
+        <div class="card step">
+          <div class="step-num">2</div>
+          <h3>Developer builds</h3>
+          <p>Developers join solo or as a team, build a solution, and submit their work.</p>
+        </div>
+        <div class="card step">
+          <div class="step-num">3</div>
+          <h3>Work gets verified</h3>
+          <p>Submissions are checked in a sandbox and reviewed against the challenge criteria.</p>
+        </div>
+        <div class="card step">
+          <div class="step-num">4</div>
+          <h3>Reputation grows</h3>
+          <p>Winners earn prizes, and every verified result strengthens a public reputation.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured challenges -->
+  <section class="section" id="challenges" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Open challenges</div>
+          <h2>Real problems. Ready to ship.</h2>
+        </div>
+        <a class="link-arrow" href="#">View all challenges →</a>
+      </div>
+      <div class="grid-3">
+        <article class="card challenge-card">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">
+            <span class="badge badge-open">Open</span>
+            <span class="muted" style="font-size:12px;">Ends Apr 30</span>
+          </div>
+          <h3><a href="#">Build an AI Support Copilot</a></h3>
+          <p class="challenge-desc">Triage tickets, suggest replies, and build a safe human handoff flow.</p>
+          <div class="tag-row"><span class="tag">AI</span><span class="tag">TypeScript</span></div>
+          <div class="challenge-footer">
+            <div><div class="meta-label">Prize pool</div><div class="meta-value">€5,000</div></div>
+            <a class="link-arrow" href="#">View challenge</a>
+          </div>
+        </article>
+        <article class="card challenge-card">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">
+            <span class="badge badge-open">Open</span>
+            <span class="muted" style="font-size:12px;">Ends May 12</span>
+          </div>
+          <h3><a href="#">Fintech Reconciliation Dashboard</a></h3>
+          <p class="challenge-desc">Match transactions, flag anomalies, and make reconciliation fast for ops teams.</p>
+          <div class="tag-row"><span class="tag">Fintech</span><span class="tag">Data</span></div>
+          <div class="challenge-footer">
+            <div><div class="meta-label">Prize pool</div><div class="meta-value">€3,200</div></div>
+            <a class="link-arrow" href="#">View challenge</a>
+          </div>
+        </article>
+        <article class="card challenge-card">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">
+            <span class="badge badge-neutral">Judging</span>
+            <span class="muted" style="font-size:12px;">Ended Apr 10</span>
+          </div>
+          <h3><a href="#">Open Source DevOps Toolkit</a></h3>
+          <p class="challenge-desc">Ship a CLI that automates environment checks and deployment previews.</p>
+          <div class="tag-row"><span class="tag">DevOps</span><span class="tag">Open Source</span></div>
+          <div class="challenge-footer">
+            <div><div class="meta-label">Prize pool</div><div class="meta-value">€2,000</div></div>
+            <a class="link-arrow" href="#">View challenge</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why Arène -->
+  <section class="section" id="why" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Why Arène</div>
+          <h2>Built on proof, not promises.</h2>
+        </div>
+        <p>Arène makes technical work visible: real challenges, verified results, and reputation that means something.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card why-card">
+          <div class="proof-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 7v5c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4Z"/><path d="m9 12 2 2 4-5"/></svg>
+          </div>
+          <h3>Verified submissions</h3>
+          <p>Sandbox checks confirm that a solution actually works before it counts.</p>
+        </div>
+        <div class="card why-card">
+          <div class="proof-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 8H5a2 2 0 0 0 0 4h2m10-4h2a2 2 0 1 1 0 4h-2"/></svg>
+          </div>
+          <h3>Reputation that compounds</h3>
+          <p>Every verified result builds a public track record developers can own.</p>
+        </div>
+        <div class="card why-card">
+          <div class="proof-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M6 18V9l6-5 6 5v9"/><path d="M9 21v-6h6v6"/></svg>
+          </div>
+          <h3>Built for companies</h3>
+          <p>Publish real problems, see real solutions, and hire with confidence.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta">
+    <div class="container">
+      <div class="cta-box">
+        <div>
+          <div class="eyebrow" style="margin-bottom:10px;">Ready to build?</div>
+          <h2>Turn real challenges into real proof.</h2>
+          <p>Join Arène to compete on meaningful work — or publish a challenge and see what the best builders can ship.</p>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="btn btn-primary" href="#">Create account</a>
+          <a class="btn btn-surface" href="#challenges">Browse challenges</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="brand-mark" style="width:28px;height:28px;border-radius:7px;" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 20 12 16 2 20 12 2"/></svg>
+        </span>
+        <span>© 2026 Arène. Real work. Real reputation.</span>
+      </div>
+      <div class="footer-links">
+        <a href="#challenges">Challenges</a>
+        <a href="#">Leaderboard</a>
+        <a href="#">Sign in</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
