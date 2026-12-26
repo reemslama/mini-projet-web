@@ -1,0 +1,168 @@
+# Profil « lean » : surcharge de docker-compose.yml pour tests séquentiels / éducatifs.
+# Usage : docker compose -f docker-compose.yml -f docker-compose.lean.yml up -d
+# (ou scripts/start-lean.sh, qui ne demarre que 1 instance par MS et 1 Eureka).
+#
+# Objectif : minimiser la memoire au repos sans toucher aux images ni au compose de reference.
+# - heap JVM reduit + C1 uniquement (TieredStopAtLevel=1) + 1 processeur actif
+# - pas de MaxMetaspaceSize (le metaspace Spring reste borne par mem_limit)
+# - 1 seul Eureka et 1 seule instance par MS dans le script de demarrage
+x-lean-jvm-boot3: &lean-jvm-boot3
+  JAVA_TOOL_OPTIONS: "-Xms16m -Xmx64m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:CICompilerCount=2 -Djava.awt.headless=true"
+
+x-lean-jvm-boot4: &lean-jvm-boot4
+  JAVA_TOOL_OPTIONS: "-Xms16m -Xmx80m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:CICompilerCount=2 -Djava.awt.headless=true"
+
+services:
+  keycloak-db:
+    mem_limit: 64m
+    command: ["postgres", "-c", "shared_buffers=8MB", "-c", "max_connections=20"]
+
+  keycloak:
+    mem_limit: 320m
+    environment:
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx128m -XX:ActiveProcessorCount=1 -XX:CICompilerCount=2"
+
+  rabbitmq:
+    mem_limit: 96m
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+P 1024 +A 2"
+      RABBITMQ_IO_THREAD_POOL_SIZE: 4
+
+  ms3-db:
+    mem_limit: 96m
+    command: ["--innodb-buffer-pool-size=8M", "--performance_schema=OFF", "--max_connections=20"]
+
+  ms4-db:
+    mem_limit: 96m
+    command: ["--innodb-buffer-pool-size=8M", "--performance_schema=OFF", "--max_connections=20"]
+
+  ms5-db:
+    mem_limit: 64m
+    command: ["postgres", "-c", "shared_buffers=8MB", "-c", "max_connections=20"]
+
+  # Mode 1 seul noeud : desactive la replication vers eureka2 (non demarre en lean).
+  eureka1:
+    mem_limit: 128m
+    environment: *lean-jvm-boot3
+    command:
+      - "--server.port=8761"
+      - "--eureka.instance.hostname=eureka1"
+      - "--eureka.client.register-with-eureka=false"
+      - "--eureka.client.fetch-registry=false"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+      - "--logging.file.name=/logs/eureka.log"
+
+  eureka2:
+    mem_limit: 128m
+    environment: *lean-jvm-boot3
+
+  ms3-soumissions-1:
+    mem_limit: 208m
+    environment: &lean-ms3-env
+      <<: *lean-jvm-boot4
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/
+    depends_on: !override
+      ms3-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+
+  ms3-soumissions-2:
+    mem_limit: 208m
+    environment: *lean-ms3-env
+    depends_on: !override
+      ms3-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+
+  ms4-evaluation-1:
+    mem_limit: 208m
+    environment: &lean-ms4-env
+      <<: *lean-jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms4-evaluation-1"
+      - "--eureka.instance.instance-id=ms4-evaluation-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+    depends_on: !override
+      ms4-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+
+  ms4-evaluation-2:
+    mem_limit: 208m
+    environment: *lean-ms4-env
+    command:
+      - "--eureka.instance.hostname=ms4-evaluation-2"
+      - "--eureka.instance.instance-id=ms4-evaluation-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+    depends_on: !override
+      ms4-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+
+  ms5-verification-1:
+    mem_limit: 208m
+    environment: &lean-ms5-env
+      <<: *lean-jvm-boot4
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/
+    depends_on: !override
+      ms5-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  ms5-verification-2:
+    mem_limit: 208m
+    environment: *lean-ms5-env
+    depends_on: !override
+      ms5-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  api-gateway:
+    mem_limit: 160m
+    environment: *lean-jvm-boot3
+    command:
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+      - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=INFO"
+      - "--logging.level.org.springframework.cloud.gateway=INFO"
+      - "--logging.level.org.springframework.cloud.loadbalancer=INFO"
+      - "--logging.level.reactor.netty.http.client=INFO"
+      - "--logging.level.tn.arene.gateway=INFO"
+      - "--logging.level.tn.arene.loadbalancer=INFO"
+      - "--logging.file.name=/logs/gateway.log"
+    depends_on: !override
+      eureka1:
+        condition: service_started
+      ms3-soumissions-1:
+        condition: service_started
+      ms4-evaluation-1:
+        condition: service_started
+      ms5-verification-1:
+        condition: service_started
+
+  frontend:
+    mem_limit: 64m
+    depends_on: !override
+      api-gateway:
+        condition: service_started
