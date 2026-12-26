@@ -45,8 +45,8 @@ for arg in "$@"; do
 done
 
 # Core infra first so keycloak is reachable before services boot.
-INFRA_SERVICES=(keycloak-db keycloak rabbitmq ms3-db ms4-db ms5-db eureka1 eureka2)
-BACKEND_SERVICES=(ms4-evaluation-1 ms4-evaluation-2 ms5-verification-1 ms5-verification-2 ms3-soumissions-1 ms3-soumissions-2 api-gateway)
+INFRA_SERVICES=(keycloak-db keycloak rabbitmq ms3-db ms4-db ms5-db ms2-db eureka1 eureka2)
+BACKEND_SERVICES=(ms1-challenges-1 ms2-participants-1 ms3-soumissions-1 ms3-soumissions-2 ms4-evaluation-1 ms4-evaluation-2 ms5-verification-1 ms5-verification-2 ms6-reputation-1 api-gateway)
 FRONTEND_SERVICES=(frontend)
 
 case "$MODE" in
