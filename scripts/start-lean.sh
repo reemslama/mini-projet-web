@@ -3,8 +3,8 @@
 # 1 seul Eureka, 1 seule instance par MS, JVM et limites reduites via docker-compose.lean.yml.
 #
 # Usage:
-#   scripts/start-lean.sh                 # 11 conteneurs : infra + MS3/MS4/MS5 + Gateway + Frontend
-#   scripts/start-lean.sh --no-frontend   # sans Nginx (tests API uniquement)
+#   scripts/start-lean.sh                 # infra + MS1..MS6 + Gateway + Frontend (1 instance chacun)
+#   scripts/start-lean.sh --no-frontend   # sans frontend (tests API uniquement)
 #   scripts/start-lean.sh --only ms3      # tranche minimale : ms3-db, rabbitmq, eureka1, ms3-soumissions-1, api-gateway
 #   scripts/start-lean.sh --build         # reconstruire les images avant le demarrage
 #
@@ -47,17 +47,20 @@ for arg in "$@"; do
   fi
 done
 
-INFRA=(keycloak-db keycloak rabbitmq ms3-db ms4-db ms5-db eureka1)
-BACKEND=(ms3-soumissions-1 ms4-evaluation-1 ms5-verification-1 api-gateway)
+INFRA=(keycloak-db keycloak rabbitmq ms3-db ms4-db ms5-db ms2-db eureka1)
+BACKEND=(ms1-challenges-1 ms2-participants-1 ms3-soumissions-1 ms4-evaluation-1 ms5-verification-1 ms6-reputation-1 api-gateway)
 FRONTEND=(frontend)
 
 case "$MODE" in
   slice)
     case "${SLICE:-}" in
+      ms1) SERVICES=(rabbitmq eureka1 ms1-challenges-1 api-gateway) ;;
+      ms2) SERVICES=(ms2-db eureka1 ms2-participants-1 api-gateway) ;;
       ms3) SERVICES=(ms3-db rabbitmq eureka1 ms3-soumissions-1 api-gateway) ;;
       ms4) SERVICES=(ms4-db rabbitmq eureka1 ms4-evaluation-1 api-gateway) ;;
       ms5) SERVICES=(ms5-db rabbitmq keycloak-db keycloak eureka1 ms5-verification-1 api-gateway) ;;
-      *) echo "--only accepts ms3, ms4 or ms5" >&2; exit 1 ;;
+      ms6) SERVICES=(eureka1 ms6-reputation-1 api-gateway) ;;
+      *) echo "--only accepts ms1, ms2, ms3, ms4, ms5 or ms6" >&2; exit 1 ;;
     esac
     ;;
   api)    SERVICES=("${INFRA[@]}" "${BACKEND[@]}") ;;
@@ -75,7 +78,7 @@ echo "$UP_OUTPUT"
 
 # Si un MS ou Eureka a ete recreated, son IP a change : le cache du load balancer
 # du Gateway conserve l'ancienne IP jusqu'au prochain refresh. On le redemarre.
-if grep -qE 'Container arene-(eureka1|ms[345]-[a-z]+-1) (Created|Recreated)' <<<"$UP_OUTPUT"; then
+if grep -qE 'Container arene-(eureka1|ms[123456]-[a-z0-9-]+) (Created|Recreated)' <<<"$UP_OUTPUT"; then
   "${COMPOSE[@]}" restart api-gateway >/dev/null
 fi
 

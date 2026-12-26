@@ -396,6 +396,113 @@ services:
     networks:
       - arene-network
 
+  # MS1 DATABASE (H2 in-memory, no external DB)
+
+  # MS1 INSTANCE 1 (Challenges) - H2 in-memory
+  ms1-challenges-1:
+    build: ./Backend/ms1-challenges
+    image: arene-ms1-challenges:1.0
+    container_name: arene-ms1-challenges-1
+    hostname: ms1-challenges-1
+    mem_limit: 256m
+    environment: *jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms1-challenges-1"
+      - "--eureka.instance.instance-id=ms1-challenges-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.file.name=/logs/ms1.log"
+    ports:
+      - "127.0.0.1:18081:8081"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms1_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS2 DATABASE
+  ms2-db:
+    image: mysql:8.4
+    container_name: arene-ms2-db
+    command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=30"]
+    mem_limit: 192m
+    environment:
+      MYSQL_DATABASE: participantsdb
+      MYSQL_USER: ms2user
+      MYSQL_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
+      MYSQL_ROOT_PASSWORD: ${MS2_DB_ROOT_PASSWORD:-rootpass}
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - ms2_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks:
+      - arene-network
+
+  # MS2 INSTANCE 1 (Participants)
+  ms2-participants-1:
+    build: ./Backend/ms2-participants
+    image: arene-ms2-participants:1.0
+    container_name: arene-ms2-participants-1
+    hostname: ms2-participants-1
+    mem_limit: 320m
+    environment:
+      <<: *jvm-boot3
+      SPRING_DATASOURCE_URL: jdbc:mysql://ms2-db:3306/participantsdb?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: ms2user
+      SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
+      LOGGING_FILE_NAME: /logs/ms2.log
+    command:
+      - "--eureka.instance.hostname=ms2-participants-1"
+      - "--eureka.instance.instance-id=ms2-participants-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+    ports:
+      - "127.0.0.1:18082:8082"
+    depends_on:
+      ms2-db:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms2_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS6 INSTANCE 1 (Reputation) - H2 in-memory
+  ms6-reputation-1:
+    build: ./Backend/ms6-reputation
+    image: arene-ms6-reputation:1.0
+    container_name: arene-ms6-reputation-1
+    hostname: ms6-reputation-1
+    mem_limit: 256m
+    environment: *jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms6-reputation-1"
+      - "--eureka.instance.instance-id=ms6-reputation-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.file.name=/logs/ms6.log"
+    ports:
+      - "127.0.0.1:18086:8086"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms6_1_logs:/logs
+    networks:
+      - arene-network
+
   # API GATEWAY (point d'entree unique, load balancing via Eureka)
   api-gateway:
     build: ./Backend/api-gateway
@@ -425,6 +532,12 @@ services:
       ms5-verification-1:
         condition: service_started
       ms5-verification-2:
+        condition: service_started
+      ms1-challenges-1:
+        condition: service_started
+      ms2-participants-1:
+        condition: service_started
+      ms6-reputation-1:
         condition: service_started
     volumes:
       - gateway_logs:/logs
@@ -471,5 +584,9 @@ volumes:
   ms4_2_logs:
   ms5_1_logs:
   ms5_2_logs:
+  ms1_1_logs:
+  ms2_db_data:
+  ms2_1_logs:
+  ms6_1_logs:
   gateway_logs:
   frontend_logs:

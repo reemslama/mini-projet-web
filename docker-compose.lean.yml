@@ -154,15 +154,67 @@ services:
     depends_on: !override
       eureka1:
         condition: service_started
+      ms1-challenges-1:
+        condition: service_started
+      ms2-participants-1:
+        condition: service_started
       ms3-soumissions-1:
         condition: service_started
       ms4-evaluation-1:
         condition: service_started
       ms5-verification-1:
         condition: service_started
+      ms6-reputation-1:
+        condition: service_started
 
   frontend:
     mem_limit: 64m
     depends_on: !override
       api-gateway:
+        condition: service_started
+
+  ms1-challenges-1:
+    mem_limit: 208m
+    environment: *lean-jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms1-challenges-1"
+      - "--eureka.instance.instance-id=ms1-challenges-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+      - "--logging.file.name=/logs/ms1.log"
+    depends_on: !override
+      eureka1:
+        condition: service_started
+
+  ms2-db:
+    mem_limit: 96m
+    command: ["--innodb-buffer-pool-size=8M", "--performance_schema=OFF", "--max_connections=20"]
+
+  ms2-participants-1:
+    mem_limit: 208m
+    environment:
+      <<: *lean-jvm-boot3
+      SPRING_DATASOURCE_URL: jdbc:mysql://ms2-db:3306/participantsdb?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: ms2user
+      SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
+      LOGGING_FILE_NAME: /logs/ms2.log
+    command:
+      - "--eureka.instance.hostname=ms2-participants-1"
+      - "--eureka.instance.instance-id=ms2-participants-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+    depends_on: !override
+      ms2-db:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+
+  ms6-reputation-1:
+    mem_limit: 208m
+    environment: *lean-jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms6-reputation-1"
+      - "--eureka.instance.instance-id=ms6-reputation-1"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/"
+      - "--logging.file.name=/logs/ms6.log"
+    depends_on: !override
+      eureka1:
         condition: service_started
