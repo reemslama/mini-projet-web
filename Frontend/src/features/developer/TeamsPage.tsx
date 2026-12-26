@@ -1,13 +1,13 @@
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Section } from "@astryxdesign/core/Section";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Section } from "../../app/ui";
+import { MetadataList, MetadataListItem } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   DataTable,
   PageHeader,

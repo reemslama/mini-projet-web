@@ -1,18 +1,18 @@
 import { useParams } from "react-router-dom";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Link } from "@astryxdesign/core/Link";
-import { Code } from "@astryxdesign/core/Code";
-import { CodeBlock } from "@astryxdesign/core/CodeBlock";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Icon } from "@astryxdesign/core/Icon";
-import { useToast } from "@astryxdesign/core/Toast";
-import { useClipboard } from "@astryxdesign/core/hooks";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Code } from "../../app/ui";
+import { CodeBlock } from "../../app/ui";
+import { MetadataList, MetadataListItem } from "../../app/ui";
+import { Icon } from "../../app/ui";
+import { useToast } from "../../app/ui";
+import { useClipboard } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import {
   DataTable,

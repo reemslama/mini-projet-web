@@ -9,7 +9,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!ready) return null;
   if (!isAuthenticated) {
     const returnUrl = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/?returnUrl=${returnUrl}`} replace />;
+    return <Navigate to={`/login?returnUrl=${returnUrl}`} replace />;
   }
   return <>{children}</>;
 }
@@ -26,7 +26,7 @@ export function RequireRole({
   if (!ready) return null;
   if (!isAuthenticated) {
     const returnUrl = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/?returnUrl=${returnUrl}`} replace />;
+    return <Navigate to={`/login?returnUrl=${returnUrl}`} replace />;
   }
   if (!hasRole(...roles)) {
     const returnUrl = encodeURIComponent(location.pathname + location.search);

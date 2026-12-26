@@ -40,7 +40,7 @@ export default function Login(props: PageProps<Extract<KcContext, { pageId: "log
             doUseDefaultCss={doUseDefaultCss}
             classes={classes}
             displayMessage={!messagesPerField.existsError("username", "password")}
-            headerNode={<>Welcome back, builder</>}
+            headerNode={<>Bon retour, builder</>}
             displayInfo={false}
             socialProvidersNode={null}
         >

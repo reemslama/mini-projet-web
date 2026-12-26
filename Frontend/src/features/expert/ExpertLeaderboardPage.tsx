@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Link } from "@astryxdesign/core/Link";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Selector } from "@astryxdesign/core/Selector";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { TabList, Tab } from "@astryxdesign/core/TabList";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Divider } from "@astryxdesign/core/Divider";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { TabList, Tab } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   PageHeader,
   SectionHeading,
@@ -217,7 +217,7 @@ export function ExpertLeaderboardPage() {
                       label="Challenge"
                       options={options}
                       value={challengeId ?? undefined}
-                      onChange={setSelectedChallengeId}
+                      onChange={(value) => setSelectedChallengeId(value)}
                       placeholder="Select a challenge"
                       size="sm"
                       width={320}

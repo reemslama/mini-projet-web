@@ -1,9 +1,9 @@
-import { useEffect, type ReactNode } from "react";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { AstryxLinkProvider, PublicLayout, WorkspaceLayout } from "./layouts";
+import { type ReactNode } from "react";
+import { Route, Routes } from "react-router-dom";
+import { AppLayout, MarketingLayout } from "./layouts";
 import { RequireAuth, RequireRole } from "../core/auth/guards";
-import { useAuth } from "../core/auth/auth";
 import { LandingPage } from "../features/public/LandingPage";
+import { AuthPage } from "../features/public/AuthPage";
 import { ChallengesPage } from "../features/public/ChallengesPage";
 import { ChallengeDetailPage } from "../features/public/ChallengeDetailPage";
 import { LeaderboardPage } from "../features/public/LeaderboardPage";
@@ -21,65 +21,166 @@ import { ExpertLeaderboardPage } from "../features/expert/ExpertLeaderboardPage"
 import { ProfilePage } from "../features/shared/ProfilePage";
 import { ReputationPage } from "../features/shared/ReputationPage";
 import { AdminPage } from "../features/admin/AdminPage";
-import { ForbiddenPage, ServerErrorPage, NotFoundPage } from "../features/shared/ErrorPages";
+import {
+  ForbiddenPage,
+  ServerErrorPage,
+  NotFoundPage,
+} from "../features/shared/ErrorPages";
 
-function Public({ children }: { children: ReactNode }) {
-  return <PublicLayout>{children}</PublicLayout>;
-}
-
-function Workspace({ children }: { children: ReactNode }) {
-  return <WorkspaceLayout>{children}</WorkspaceLayout>;
-}
-
-/** After login, send the user back to the guarded route they originally asked for. */
-function ReturnUrlRedirect() {
-  const { ready, isAuthenticated } = useAuth();
-  const location = useLocation();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!ready || !isAuthenticated) return;
-    const params = new URLSearchParams(location.search);
-    const target = params.get("returnUrl");
-    if (target && target.startsWith("/") && !target.startsWith("//")) {
-      navigate(target, { replace: true });
-    }
-  }, [ready, isAuthenticated, location.search, navigate]);
-  return null;
+/** Every screen except the landing page lives inside the shared shell. */
+function Shell({
+  children,
+  crumb,
+  primaryAction,
+}: {
+  children: ReactNode;
+  crumb?: string;
+  primaryAction?: { label: string; href: string };
+}) {
+  return (
+    <AppLayout crumb={crumb} primaryAction={primaryAction}>
+      {children}
+    </AppLayout>
+  );
 }
 
 export function App() {
   return (
-    <AstryxLinkProvider>
-      <ReturnUrlRedirect />
-      <Routes>
-        <Route path="/" element={<Public><LandingPage /></Public>} />
-        <Route path="/challenges" element={<Public><ChallengesPage /></Public>} />
-        <Route path="/challenges/:id" element={<Public><ChallengeDetailPage /></Public>} />
-        <Route path="/leaderboard" element={<Public><LeaderboardPage /></Public>} />
+    <Routes>
+      <Route path="/" element={<MarketingLayout><LandingPage /></MarketingLayout>} />
+      <Route path="/login" element={<AuthPage />} />
 
-        <Route path="/dev" element={<RequireRole roles={["DEVELOPER"]}><Workspace><DevDashboardPage /></Workspace></RequireRole>} />
-        <Route path="/dev/registrations" element={<RequireRole roles={["DEVELOPER"]}><Workspace><RegistrationsPage /></Workspace></RequireRole>} />
-        <Route path="/dev/teams" element={<RequireRole roles={["DEVELOPER"]}><Workspace><TeamsPage /></Workspace></RequireRole>} />
-        <Route path="/dev/submissions/new" element={<RequireRole roles={["DEVELOPER"]}><Workspace><SubmissionNewPage /></Workspace></RequireRole>} />
-        <Route path="/dev/submissions/:id" element={<RequireRole roles={["DEVELOPER"]}><Workspace><SubmissionDetailPage /></Workspace></RequireRole>} />
+      <Route path="/challenges" element={<Shell crumb="Marketplace"><ChallengesPage /></Shell>} />
+      <Route path="/challenges/:id" element={<Shell crumb="Marketplace · défi"><ChallengeDetailPage /></Shell>} />
+      <Route path="/leaderboard" element={<Shell crumb="Classement"><LeaderboardPage /></Shell>} />
 
-        <Route path="/company" element={<RequireRole roles={["COMPANY"]}><Workspace><CompanyDashboardPage /></Workspace></RequireRole>} />
-        <Route path="/company/challenges/new" element={<RequireRole roles={["COMPANY"]}><Workspace><ChallengeEditorPage /></Workspace></RequireRole>} />
-        <Route path="/company/challenges/:id/edit" element={<RequireRole roles={["COMPANY"]}><Workspace><ChallengeEditorPage /></Workspace></RequireRole>} />
-        <Route path="/company/monitoring" element={<RequireRole roles={["COMPANY"]}><Workspace><MonitoringPage /></Workspace></RequireRole>} />
+      <Route
+        path="/dev"
+        element={
+          <RequireRole roles={["DEVELOPER"]}>
+            <Shell crumb="Développeur · tableau de bord"><DevDashboardPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/dev/registrations"
+        element={
+          <RequireRole roles={["DEVELOPER"]}>
+            <Shell crumb="Développeur · inscriptions"><RegistrationsPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/dev/teams"
+        element={
+          <RequireRole roles={["DEVELOPER"]}>
+            <Shell crumb="Développeur · équipe"><TeamsPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/dev/submissions/new"
+        element={
+          <RequireRole roles={["DEVELOPER"]}>
+            <Shell crumb="Développeur · nouvelle soumission"><SubmissionNewPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/dev/submissions/:id"
+        element={
+          <RequireRole roles={["DEVELOPER"]}>
+            <Shell crumb="Développeur · soumission"><SubmissionDetailPage /></Shell>
+          </RequireRole>
+        }
+      />
 
-        <Route path="/expert" element={<RequireRole roles={["EXPERT"]}><Workspace><ExpertQueuePage /></Workspace></RequireRole>} />
-        <Route path="/expert/review/:id" element={<RequireRole roles={["EXPERT"]}><Workspace><ReviewPage /></Workspace></RequireRole>} />
-        <Route path="/expert/leaderboard" element={<RequireRole roles={["EXPERT"]}><Workspace><ExpertLeaderboardPage /></Workspace></RequireRole>} />
+      <Route
+        path="/company"
+        element={
+          <RequireRole roles={["COMPANY"]}>
+            <Shell crumb="Entreprise · vue d'ensemble"><CompanyDashboardPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/company/challenges/new"
+        element={
+          <RequireRole roles={["COMPANY"]}>
+            <Shell crumb="Entreprise · nouveau défi"><ChallengeEditorPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/company/challenges/:id/edit"
+        element={
+          <RequireRole roles={["COMPANY"]}>
+            <Shell crumb="Entreprise · modifier le défi"><ChallengeEditorPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/company/monitoring"
+        element={
+          <RequireRole roles={["COMPANY"]}>
+            <Shell crumb="Entreprise · monitoring"><MonitoringPage /></Shell>
+          </RequireRole>
+        }
+      />
 
-        <Route path="/profile" element={<RequireAuth><Workspace><ProfilePage /></Workspace></RequireAuth>} />
-        <Route path="/reputation/:id" element={<RequireAuth><Workspace><ReputationPage /></Workspace></RequireAuth>} />
-        <Route path="/admin" element={<RequireRole roles={["ADMIN"]}><Workspace><AdminPage /></Workspace></RequireRole>} />
+      <Route
+        path="/expert"
+        element={
+          <RequireRole roles={["EXPERT"]}>
+            <Shell crumb="Jury · file d'évaluation"><ExpertQueuePage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/expert/review/:id"
+        element={
+          <RequireRole roles={["EXPERT"]}>
+            <Shell crumb="Jury · évaluation"><ReviewPage /></Shell>
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/expert/leaderboard"
+        element={
+          <RequireRole roles={["EXPERT"]}>
+            <Shell crumb="Jury · classement"><ExpertLeaderboardPage /></Shell>
+          </RequireRole>
+        }
+      />
 
-        <Route path="/forbidden" element={<Public><ForbiddenPage /></Public>} />
-        <Route path="/500" element={<Public><ServerErrorPage /></Public>} />
-        <Route path="*" element={<Public><NotFoundPage /></Public>} />
-      </Routes>
-    </AstryxLinkProvider>
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <Shell crumb="Compte · profil"><ProfilePage /></Shell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/reputation/:id"
+        element={
+          <RequireAuth>
+            <Shell crumb="Compte · réputation"><ReputationPage /></Shell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <RequireRole roles={["ADMIN"]}>
+            <Shell crumb="Administration"><AdminPage /></Shell>
+          </RequireRole>
+        }
+      />
+
+      <Route path="/forbidden" element={<Shell crumb="Accès refusé"><ForbiddenPage /></Shell>} />
+      <Route path="/500" element={<Shell crumb="Erreur serveur"><ServerErrorPage /></Shell>} />
+      <Route path="*" element={<Shell crumb="Introuvable"><NotFoundPage /></Shell>} />
+    </Routes>
   );
 }

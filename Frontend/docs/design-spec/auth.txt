@@ -1,0 +1,32 @@
+Arène — Connexion et inscription
+Arène
+Public · accès
+Connexion
+Connectez-vous pour soumettre, noter ou gérer vos défis.
+Se connecter
+Créer un compte
+Continuer avec GitHub
+Continuer avec Google
+ou avec votre e-mail
+Connexion impossible
+L'adresse ou le mot de passe ne correspond pas. Réessayez ou réinitialisez-le.
+Adresse e-mail
+Nom affiché
+Mot de passe
+Mot de passe oublié ?
+Je suis
+Développeur
+Participer et soumettre
+Entreprise
+Publier des défis
+Se connecter
+En créant un compte, vous acceptez les règles des défis et la politique de confidentialité.
+Pourquoi un compte
+Vos résultats vous suivent
+Chaque soumission est figée sur un commit et évaluée. Votre score, vos badges et votre classement sont liés à ce que vous avez réellement livré.
+Défis ouverts
+6
+Primes en jeu
+12 400 €
+Connexion par GitHub
+Votre dépôt et votre identité GitHub sont utilisés pour vérifier vos soumissions. Nous ne demandons que les accès nécessaires.

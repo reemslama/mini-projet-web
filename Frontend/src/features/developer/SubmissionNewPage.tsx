@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Card } from "@astryxdesign/core/Card";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { useToast } from "@astryxdesign/core/Toast";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { Card } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import {
   ConfirmAction,
   ErrorNotice,
@@ -320,7 +320,7 @@ export function SubmissionNewPage() {
                             label: entry.title,
                           }))}
                           value={challengeId || undefined}
-                          onChange={setChallengeId}
+                          onChange={(value) => setChallengeId(value ?? "")}
                           placeholder="Select a validated challenge"
                           description="Only challenges with a validated application are listed."
                           isRequired

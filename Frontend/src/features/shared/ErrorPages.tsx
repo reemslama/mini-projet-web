@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Button } from "@astryxdesign/core/Button";
-import { Text } from "@astryxdesign/core/Text";
+import { Layout, LayoutContent } from "../../app/ui";
+import { HStack, VStack } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Text } from "../../app/ui";
 
 function ErrorShell({
   title,

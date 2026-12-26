@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Link } from "@astryxdesign/core/Link";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { useToast } from "@astryxdesign/core/Toast";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { useToast } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   ConfirmAction,
   DataTable,

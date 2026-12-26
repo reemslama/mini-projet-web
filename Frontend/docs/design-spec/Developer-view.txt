@@ -1,0 +1,54 @@
+Arène — Interface interne
+Arène
+Tableau de bord
+Défis
+6
+Soumissions
+0
+Classement
+AI
+Amin Ichaoui
+Équipe MY MATES
+Tableau de bord
+Nouveau défi
+Bonjour Amin
+Voici l'état des défis et des soumissions aujourd'hui.
+Défis ouverts
+6
++2
+cette semaine
+Soumissions à juger
+0
+Tests réussis sur 80 %
+Primes en jeu
+12 400 €
+Versées sur résultat vérifié
+Clôtures sous 7 jours
+2
+Vérifier les délais
+Défis en cours
+Voir tout
+Défi
+Statut
+Prime
+Activité récente
+Défis
+Cahiers des charges, tests d'acceptation et primes.
+Tous
+Ouverts
+Clôturés
+Défi
+Catégorie
+Statut
+Clôture
+Soumissions
+Prime
+Soumissions
+Vérification automatique, puis note du jury.
+Soumissions
+Classement
+Points cumulés sur les défis notés.
+Rang
+Builder
+Points
+Gagnés

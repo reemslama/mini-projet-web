@@ -2,15 +2,15 @@ import {
   Layout,
   LayoutContent,
   LayoutPanel,
-} from "@astryxdesign/core/Layout";
-import { VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Link } from "@astryxdesign/core/Link";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Divider } from "@astryxdesign/core/Divider";
-import type { TableColumn } from "@astryxdesign/core/Table";
+} from "../../app/ui";
+import { VStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { List, ListItem } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   PageHeader,
   SectionHeading,

@@ -1,17 +1,17 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
 
-import { Grid } from "@astryxdesign/core/Grid";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
-import { Link } from "@astryxdesign/core/Link";
-import { Badge } from "@astryxdesign/core/Badge";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Grid } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { NumberInput } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   challengesApi,
   type Challenge,
