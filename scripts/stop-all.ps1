@@ -1,73 +1,61 @@
 <#
 .SYNOPSIS
-    Stops every service started by scripts\start-all.ps1.
+    Stops Arène Docker Compose services (Windows).
+
+.DESCRIPTION
+    Default: stops containers (keeps volumes).
+    -Down: removes containers/network (keeps named volumes).
+    -Volumes: also removes named volumes (destructive).
+
+.EXAMPLE
+    .\scripts\stop-all.ps1
+    .\scripts\stop-all.ps1 -Down
+    .\scripts\stop-all.ps1 -Down -Volumes
 #>
-$ErrorActionPreference = 'Continue'
-$RunDir = Join-Path $PSScriptRoot 'run'
+param(
+    [switch]$Down,
+    [switch]$Volumes,
+    [switch]$Help
+)
+
+$ErrorActionPreference = 'Stop'
+$ScriptRoot = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $ScriptRoot
+Set-Location $RepoRoot
+
+function Show-Usage {
+    Write-Host @'
+Usage: .\scripts\stop-all.ps1 [-Down] [-Volumes]
+
+  (default)  docker compose stop
+  -Down      docker compose down
+  -Volumes   docker compose down -v (removes named volumes/data)
+'@
+}
+
+if ($Help) { Show-Usage; exit 0 }
+
 $UseColor = -not $env:NO_COLOR
+function Write-Section([string]$Message) { Write-Host ""; if ($UseColor) { Write-Host "==> $Message" -ForegroundColor Cyan } else { Write-Host "==> $Message" } }
+function Write-Ok([string]$Message) { if ($UseColor) { Write-Host "  [ok] $Message" -ForegroundColor Green } else { Write-Host "  [ok] $Message" } }
 
-function Write-Colored {
-    param([string]$Message, [string]$Color = '')
-    if ($UseColor -and $Color) { Write-Host $Message -ForegroundColor $Color } else { Write-Host $Message }
-}
-
-function Write-Section {
-    param([string]$Message)
-    Write-Host ''
-    Write-Colored "==> $Message" 'Cyan'
-}
-function Write-Step {
-    param([string]$Message)
-    Write-Host "  . $Message"
-}
-function Write-Ok {
-    param([string]$Message)
-    Write-Colored "  [ok] $Message" 'Green'
-}
-function Stop-ProcessTree {
-    param([int]$Id)
-    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $Id" -ErrorAction SilentlyContinue)
-    foreach ($child in $children) {
-        Stop-ProcessTree -Id $child.ProcessId
-    }
-    Stop-Process -Id $Id -Force -ErrorAction SilentlyContinue
-}
-
-if (-not (Test-Path $RunDir)) {
-    Write-Step "nothing to stop (no $RunDir directory)"
+if ($Volumes) {
+    Write-Section 'Removing containers, network, and volumes'
+    & docker compose down -v
+    if ($LASTEXITCODE -ne 0) { throw "docker compose down -v failed ($LASTEXITCODE)" }
+    Write-Ok 'done (volumes removed)'
     exit 0
 }
 
-$pidFiles = @(Get-ChildItem -LiteralPath $RunDir -Filter '*.pid' -File)
-if ($pidFiles.Count -eq 0) {
-    Write-Step "nothing to stop (no PID files in $RunDir)"
+if ($Down) {
+    Write-Section 'Removing containers and network'
+    & docker compose down
+    if ($LASTEXITCODE -ne 0) { throw "docker compose down failed ($LASTEXITCODE)" }
+    Write-Ok 'done'
     exit 0
 }
 
 Write-Section 'Stopping services'
-$stopped = 0
-foreach ($file in $pidFiles) {
-    $name = $file.BaseName
-    $pidValue = 0
-    $rawPid = [string](Get-Content -LiteralPath $file.FullName -Raw -ErrorAction SilentlyContinue)
-    $proc = $null
-    if ([int]::TryParse($rawPid.Trim(), [ref]$pidValue) -and $pidValue -gt 0) {
-        $proc = Get-Process -Id $pidValue -ErrorAction SilentlyContinue
-    }
-    # Guard against PID reuse: a stale PID file must not kill an unrelated process.
-    if ($proc -and $proc.ProcessName -notin @('cmd', 'java', 'javaw')) {
-        Write-Step "$name has a stale PID file (PID $pidValue is now '$($proc.ProcessName)'); not touching it"
-        $proc = $null
-    }
-    if ($proc) {
-        Stop-ProcessTree -Id $pidValue
-        Write-Ok "stopped $name (PID $pidValue)"
-        $stopped++
-    } else {
-        Write-Step "$name was not running"
-    }
-    Remove-Item -LiteralPath $file.FullName -Force
-}
-
-Write-Host ''
-Write-Ok "done - $stopped/$($pidFiles.Count) service(s) stopped"
+& docker compose stop
+if ($LASTEXITCODE -ne 0) { throw "docker compose stop failed ($LASTEXITCODE)" }
+Write-Ok 'done (containers kept; use -Down to remove)'

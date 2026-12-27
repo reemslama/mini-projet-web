@@ -1,43 +1,34 @@
 /**
- * Application shells built from the Astryx `shell-top-nav` and `shell-nav` frames.
- * Public routes get a TopNav; authenticated routes add a role-filtered SideNav.
+ * Application shells for the Arène design system.
+ *
+ *  - MarketingLayout: the public landing page (hero, sections, footer).
+ *  - AppLayout: the shared shell used by every other screen — a fixed left
+ *    rail grouped by space, and a top bar carrying the breadcrumb, search and
+ *    the single primary action of the screen (design: "Coque commune").
  */
 
-import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from "react";
-import { Link as RouterLink, useLocation } from "react-router-dom";
-import { AppShell } from "@astryxdesign/core/AppShell";
-import { Link, LinkProvider } from "@astryxdesign/core/Link";
-import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  SideNav,
-  SideNavHeading,
-  SideNavItem,
-  SideNavSection,
-} from "@astryxdesign/core/SideNav";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { Button } from "@astryxdesign/core/Button";
-import { Text } from "@astryxdesign/core/Text";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Divider } from "@astryxdesign/core/Divider";
-import { Section } from "@astryxdesign/core/Section";
-import { Selector } from "@astryxdesign/core/Selector";
+  ArrowRightStartOnRectangleIcon,
+  ChartBarIcon,
+  ClipboardDocumentIcon,
+  CodeBracketIcon,
+  GlobeAltIcon,
+  HomeIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+  StarIcon,
+  TrophyIcon,
+  UserIcon,
+  UsersIcon,
+} from "@heroicons/react/24/outline";
 import { useAuth } from "../core/auth/auth";
 import type { AppRole } from "../core/models/arena.models";
-import { useThemeMode } from "./theme-mode-context";
-import { THEME_MODE_OPTIONS } from "./theme-mode";
+import { BrandLogo } from "./BrandLogo";
+import { Button } from "./ui";
 
-/** Routes every Astryx link through React Router for client-side navigation. */
-export const RouterLinkAdapter = forwardRef<
-  HTMLAnchorElement,
-  AnchorHTMLAttributes<HTMLAnchorElement>
->(function RouterLinkAdapter({ href, ...rest }, ref) {
-  return <RouterLink ref={ref} to={href ?? "/"} {...rest} />;
-});
-
-export function AstryxLinkProvider({ children }: { children: ReactNode }) {
-  return <LinkProvider component={RouterLinkAdapter}>{children}</LinkProvider>;
-}
-
+/** First screen the user is allowed to reach, given their roles. */
 export function workspaceHome(roles: AppRole[]): string {
   if (roles.includes("ADMIN")) return "/admin";
   if (roles.includes("COMPANY")) return "/company";
@@ -46,259 +37,275 @@ export function workspaceHome(roles: AppRole[]): string {
   return "/profile";
 }
 
-function BrandHeading() {
-  return (
-    <TopNavHeading
-      logo={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={32} shape="rounded" />}
-      heading="Arène"
-      headingHref="/"
-      subheading="Real challenges. Verified code."
-    />
-  );
-}
+const ICONS: Record<string, typeof HomeIcon> = {
+  home: HomeIcon,
+  clipboard: ClipboardDocumentIcon,
+  users: UsersIcon,
+  code: CodeBracketIcon,
+  plus: PlusIcon,
+  chart: ChartBarIcon,
+  trophy: TrophyIcon,
+  shield: ShieldCheckIcon,
+  user: UserIcon,
+  star: StarIcon,
+  globe: GlobeAltIcon,
+};
 
-function ThemeModeControl() {
-  const { mode, setMode } = useThemeMode();
-  return (
-    <Selector
-      label="Color mode"
-      isLabelHidden
-      size="sm"
-      value={mode}
-      onChange={(value) => {
-        if (value === "light" || value === "dark" || value === "system") setMode(value);
-      }}
-      options={THEME_MODE_OPTIONS}
-    />
-  );
-}
+export type NavEntry = { label: string; href: string; icon: string };
 
-function PublicFooter() {
-  const { isAuthenticated, login } = useAuth();
-
-  return (
-    <Section
-      variant="section"
-      dividers={["top"]}
-      paddingInline={6}
-      paddingBlock={6}
-    >
-      <VStack gap={4}>
-        <HStack gap={6} vAlign="center" hAlign="between" wrap="wrap">
-          <VStack gap={0}>
-            <Text type="body" weight="bold">
-              Arène
-            </Text>
-            <Text type="supporting" color="secondary">
-              Real challenges. Verified code.
-            </Text>
-          </VStack>
-          <HStack gap={4} vAlign="center" wrap="wrap">
-            <Link href="/challenges" type="supporting" color="secondary">
-              Challenges
-            </Link>
-            <Link href="/leaderboard" type="supporting" color="secondary">
-              Leaderboard
-            </Link>
-            <Link href="/#how-it-works" type="supporting" color="secondary">
-              How it works
-            </Link>
-            {isAuthenticated ? (
-              <Link href="/profile" type="supporting" color="secondary">
-                Profile
-              </Link>
-            ) : (
-              <Button
-                label="Sign in"
-                variant="ghost"
-                size="sm"
-                clickAction={() => login()}
-              />
-            )}
-          </HStack>
-        </HStack>
-        <Divider />
-        <Text type="supporting" color="secondary">
-          Built for developers and companies who value verified work.
-        </Text>
-      </VStack>
-    </Section>
-  );
-}
-
-export function PublicLayout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
-  const { isAuthenticated, roles, login, logout } = useAuth();
-
-  return (
-    <>
-      <AppShell
-        variant="section"
-        height="auto"
-        contentPadding={0}
-        topNav={
-          <TopNav
-            label="Arène public navigation"
-            heading={<BrandHeading />}
-            startContent={
-              <>
-                <TopNavItem
-                  label="Challenges"
-                  href="/challenges"
-                  isSelected={pathname.startsWith("/challenges")}
-                />
-                <TopNavItem
-                  label="Leaderboard"
-                  href="/leaderboard"
-                  isSelected={pathname === "/leaderboard"}
-                />
-              </>
-            }
-            endContent={
-              <HStack gap={2} vAlign="center">
-                <ThemeModeControl />
-                {isAuthenticated ? (
-                  <>
-                    <Button
-                      label="Open workspace"
-                      variant="primary"
-                      size="sm"
-                      href={workspaceHome(roles)}
-                    />
-                    <Button
-                      label="Sign out"
-                      variant="ghost"
-                      size="sm"
-                      clickAction={() => logout()}
-                    />
-                  </>
-                ) : (
-                  <Button
-                    label="Sign in"
-                    variant="primary"
-                    size="sm"
-                    clickAction={() => login()}
-                  />
-                )}
-              </HStack>
-            }
-          />
-        }
-      >
-        {children}
-      </AppShell>
-      <PublicFooter />
-    </>
-  );
-}
-
-type NavEntry = { label: string; href: string; icon: string };
+const PUBLIC_ITEMS: NavEntry[] = [
+  { label: "Marketplace", href: "/challenges", icon: "globe" },
+  { label: "Classement", href: "/leaderboard", icon: "trophy" },
+];
 
 const DEVELOPER_ITEMS: NavEntry[] = [
-  { label: "Overview", href: "/dev", icon: "home" },
-  { label: "Registrations", href: "/dev/registrations", icon: "clipboard" },
-  { label: "Teams", href: "/dev/teams", icon: "users" },
-  { label: "New submission", href: "/dev/submissions/new", icon: "code" },
+  { label: "Tableau de bord", href: "/dev", icon: "home" },
+  { label: "Inscriptions", href: "/dev/registrations", icon: "clipboard" },
+  { label: "Équipe", href: "/dev/teams", icon: "users" },
+  { label: "Soumettre un dépôt", href: "/dev/submissions/new", icon: "code" },
 ];
 
 const COMPANY_ITEMS: NavEntry[] = [
-  { label: "Overview", href: "/company", icon: "home" },
-  { label: "New challenge", href: "/company/challenges/new", icon: "plus" },
+  { label: "Vue d'ensemble", href: "/company", icon: "home" },
+  { label: "Créer un défi", href: "/company/challenges/new", icon: "plus" },
   { label: "Monitoring", href: "/company/monitoring", icon: "chart" },
 ];
 
 const EXPERT_ITEMS: NavEntry[] = [
-  { label: "Review queue", href: "/expert", icon: "clipboard" },
-  { label: "Leaderboard", href: "/expert/leaderboard", icon: "trophy" },
+  { label: "Espace jury", href: "/expert", icon: "clipboard" },
+  { label: "Classement et gagnants", href: "/expert/leaderboard", icon: "trophy" },
 ];
 
 const ADMIN_ITEMS: NavEntry[] = [{ label: "Administration", href: "/admin", icon: "shield" }];
 
-export function WorkspaceLayout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
-  const { isAuthenticated, user, roles, login, logout } = useAuth();
+function NavItem({ entry, current }: { entry: NavEntry; current: boolean }) {
+  const Icon = ICONS[entry.icon] ?? HomeIcon;
+  return (
+    <RouterLink
+      to={entry.href}
+      className="nav-item"
+      aria-current={current ? "page" : undefined}
+    >
+      <Icon width={18} height={18} aria-hidden="true" />
+      <span>{entry.label}</span>
+    </RouterLink>
+  );
+}
 
-  const sections: { title: string; items: NavEntry[] }[] = [];
-  if (roles.includes("DEVELOPER")) sections.push({ title: "Developer", items: DEVELOPER_ITEMS });
-  if (roles.includes("COMPANY")) sections.push({ title: "Company", items: COMPANY_ITEMS });
-  if (roles.includes("EXPERT")) sections.push({ title: "Expert", items: EXPERT_ITEMS });
-  if (roles.includes("ADMIN")) sections.push({ title: "Admin", items: ADMIN_ITEMS });
-  sections.push({
-    title: "Account",
-    items: [
-      { label: "Profile", href: "/profile", icon: "user" },
-      ...(user?.backendUserId
-        ? [{ label: "Reputation", href: `/reputation/${user.backendUserId}`, icon: "star" }]
-        : []),
-    ],
+function primaryAction(roles: AppRole[]): { label: string; href: string } {
+  if (roles.includes("COMPANY")) return { label: "Nouveau défi", href: "/company/challenges/new" };
+  if (roles.includes("DEVELOPER")) return { label: "Soumettre un dépôt", href: "/dev/submissions/new" };
+  if (roles.includes("EXPERT")) return { label: "Espace jury", href: "/expert" };
+  if (roles.includes("ADMIN")) return { label: "Administration", href: "/admin" };
+  return { label: "Participer à un défi", href: "/challenges" };
+}
+
+function SearchBox() {
+  const navigate = useNavigate();
+  const [term, setTerm] = useState("");
+  return (
+    <form
+      className="search"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        navigate(term.trim() ? `/challenges?search=${encodeURIComponent(term.trim())}` : "/challenges");
+      }}
+    >
+      <input
+        type="search"
+        placeholder="Rechercher un défi…"
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+        aria-label="Rechercher un défi"
+      />
+    </form>
+  );
+}
+
+function RailFooter() {
+  const { isAuthenticated, user, roles, logout } = useAuth();
+  if (!isAuthenticated || !user) {
+    return (
+      <div className="aside-foot">
+        <Button label="Se connecter" variant="primary" size="sm" to="/login" />
+      </div>
+    );
+  }
+  const initials = user.name
+    .split(" ")
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <div className="aside-foot">
+      <span className="avatar">{initials}</span>
+      <span className="who">
+        <b>{user.name}</b>
+        <span>{roles[0] ?? "membre"}</span>
+      </span>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        onClick={() => void logout()}
+        aria-label="Se déconnecter"
+        title="Se déconnecter"
+      >
+        <ArrowRightStartOnRectangleIcon width={16} height={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** Only the most specific matching route is highlighted in the sidebar. */
+function activeNavHref(pathname: string, items: NavEntry[]): string | null {
+  const matches = items.filter(({ href }) => {
+    if (href === "/challenges" || href === "/leaderboard") return pathname.startsWith(href);
+    if (["/dev", "/company", "/expert", "/admin"].includes(href)) {
+      return pathname === href || pathname.startsWith(`${href}/`);
+    }
+    return pathname === href;
   });
+  matches.sort((a, b) => b.href.length - a.href.length);
+  return matches[0]?.href ?? null;
+}
+
+export function AppLayout({
+  children,
+  crumb,
+  primaryAction: primary,
+}: {
+  children: ReactNode;
+  crumb?: string;
+  primaryAction?: { label: string; href: string };
+}) {
+  const { pathname } = useLocation();
+  const { isAuthenticated, roles, ready, user } = useAuth();
+  const action = primary ?? primaryAction(roles);
+
+  const groups: { title: string; items: NavEntry[] }[] = [];
+  if (isAuthenticated) groups.push({ title: "Public", items: PUBLIC_ITEMS });
+  if (roles.includes("DEVELOPER")) groups.push({ title: "Développeur", items: DEVELOPER_ITEMS });
+  if (roles.includes("COMPANY")) groups.push({ title: "Entreprise", items: COMPANY_ITEMS });
+  if (roles.includes("EXPERT")) groups.push({ title: "Jury", items: EXPERT_ITEMS });
+  if (roles.includes("ADMIN")) groups.push({ title: "Administration", items: ADMIN_ITEMS });
+  if (isAuthenticated) {
+    groups.push({
+      title: "Compte",
+      items: [
+        { label: "Profil", href: "/profile", icon: "user" },
+        ...(user?.backendUserId
+          ? [{ label: "Réputation", href: `/reputation/${user.backendUserId}`, icon: "star" }]
+          : []),
+      ],
+    });
+  }
+
+  const activeHref = activeNavHref(
+    pathname,
+    groups.flatMap((group) => group.items),
+  );
 
   return (
-    <AppShell
-      variant="section"
-      height="auto"
-      contentPadding={0}
-      topNav={
-        <TopNav
-          label="Arène workspace navigation"
-          heading={<BrandHeading />}
-          startContent={
-            <>
-              <TopNavItem
-                label="Challenges"
-                href="/challenges"
-                isSelected={pathname.startsWith("/challenges")}
-              />
-              <TopNavItem
-                label="Leaderboard"
-                href="/leaderboard"
-                isSelected={pathname === "/leaderboard"}
-              />
-            </>
-          }
-          endContent={
-            <HStack gap={2} vAlign="center">
-              <ThemeModeControl />
-              {isAuthenticated && user ? <Text type="supporting">{user.name}</Text> : null}
-              {isAuthenticated ? (
-                <Button label="Sign out" variant="ghost" size="sm" clickAction={() => logout()} />
-              ) : (
-                <Button label="Sign in" variant="primary" size="sm" clickAction={() => login()} />
-              )}
-            </HStack>
-          }
-        />
-      }
-      sideNav={
-        <SideNav
-          collapsible
-          header={<SideNavHeading icon={<Avatar src="/arene-logo.svg" alt="Arène" name="Arène" size={28} shape="rounded" />} heading="Arène" headingHref={workspaceHome(roles)} />}
-        >
-          {sections.map((section) => (
-            <SideNavSection key={section.title} title={section.title}>
-              {section.items.map((item) => (
-                <SideNavItem
-                  key={item.href}
-                  label={item.label}
-                  href={item.href}
-                  icon={item.icon}
-                  isSelected={
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname === item.href ||
-                        (item.href !== "/dev" &&
-                          item.href !== "/company" &&
-                          item.href !== "/expert" &&
-                          pathname.startsWith(`${item.href}/`))
-                  }
-                />
+    <div className="app">
+      <aside className="rail">
+        <RouterLink to="/" className="brand">
+          <BrandLogo size={28} className="brand-logo" />
+          <span>Arène</span>
+        </RouterLink>
+        <div className="rail-nav">
+          {groups.map((group) => (
+            <div key={group.title} className="stack gap-1">
+              <div className="nav-label">{group.title}</div>
+              {group.items.map((entry) => (
+                <NavItem key={entry.href} entry={entry} current={entry.href === activeHref} />
               ))}
-            </SideNavSection>
+            </div>
           ))}
-        </SideNav>
-      }
-    >
+        </div>
+        <RailFooter />
+      </aside>
+
+      <div className="main">
+        <div className="topbar">
+          <span className="crumb">{crumb ?? breadcrumb(pathname)}</span>
+          <SearchBox />
+          {ready ? (
+            <Button label={action.label} variant="primary" size="sm" href={action.href} />
+          ) : null}
+        </div>
+        <div className="content">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function breadcrumb(pathname: string): string {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 0) return "Arène";
+  return ["Arène", ...segments.map((s) => decodeURIComponent(s))].join(" · ");
+}
+
+/* ------------------------------------------------------------ marketing */
+
+export function MarketingLayout({ children }: { children: ReactNode }) {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <div className="marketing">
+      <header className={`nav ${scrolled ? "scrolled" : ""}`}>
+        <div className="wrap nav-inner">
+          <RouterLink to="/" className="logo">
+            <BrandLogo size={32} className="logo-mark" />
+            Arène
+          </RouterLink>
+
+          <nav className="nav-links" aria-label="Navigation principale">
+            <a className="link" href="#how-it-works">
+              Comment ça marche
+            </a>
+            <a className="link" href="#for-who">
+              Pour qui
+            </a>
+            <a className="link" href="#verification">
+              Vérification
+            </a>
+            <RouterLink className="link" to="/login">
+              Marketplace
+            </RouterLink>
+          </nav>
+
+          <div className="row gap-2">
+            <Button label="Marketplace" variant="ghost" size="sm" href="/login" />
+            <Button label="Se connecter" variant="primary" size="sm" href="/login" />
+          </div>
+        </div>
+      </header>
+
       {children}
-    </AppShell>
+
+      <footer>
+        <div className="wrap">
+          <div className="foot">
+            <span>© {new Date().getFullYear()} Arène. Plateforme de hackathons et de bounties.</span>
+            <nav aria-label="Pied de page">
+              <RouterLink to="/login">Marketplace</RouterLink>
+              <RouterLink to="/login">Classement</RouterLink>
+              <a href="#how-it-works">Comment ça marche</a>
+              <RouterLink to="/login">Connexion</RouterLink>
+            </nav>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }

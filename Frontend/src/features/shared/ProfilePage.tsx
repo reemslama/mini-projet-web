@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Text } from "@astryxdesign/core/Text";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Divider } from "@astryxdesign/core/Divider";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { Selector } from "@astryxdesign/core/Selector";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { useToast } from "@astryxdesign/core/Toast";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { List, ListItem } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { TextArea } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import { PageHeader, SectionHeading, StateView } from "../../app/ui";
 import { useAction, useAsyncData } from "../../app/view-state";
 import { useAuth } from "../../core/auth/auth";
@@ -131,7 +131,7 @@ function ParticipantForm({
           label="Level"
           options={NIVEAU_OPTIONS}
           value={niveau}
-          onChange={setNiveau}
+          onChange={(value) => setNiveau(value)}
           hasClear
           placeholder="Select level"
           isOptional

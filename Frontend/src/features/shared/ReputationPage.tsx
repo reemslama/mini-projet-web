@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Card } from "@astryxdesign/core/Card";
-import { Text, Heading } from "@astryxdesign/core/Text";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Link } from "@astryxdesign/core/Link";
-import { Selector } from "@astryxdesign/core/Selector";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Divider } from "@astryxdesign/core/Divider";
-import { Badge } from "@astryxdesign/core/Badge";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { Card } from "../../app/ui";
+import { Text, Heading } from "../../app/ui";
+import { List, ListItem } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   PageHeader,
   SectionHeading,
@@ -247,7 +247,7 @@ export function ReputationPage() {
                             label="Filter by skill"
                             options={skillOptions}
                             value={skill}
-                            onChange={setSkill}
+                            onChange={(value) => setSkill(value)}
                             hasClear
                             placeholder="All skills"
                             width={240}

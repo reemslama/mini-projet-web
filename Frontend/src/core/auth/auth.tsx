@@ -14,6 +14,13 @@ import { configureApiAuth } from "../api/http";
 import { resolveBackendUser } from "./identity";
 import type { ApiError, AppRole, AuthUser } from "../models/arena.models";
 
+export class AuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
+
 interface AuthContextValue {
   ready: boolean;
   isAuthenticated: boolean;
@@ -21,7 +28,15 @@ interface AuthContextValue {
   roles: AppRole[];
   hasRole: (...roles: AppRole[]) => boolean;
   setBackendUserId: (id: string | undefined) => void;
+  /** Redirects the browser to the Keycloak login page. */
   login: (redirectUri?: string) => Promise<void>;
+  /** Signs up through the Keycloak registration page. */
+  register: (redirectUri?: string) => Promise<void>;
+  /**
+   * Signs in from the in-app form with the Keycloak password grant, so the
+   * user never leaves the Arène auth screen.
+   */
+  loginWithPassword: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   getToken: () => string | undefined;
   refresh: () => Promise<string | undefined>;
@@ -74,13 +89,59 @@ function buildUser(kc: Keycloak): AuthUser | null {
   return { id, username, name, email, roles: extractRoles(parsed) };
 }
 
+function keycloakInstance(): Keycloak {
+  return new Keycloak({
+    url: KEYCLOAK_CONFIG.url,
+    realm: KEYCLOAK_CONFIG.realm,
+    clientId: KEYCLOAK_CONFIG.clientId,
+  });
+}
+
+/** Keycloak token endpoint, used by the password grant. */
+function tokenEndpoint(): string {
+  return `${KEYCLOAK_CONFIG.url}/realms/${KEYCLOAK_CONFIG.realm}/protocol/openid-connect/token`;
+}
+
+async function passwordGrant(email: string, password: string): Promise<Record<string, string>> {
+  const body = new URLSearchParams({
+    grant_type: "password",
+    client_id: KEYCLOAK_CONFIG.clientId,
+    username: email,
+    password,
+    scope: "openid",
+  });
+
+  let response: Response;
+  try {
+    response = await fetch(tokenEndpoint(), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+  } catch {
+    throw new AuthError("Keycloak est injoignable. Réessayez dans un instant.");
+  }
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as { error?: string; error_description?: string };
+    if (payload.error === "invalid_grant") {
+      throw new AuthError("L'adresse ou le mot de passe ne correspond pas.");
+    }
+    if (payload.error === "invalid_client") {
+      throw new AuthError("Client Keycloak non autorisé pour la connexion directe.");
+    }
+    throw new AuthError(payload.error_description || "Connexion impossible. Réessayez.");
+  }
+
+  return (await response.json()) as Record<string, string>;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const kcRef = useRef<Keycloak | null>(null);
   const refreshingRef = useRef<Promise<string | undefined> | null>(null);
-
   const identityAbort = useRef<AbortController | null>(null);
 
   const syncFromKeycloak = useCallback(() => {
@@ -128,6 +189,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return refreshingRef.current;
   }, [syncFromKeycloak]);
 
+  /** Attaches lifecycle handlers to an instance and makes it the active one. */
+  const adopt = useCallback(
+    (kc: Keycloak) => {
+      kcRef.current = kc;
+      kc.onAuthSuccess = () => syncFromKeycloak();
+      kc.onAuthRefreshSuccess = () => syncFromKeycloak();
+      kc.onAuthLogout = () => {
+        setIsAuthenticated(false);
+        setUser(null);
+      };
+      syncFromKeycloak();
+    },
+    [syncFromKeycloak],
+  );
+
   useEffect(() => {
     configureApiAuth({
       getToken: () => kcRef.current?.token,
@@ -142,13 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const kc = new Keycloak({
-      url: KEYCLOAK_CONFIG.url,
-      realm: KEYCLOAK_CONFIG.realm,
-      clientId: KEYCLOAK_CONFIG.clientId,
-    });
-    kcRef.current = kc;
-
+    const kc = keycloakInstance();
     const initOptions: KeycloakInitOptions = {
       onLoad: "check-sso",
       pkceMethod: "S256",
@@ -169,32 +239,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Keycloak unreachable: stay anonymous, public routes still work.
       }
       if (cancelled) return;
-      syncFromKeycloak();
+      adopt(kc);
       setReady(true);
     })();
-
-    kc.onAuthSuccess = () => syncFromKeycloak();
-    kc.onAuthRefreshSuccess = () => syncFromKeycloak();
-    kc.onAuthLogout = () => {
-      setIsAuthenticated(false);
-      setUser(null);
-    };
 
     return () => {
       cancelled = true;
       identityAbort.current?.abort();
     };
-  }, [refresh, syncFromKeycloak]);
+  }, [adopt, refresh]);
 
   const setBackendUserId = useCallback((id: string | undefined) => {
     setUser((current) => (current ? { ...current, backendUserId: id } : current));
   }, []);
 
   const login = useCallback(async (redirectUri?: string) => {
-    const kc = kcRef.current;
-    if (!kc) return;
+    if (!KEYCLOAK_ENABLED) throw new AuthError("Authentification désactivée.");
+    const kc = kcRef.current ?? keycloakInstance();
+    if (!kcRef.current) kcRef.current = kc;
     await kc.login({ redirectUri: redirectUri ?? window.location.href });
   }, []);
+
+  const register = useCallback(async (redirectUri?: string) => {
+    if (!KEYCLOAK_ENABLED) throw new AuthError("Authentification désactivée.");
+    const kc = kcRef.current ?? keycloakInstance();
+    if (!kcRef.current) kcRef.current = kc;
+    await kc.register({ redirectUri: redirectUri ?? window.location.href });
+  }, []);
+
+  const loginWithPassword = useCallback(
+    async (email: string, password: string) => {
+      if (!KEYCLOAK_ENABLED) throw new AuthError("Authentification désactivée.");
+      const tokens = await passwordGrant(email.trim(), password);
+
+      const kc = keycloakInstance();
+      const initOptions: KeycloakInitOptions = {
+        pkceMethod: "S256",
+        checkLoginIframe: false,
+        token: tokens["access_token"],
+        refreshToken: tokens["refresh_token"],
+        idToken: tokens["id_token"],
+      };
+      try {
+        await kc.init(initOptions);
+      } catch {
+        throw new AuthError("Session refusée par Keycloak. Réessayez.");
+      }
+      if (!kc.authenticated) throw new AuthError("Connexion impossible. Réessayez.");
+      adopt(kc);
+    },
+    [adopt],
+  );
 
   const logout = useCallback(async () => {
     const kc = kcRef.current;
@@ -218,11 +313,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole,
       setBackendUserId,
       login,
+      register,
+      loginWithPassword,
       logout,
       getToken: () => kcRef.current?.token,
       refresh,
     }),
-    [ready, isAuthenticated, user, roles, hasRole, setBackendUserId, login, logout, refresh],
+    [ready, isAuthenticated, user, roles, hasRole, setBackendUserId, login, register, loginWithPassword, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { useToast } from "@astryxdesign/core/Toast";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Card } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { Heading } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Layout, LayoutContent } from "../../app/ui";
+import { HStack, VStack } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import {
   challengesApi,
   type Challenge,

@@ -10,17 +10,11 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@astryxdesign/cli": "^0.7.35",
-    "@astryxdesign/core": "^0.7.35",
-    "@astryxdesign/theme-neutral": "^0.7.35",
     "@heroicons/react": "^2.2.0",
-    "@stylexjs/stylex": "^0.19.2",
-    "bun-plugin-tailwind": "^0.1.2",
     "keycloak-js": "^26.2.5",
     "react": "^19",
     "react-dom": "^19",
-    "react-router-dom": "^7.18.8",
-    "tailwindcss": "^4.1.11"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@types/react": "^19",

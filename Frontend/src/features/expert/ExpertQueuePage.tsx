@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Link } from "@astryxdesign/core/Link";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Layout, LayoutContent } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
 import {
   SegmentedControl,
   SegmentedControlItem,
-} from "@astryxdesign/core/SegmentedControl";
-import { Selector } from "@astryxdesign/core/Selector";
-import type { TableColumn } from "@astryxdesign/core/Table";
+} from "../../app/ui";
+import { Selector } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   PageHeader,
   StateView,
@@ -305,7 +305,7 @@ export function ExpertQueuePage() {
                 label="Submission status"
                 options={STATUS_OPTIONS}
                 value={statusFilter}
-                onChange={setStatusFilter}
+                onChange={(value) => setStatusFilter(value)}
                 hasClear
                 placeholder="All statuses"
                 size="sm"

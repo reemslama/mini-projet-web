@@ -39,10 +39,8 @@ const silentRedirect = keycloakOverrides["silentCheckSsoRedirectUri"];
 const defaultSilentRedirect =
   typeof window !== "undefined" ? `${window.location.origin}/silent-check-sso.html` : undefined;
 
-export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "http://localhost:8080").replace(
-  /\/+$/,
-  "",
-);
+// Same origin by default: the frontend server proxies /ms* to the API Gateway.
+export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "").replace(/\/+$/, "");
 
 export const KEYCLOAK_ENABLED = runtime["keycloakEnabled"] !== false;
 

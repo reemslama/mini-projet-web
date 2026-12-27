@@ -1,0 +1,183 @@
+
+  <div class="app">
+   <aside>
+    <div class="brand">
+     <span class="brand-mark" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 16 16">
+       <path d="M2 13 8 2l6 11" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" /><circle cx="8" cy="10" r="1.6" fill="#fff" />
+      </svg>
+     </span>Arène
+    </div>
+    <nav aria-label="Navigation interne" style="display:grid;gap:4px">
+     <button class="nav-item" data-view="dash" aria-current="page">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+       <rect x="2" y="2" width="5" height="5" rx="1.2" /><rect x="9" y="2" width="5" height="5" rx="1.2" /><rect x="2" y="9" width="5" height="5" rx="1.2" /><rect x="9" y="9" width="5" height="5" rx="1.2" />
+      </svg>Tableau de bord
+     </button> <button class="nav-item" data-view="challenges">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+       <path d="M3 2.5h7l3 3v8H3z" /><path d="M6 8h4M6 10.5h3" />
+      </svg>Défis<span class="nav-count" id="cnt-ch">6</span>
+     </button> <button class="nav-item" data-view="review">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+       <path d="M5.5 4 2.5 8l3 4M10.5 4l3 4-3 4" />
+      </svg>Soumissions<span class="nav-count" id="cnt-sub">0</span>
+     </button> <button class="nav-item" data-view="board">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+       <path d="M4 2.5h8v4a4 4 0 0 1-8 0z" /><path d="M4 4H2.5a1.5 1.5 0 0 0 1.5 2.5M12 4h1.5A1.5 1.5 0 0 1 12 6.5M8 10.5V13M5.5 13.5h5" />
+      </svg>Classement
+     </button>
+    </nav>
+    <div class="aside-foot">
+     <div class="avatar" aria-hidden="true">AI</div>
+     <div style="min-width:0">
+      <div style="font-weight:600">Amin Ichaoui</div>
+      <div class="small">Équipe MY MATES</div>
+     </div>
+    </div>
+   </aside>
+   <main>
+    <header class="topbar">
+     <div class="crumb">
+      <span class="small" id="crumb">Tableau de bord</span>
+     </div>
+     <label class="search">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#919191" stroke-width="1.6">
+       <circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" stroke-linecap="round" />
+      </svg>
+      <input id="search" type="search" placeholder="Rechercher un défi ou un dépôt" aria-label="Rechercher">
+     </label> <button class="btn btn-primary" id="newBtn">
+      <svg width="14" height="14" viewBox="0 0 14 14" stroke="#fff" stroke-width="2" stroke-linecap="round">
+       <path d="M7 2v10M2 7h10" />
+      </svg>Nouveau défi
+     </button>
+    </header>
+    <div class="content">
+     <!-- Tableau de bord -->
+     <section class="view on" id="v-dash">
+      <div class="page-head">
+       <div>
+        <h1>Bonjour Amin</h1>
+        <p class="muted">Voici l'état des défis et des soumissions aujourd'hui.</p>
+       </div>
+      </div>
+      <div class="kpis">
+       <div class="card kpi">
+        <div class="small">Défis ouverts</div>
+        <div class="v">6</div>
+        <div class="d">
+         <b>+2</b> cette semaine
+        </div>
+       </div>
+       <div class="card kpi">
+        <div class="small">Soumissions à juger</div>
+        <div class="v" id="kpi-pending">0</div>
+        <div class="d">Tests réussis sur 80 %</div>
+       </div>
+       <div class="card kpi">
+        <div class="small">Primes en jeu</div>
+        <div class="v">12 400 €</div>
+        <div class="d">Versées sur résultat vérifié</div>
+       </div>
+       <div class="card kpi">
+        <div class="small">Clôtures sous 7 jours</div>
+        <div class="v">2</div>
+        <div class="d">Vérifier les délais</div>
+       </div>
+      </div>
+      <div class="grid-2">
+       <div class="card">
+        <div class="card-head">
+         <h2>Défis en cours</h2>
+         <button class="btn btn-ghost" data-go="challenges">Voir tout</button>
+        </div>
+        <div class="table-wrap">
+         <table>
+          <thead>
+           <tr>
+            <th>Défi</th>
+            <th>Statut</th>
+            <th class="num">Prime</th>
+           </tr>
+          </thead>
+          <tbody data-rows="dash"></tbody>
+         </table>
+        </div>
+       </div>
+       <div class="card">
+        <div class="card-head">
+         <h2>Activité récente</h2>
+        </div>
+        <div class="card-body" style="display:grid;gap:18px" id="activity"></div>
+       </div>
+      </div>
+     </section>
+     <!-- Défis -->
+     <section class="view" id="v-challenges">
+      <div class="page-head">
+       <div>
+        <h1>Défis</h1>
+        <p class="muted">Cahiers des charges, tests d'acceptation et primes.</p>
+       </div>
+       <div class="seg" role="tablist" id="filter">
+        <button role="tab" aria-selected="true" data-f="all">Tous</button> <button role="tab" aria-selected="false" data-f="open">Ouverts</button> <button role="tab" aria-selected="false" data-f="closed">Clôturés</button>
+       </div>
+      </div>
+      <div class="card">
+       <div class="table-wrap">
+        <table>
+         <thead>
+          <tr>
+           <th>Défi</th>
+           <th>Catégorie</th>
+           <th>Statut</th>
+           <th>Clôture</th>
+           <th class="num">Soumissions</th>
+           <th class="num">Prime</th>
+          </tr>
+         </thead>
+         <tbody data-rows="all"></tbody>
+        </table>
+       </div>
+      </div>
+     </section>
+     <!-- Soumissions -->
+     <section class="view" id="v-review">
+      <div class="page-head">
+       <div>
+        <h1>Soumissions</h1>
+        <p class="muted">Vérification automatique, puis note du jury.</p>
+       </div>
+       <select id="chFilter" aria-label="Filtrer par défi" class="btn btn-secondary" style="padding-right:12px"></select>
+      </div>
+      <div class="review">
+       <div class="card list">
+        <div class="card-head">
+         <h2 id="listTitle">Soumissions</h2>
+         <span class="small" id="listCount"></span>
+        </div>
+        <div class="list-scroll" id="subList" role="listbox" aria-label="Soumissions"></div>
+       </div>
+       <div class="card detail" id="detail"></div>
+      </div>
+     </section>
+     <!-- Classement -->
+     <section class="view" id="v-board">
+      <div class="page-head">
+       <div>
+        <h1>Classement</h1>
+        <p class="muted">Points cumulés sur les défis notés.</p>
+       </div>
+      </div>
+      <div class="card">
+       <div class="lb-row small" style="padding-top:12px;padding-bottom:12px">
+        <span>Rang</span><span>Builder</span><span style="text-align:right">Points</span><span class="wins" style="text-align:right">Gagnés</span>
+       </div>
+       <div id="lb"></div>
+      </div>
+     </section>
+    </div>
+   </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  
+ 

@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Link } from "@astryxdesign/core/Link";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Divider } from "@astryxdesign/core/Divider";
-import { useToast } from "@astryxdesign/core/Toast";
+import { Layout, LayoutContent, LayoutPanel } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { TextArea } from "../../app/ui";
+import { ProgressBar } from "../../app/ui";
+import { List, ListItem } from "../../app/ui";
+import { MetadataList, MetadataListItem } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import {
   PageHeader,
   SectionHeading,

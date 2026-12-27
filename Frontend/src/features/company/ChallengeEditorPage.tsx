@@ -1,26 +1,26 @@
 import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Divider } from "@astryxdesign/core/Divider";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { FormLayout } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { Heading } from "../../app/ui";
 import {
   Layout,
   LayoutContent,
   LayoutFooter,
   LayoutHeader,
-} from "@astryxdesign/core/Layout";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
-import { Step, Stepper } from "@astryxdesign/core/Stepper";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { useToast } from "@astryxdesign/core/Toast";
+} from "../../app/ui";
+import { MetadataList, MetadataListItem } from "../../app/ui";
+import { NumberInput } from "../../app/ui";
+import { HStack, StackItem, VStack } from "../../app/ui";
+import { Step, Stepper } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { TextArea } from "../../app/ui";
+import { TextInput } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import {
   challengesApi,
   type AcceptanceCriterion,

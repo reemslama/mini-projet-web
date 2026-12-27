@@ -1,22 +1,22 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { Grid } from "@astryxdesign/core/Grid";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Card } from "@astryxdesign/core/Card";
-import { Text, Heading } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { TabList, Tab } from "@astryxdesign/core/TabList";
-import { Selector } from "@astryxdesign/core/Selector";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { useToast } from "@astryxdesign/core/Toast";
-import { Divider } from "@astryxdesign/core/Divider";
-import { Link } from "@astryxdesign/core/Link";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import { Layout, LayoutContent } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { VStack, HStack } from "../../app/ui";
+import { Card } from "../../app/ui";
+import { Text, Heading } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { Badge } from "../../app/ui";
+import { Banner } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { TabList, Tab } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { TextArea } from "../../app/ui";
+import { MetadataList, MetadataListItem } from "../../app/ui";
+import { useToast } from "../../app/ui";
+import { Divider } from "../../app/ui";
+import { Link } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
 import {
   challengesApi,
   type AcceptanceCriterion,

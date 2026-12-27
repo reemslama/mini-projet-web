@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Link } from "@astryxdesign/core/Link";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { Selector } from "@astryxdesign/core/Selector";
-import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { useToast } from "@astryxdesign/core/Toast";
+import { Banner } from "../../app/ui";
+import { Button } from "../../app/ui";
+import { EmptyState } from "../../app/ui";
+import { Link } from "../../app/ui";
+import { Layout, LayoutContent } from "../../app/ui";
+import { Selector } from "../../app/ui";
+import { HStack, StackItem, VStack } from "../../app/ui";
+import { Tab, TabList } from "../../app/ui";
+import type { TableColumn } from "../../app/ui";
+import { Text } from "../../app/ui";
+import { useToast } from "../../app/ui";
 import {
   challengesApi,
   type Challenge,

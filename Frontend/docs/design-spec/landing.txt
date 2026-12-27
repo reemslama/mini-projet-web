@@ -1,0 +1,103 @@
+Arène — Des défis logiciels, vérifiés et récompensés
+Arène
+Comment ça marche
+Pour qui
+Vérification
+Rejoindre
+Hackathons et défis logiciels
+Des défis logiciels
+vérifiés
+, récompensés sur résultat
+Arène relie les entreprises qui ont besoin d'un développement ponctuel aux builders qui veulent prouver leur talent sur de vrais projets. Chaque soumission est testée, puis jugée.
+Lancer un défi
+→
+Participer à un défi
+Prime versée sur résultat vérifié, jamais sur promesse.
+Ouvert
+Back-end
+API de facturation multi-devises
+Convertir, arrondir et exporter les factures selon les taux du jour, avec un historique consultable.
+Tests d'acceptation exécutés
+Commit figé et tracé
+Jury humain pour la qualité
+Prime
+2 500 €
+Clôture dans 9 jours
+Python
+TypeScript
+Rust
+Go
+Angular
+Kotlin
+Next.js
+Swift
+Django
+Python
+TypeScript
+Rust
+Go
+Angular
+Kotlin
+Next.js
+Swift
+Django
+Comment ça marche
+De la commande au gagnant, en quatre étapes
+Un cadre simple, pensé pour que chacun sache ce qui est attendu et comment le résultat sera jugé.
+01
+Publier
+L'entreprise dépose le cahier des charges, les tests d'acceptation et la prime.
+02
+Construire
+Les développeurs travaillent sur le défi et soumettent leur dépôt GitHub.
+03
+Vérifier
+Un moteur exécute les tests automatiquement et publie le résultat.
+04
+Désigner
+Le jury note la qualité du travail et désigne les gagnants.
+Pour qui
+Un bénéfice clair pour chaque côté
+Les entreprises paient pour un résultat vérifié. Les développeurs gagnent des projets réels et une réputation qui se vérifie.
+Entreprise
+Payer pour un résultat, pas une promesse
+1
+Paiement sur résultat
+La prime n'est versée que lorsque les tests d'acceptation passent.
+2
+Tests automatisés
+Chaque soumission est vérifiée de la même façon, sans délai d'attente.
+3
+Jury humain
+La lisibilité, l'architecture et la qualité se jugent à l'œil, pas seulement avec des tests.
+Développeur
+Des projets réels, une réputation vérifiée
+1
+Projets réels
+Des cahiers des charges concrets, évalués de façon transparente.
+2
+Réputation vérifiable
+Badges, score et classement qui témoignent du travail accompli.
+3
+Preuve figée
+Le commit soumis est enregistré : le travail reste traçable.
+Vérification
+Un chemin court, du dépôt au classement
+Deux contrôles complémentaires : la machine vérifie ce qui se teste, le jury juge le reste.
+Dépôt
+Lien GitHub soumis
+Tests
+Acceptation exécutée
+Jury
+Qualité notée
+Gagnants
+Classement publié
+Prêt à construire, ou à faire construire ?
+Rejoignez la communauté Arène pour participer, ou publiez votre premier défi en quelques minutes.
+Publier un défi
+→
+Rejoindre la communauté
+© Arène. Plateforme de hackathons et de bounties.
+Comment ça marche
+Pour qui
+Vérification

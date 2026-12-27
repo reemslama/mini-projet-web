@@ -32,7 +32,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     container_name: arene-keycloak
-    command: ["start-dev", "--import-realm"]
+    command: ["${KEYCLOAK_MODE:-start-dev}", "--import-realm"]
     mem_limit: 384m
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -41,7 +41,9 @@ services:
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloakpass}
-      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
       # Keycloak fixe deja son GC (G1) : ne pas ajouter -XX:+UseSerialGC
       JAVA_OPTS_APPEND: "-Xms64m -Xmx128m -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2"
     ports:
@@ -207,7 +209,7 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
-      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/arene
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
     command:
       - "--eureka.instance.hostname=ms3-soumissions-1"
@@ -345,7 +347,7 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
-      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/arene
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
       LOGGING_FILE_NAME: /logs/ms4.log
     command:
