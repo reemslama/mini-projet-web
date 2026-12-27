@@ -25,6 +25,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useAuth } from "../core/auth/auth";
 import type { AppRole } from "../core/models/arena.models";
+import { BrandLogo } from "./BrandLogo";
 import { Button } from "./ui";
 
 /** First screen the user is allowed to reach, given their roles. */
@@ -76,14 +77,6 @@ const EXPERT_ITEMS: NavEntry[] = [
 ];
 
 const ADMIN_ITEMS: NavEntry[] = [{ label: "Administration", href: "/admin", icon: "shield" }];
-
-function isActive(pathname: string, href: string): boolean {
-  if (href === "/challenges" || href === "/leaderboard") return pathname.startsWith(href);
-  if (href === "/dev" || href === "/company" || href === "/expert" || href === "/admin") {
-    return pathname === href || pathname.startsWith(`${href}/`);
-  }
-  return pathname === href;
-}
 
 function NavItem({ entry, current }: { entry: NavEntry; current: boolean }) {
   const Icon = ICONS[entry.icon] ?? HomeIcon;
@@ -166,21 +159,17 @@ function RailFooter() {
   );
 }
 
-function BrandMark({ size = 28 }: { size?: number }) {
-  return (
-    <span className="brand-mark" style={{ width: size, height: size }} aria-hidden="true">
-      <svg width={size - 14} height={size - 14} viewBox="0 0 16 16">
-        <path
-          d="M2 13 8 2l6 11"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-        <circle cx="8" cy="10" r="1.6" fill="#fff" />
-      </svg>
-    </span>
-  );
+/** Only the most specific matching route is highlighted in the sidebar. */
+function activeNavHref(pathname: string, items: NavEntry[]): string | null {
+  const matches = items.filter(({ href }) => {
+    if (href === "/challenges" || href === "/leaderboard") return pathname.startsWith(href);
+    if (["/dev", "/company", "/expert", "/admin"].includes(href)) {
+      return pathname === href || pathname.startsWith(`${href}/`);
+    }
+    return pathname === href;
+  });
+  matches.sort((a, b) => b.href.length - a.href.length);
+  return matches[0]?.href ?? null;
 }
 
 export function AppLayout({
@@ -196,7 +185,8 @@ export function AppLayout({
   const { isAuthenticated, roles, ready, user } = useAuth();
   const action = primary ?? primaryAction(roles);
 
-  const groups: { title: string; items: NavEntry[] }[] = [{ title: "Public", items: PUBLIC_ITEMS }];
+  const groups: { title: string; items: NavEntry[] }[] = [];
+  if (isAuthenticated) groups.push({ title: "Public", items: PUBLIC_ITEMS });
   if (roles.includes("DEVELOPER")) groups.push({ title: "Développeur", items: DEVELOPER_ITEMS });
   if (roles.includes("COMPANY")) groups.push({ title: "Entreprise", items: COMPANY_ITEMS });
   if (roles.includes("EXPERT")) groups.push({ title: "Jury", items: EXPERT_ITEMS });
@@ -213,21 +203,28 @@ export function AppLayout({
     });
   }
 
+  const activeHref = activeNavHref(
+    pathname,
+    groups.flatMap((group) => group.items),
+  );
+
   return (
     <div className="app">
-      <aside>
+      <aside className="rail">
         <RouterLink to="/" className="brand">
-          <BrandMark />
+          <BrandLogo size={28} className="brand-logo" />
           <span>Arène</span>
         </RouterLink>
-        {groups.map((group) => (
-          <div key={group.title} className="stack gap-1">
-            <div className="nav-label">{group.title}</div>
-            {group.items.map((entry) => (
-              <NavItem key={entry.href} entry={entry} current={isActive(pathname, entry.href)} />
-            ))}
-          </div>
-        ))}
+        <div className="rail-nav">
+          {groups.map((group) => (
+            <div key={group.title} className="stack gap-1">
+              <div className="nav-label">{group.title}</div>
+              {group.items.map((entry) => (
+                <NavItem key={entry.href} entry={entry} current={entry.href === activeHref} />
+              ))}
+            </div>
+          ))}
+        </div>
         <RailFooter />
       </aside>
 
@@ -254,7 +251,6 @@ function breadcrumb(pathname: string): string {
 /* ------------------------------------------------------------ marketing */
 
 export function MarketingLayout({ children }: { children: ReactNode }) {
-  const { isAuthenticated, roles } = useAuth();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -269,18 +265,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
       <header className={`nav ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap nav-inner">
           <RouterLink to="/" className="logo">
-            <span className="logo-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 16 16">
-                <path
-                  d="M2 13 8 2l6 11"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                />
-                <circle cx="8" cy="10" r="1.6" fill="#fff" />
-              </svg>
-            </span>
+            <BrandLogo size={32} className="logo-mark" />
             Arène
           </RouterLink>
 
@@ -294,18 +279,14 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
             <a className="link" href="#verification">
               Vérification
             </a>
-            <RouterLink className="link" to="/challenges">
+            <RouterLink className="link" to="/login">
               Marketplace
             </RouterLink>
           </nav>
 
           <div className="row gap-2">
-            <Button label="Marketplace" variant="ghost" size="sm" href="/challenges" />
-            {isAuthenticated ? (
-              <Button label="Ouvrir l'espace" variant="primary" size="sm" href={workspaceHome(roles)} />
-            ) : (
-              <Button label="Se connecter" variant="primary" size="sm" href="/login" />
-            )}
+            <Button label="Marketplace" variant="ghost" size="sm" href="/login" />
+            <Button label="Se connecter" variant="primary" size="sm" href="/login" />
           </div>
         </div>
       </header>
@@ -317,14 +298,10 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
           <div className="foot">
             <span>© {new Date().getFullYear()} Arène. Plateforme de hackathons et de bounties.</span>
             <nav aria-label="Pied de page">
-              <RouterLink to="/challenges">Marketplace</RouterLink>
-              <RouterLink to="/leaderboard">Classement</RouterLink>
+              <RouterLink to="/login">Marketplace</RouterLink>
+              <RouterLink to="/login">Classement</RouterLink>
               <a href="#how-it-works">Comment ça marche</a>
-              {isAuthenticated ? (
-                <RouterLink to="/profile">Profil</RouterLink>
-              ) : (
-                <RouterLink to="/login">Connexion</RouterLink>
-              )}
+              <RouterLink to="/login">Connexion</RouterLink>
             </nav>
           </div>
         </div>

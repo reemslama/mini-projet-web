@@ -18,6 +18,7 @@ import {
   type ChallengeStatus,
 } from "../../api-clients/ms1-challenges";
 import { useAsyncData } from "../../app/view-state";
+import { useAuth } from "../../core/auth/auth";
 import {
   DataTable,
   PageHeader,
@@ -91,6 +92,7 @@ const COLUMNS: TableColumn<Challenge>[] = [
 ];
 
 export function ChallengesPage() {
+  const { hasRole } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const search = searchParams.get("search") ?? "";
@@ -163,11 +165,13 @@ export function ChallengesPage() {
           title="Challenges"
           description="Browse hackathons and bounties from the Arène catalogue."
           actions={
-            <Button
-              label="Create a challenge"
-              variant="secondary"
-              href="/company/challenges/new"
-            />
+            hasRole("COMPANY") ? (
+              <Button
+                label="Create a challenge"
+                variant="secondary"
+                href="/company/challenges/new"
+              />
+            ) : undefined
           }
         />
       }
@@ -175,10 +179,9 @@ export function ChallengesPage() {
         <LayoutContent role="main" padding={6}>
           <VStack gap={6}>
             <VStack gap={3}>
-              <Grid columns={{ minWidth: 180, max: 4 }} gap={4}>
+              <Grid columns={{ minWidth: 180, max: 4 }} gap={4} align="start" className="filters-grid">
                 <TextInput
                   label="Filter this page"
-                  description="Matches title, description, or tags on the current page only."
                   placeholder="Title, description, or tag"
                   value={search}
                   onChange={(value) => updateParams({ search: value })}
@@ -194,14 +197,12 @@ export function ChallengesPage() {
                 />
                 <TextInput
                   label="Tag"
-                  description="Server filter."
                   placeholder="e.g. react"
                   value={tag}
                   onChange={(value) => updateParams({ tag: value })}
                 />
                 <NumberInput
                   label="Minimum prize"
-                  description="Server filter."
                   placeholder="0"
                   value={minPrize}
                   onChange={(value) =>
@@ -278,7 +279,7 @@ export function ChallengesPage() {
                 const pageLabel = `Page ${Math.min(page + 1, totalPages)} of ${totalPages}`;
 
                 return (
-                  <VStack gap={4}>
+                  <VStack gap={4} className="results-page">
                     <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                       <VStack gap={0}>
                         <Text type="body" weight="semibold" hasTabularNumbers>
@@ -318,7 +319,7 @@ export function ChallengesPage() {
                       />
                     )}
 
-                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap" className="results-pagination">
                       <Text type="supporting" color="secondary" hasTabularNumbers>
                         {`${pageLabel} · ${totalElements} total`}
                       </Text>

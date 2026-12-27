@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const outdir = path.join(process.cwd(), "dist");
@@ -16,6 +16,12 @@ const result = await Bun.build({
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
 });
+
+// Use root-relative asset URLs so nested SPA routes (/challenges/:id) load
+// the JS/CSS bundles from / instead of /challenges/.
+const htmlPath = path.join(outdir, "index.html");
+const html = await readFile(htmlPath, "utf8");
+await writeFile(htmlPath, html.replace(/(href|src)="\.\//g, '$1="/'));
 
 for (const output of result.outputs) {
   console.log(

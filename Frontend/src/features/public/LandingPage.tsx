@@ -19,7 +19,6 @@ import {
   type Challenge,
   type Prize,
 } from "../../api-clients/ms1-challenges";
-import { useAuth } from "../../core/auth/auth";
 import { useAsyncData } from "../../app/view-state";
 import { formatCurrency } from "../../app/ui";
 
@@ -177,7 +176,7 @@ function Hero() {
             <RouterLink className="btn btn-primary" to="/login">
               Lancer un défi <span className="arrow">→</span>
             </RouterLink>
-            <RouterLink className="btn btn-ghost" to="/challenges">
+            <RouterLink className="btn btn-ghost" to="/login">
               Participer à un défi
             </RouterLink>
           </div>
@@ -237,14 +236,25 @@ const SKILLS = [
   "WebSocket",
 ];
 
+function TickerGroup({ faded = false }: { faded?: boolean }) {
+  return (
+    <div className={`ticker-group ${faded ? "o" : ""}`}>
+      {SKILLS.map((skill) => (
+        <span className="skill" key={skill}>
+          {skill}
+          <i className="sep" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Ticker() {
-  const row = SKILLS.join("  ·  ");
-  const doubled = `${row}  ·  ${row}`;
   return (
     <div className="ticker" aria-hidden="true">
       <div className="ticker-track">
-        <span>{doubled}</span>
-        <span className="o">{doubled}</span>
+        <TickerGroup />
+        <TickerGroup faded />
       </div>
     </div>
   );
@@ -427,14 +437,6 @@ function Verification() {
 /* ------------------------------------------------------------------ band */
 
 function Band() {
-  const { isAuthenticated, roles } = useAuth();
-  const workspaceHref = roles.includes("COMPANY")
-    ? "/company"
-    : roles.includes("DEVELOPER")
-      ? "/dev"
-      : roles.length > 0
-        ? "/profile"
-        : "/login";
   return (
     <section className="block" aria-label="Rejoindre">
       <div className="wrap">
@@ -446,10 +448,10 @@ function Band() {
             <p>Rejoignez la communauté Arène pour participer, ou publiez votre premier défi en quelques minutes.</p>
           </div>
           <div className="cta-row">
-            <RouterLink className="btn btn-light" to={isAuthenticated ? workspaceHref : "/login"}>
+            <RouterLink className="btn btn-light" to="/login">
               Publier un défi <span className="arrow">→</span>
             </RouterLink>
-            <RouterLink className="btn btn-ghost band-ghost" to="/challenges">
+            <RouterLink className="btn btn-ghost band-ghost" to="/login">
               Rejoindre la communauté
             </RouterLink>
           </div>

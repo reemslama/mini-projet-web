@@ -50,9 +50,30 @@ export function App() {
       <Route path="/" element={<MarketingLayout><LandingPage /></MarketingLayout>} />
       <Route path="/login" element={<AuthPage />} />
 
-      <Route path="/challenges" element={<Shell crumb="Marketplace"><ChallengesPage /></Shell>} />
-      <Route path="/challenges/:id" element={<Shell crumb="Marketplace · défi"><ChallengeDetailPage /></Shell>} />
-      <Route path="/leaderboard" element={<Shell crumb="Classement"><LeaderboardPage /></Shell>} />
+      <Route
+        path="/challenges"
+        element={
+          <RequireAuth>
+            <Shell crumb="Marketplace"><ChallengesPage /></Shell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/challenges/:id"
+        element={
+          <RequireAuth>
+            <Shell crumb="Marketplace · défi"><ChallengeDetailPage /></Shell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/leaderboard"
+        element={
+          <RequireAuth>
+            <Shell crumb="Classement"><LeaderboardPage /></Shell>
+          </RequireAuth>
+        }
+      />
 
       <Route
         path="/dev"
