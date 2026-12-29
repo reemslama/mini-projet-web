@@ -1,0 +1,7 @@
+=== RabbitMQ : files et consommateurs ===
+challenge.winner.queue	msgs=0	consumers=0
+evaluation.submission.queue	msgs=0	consumers=2
+reputation.evaluation.queue	msgs=0	consumers=0
+submission.command.queue	msgs=0	consumers=0
+submission.created.queue	msgs=12	consumers=0
+submission.submitted.queue	msgs=0	consumers=0

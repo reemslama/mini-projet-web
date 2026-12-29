@@ -7,7 +7,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -43,8 +42,10 @@ public class SubmissionSubmittedListener {
 	}
 
 	@RabbitListener(queues = Ms5RabbitConfig.SUBMISSION_SUBMITTED_QUEUE)
-	public void onSubmissionSubmitted(String message,
-			@Header(name = "Authorization", required = false) String authorization) {
+	public void onSubmissionSubmitted(org.springframework.amqp.core.Message amqpMessage) {
+		String message = bodyOf(amqpMessage);
+		String authorization = asString(amqpMessage.getMessageProperties().getHeaders()
+				.get("Authorization"));
 		log.info("Événement AMQP reçu <- {} : {}", Ms5RabbitConfig.SUBMISSION_SUBMITTED_QUEUE, message);
 		if (message == null || !message.startsWith(PREFIX)) {
 			log.warn("Message ignoré (format inconnu): {}", message);
@@ -78,5 +79,30 @@ public class SubmissionSubmittedListener {
 				: converter.convert(jwt);
 		SecurityContextHolder.getContext().setAuthentication(authentication);
 		log.debug("Contexte sécurité restauré depuis le token AMQP (rôles={})", authentication.getAuthorities());
+	}
+
+	private static String bodyOf(org.springframework.amqp.core.Message amqpMessage) {
+		if (amqpMessage == null || amqpMessage.getBody() == null) {
+			return null;
+		}
+		return new String(amqpMessage.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+	}
+
+	/** Normalise un header AMQP (LongString/byte[]/String) en String. */
+	private static String asString(Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof byte[] bytes) {
+			return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+		}
+		if (value instanceof com.rabbitmq.client.LongString longString) {
+			return longString.toString();
+		}
+		if (value instanceof java.nio.ByteBuffer buffer) {
+			return new String(buffer.array(), buffer.position(), buffer.remaining(),
+					java.nio.charset.StandardCharsets.UTF_8);
+		}
+		return value.toString();
 	}
 }

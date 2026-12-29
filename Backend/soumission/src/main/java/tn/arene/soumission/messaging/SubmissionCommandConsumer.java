@@ -6,7 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -47,11 +46,14 @@ public class SubmissionCommandConsumer {
 	 * avec les mêmes rôles Keycloak → Spring que pour les appels HTTP.
 	 */
 	@RabbitListener(queues = RabbitMQConfig.SUBMISSION_COMMAND_QUEUE)
-	public void handleCommand(String message,
-			@Header(name = RabbitSecurityConfig.AUTHORIZATION_HEADER, required = false) String authorization) {
+	public void handleCommand(org.springframework.amqp.core.Message amqpMessage) {
+		String message = bodyOf(amqpMessage);
+		String authorization = asString(amqpMessage.getMessageProperties().getHeaders()
+				.get(RabbitSecurityConfig.AUTHORIZATION_HEADER));
 		log.info("Message AMQP reçu <- {} : {}", RabbitMQConfig.SUBMISSION_COMMAND_QUEUE, message);
 		if (!restoreSecurityContext(authorization)) {
-			log.warn("Commande AMQP rejetée : JWT absent ou invalide (ms3.messaging.require-jwt={})", requireJwt);
+			log.warn("Commande AMQP rejetée : JWT absent ou invalide (ms3.messaging.require-jwt={}, headerClass={})",
+					requireJwt, authorization == null ? "null" : authorization.getClass().getSimpleName());
 			return;
 		}
 		try {
@@ -86,8 +88,34 @@ public class SubmissionCommandConsumer {
 			log.debug("Contexte sécurité restauré depuis le token AMQP (rôles={})", authentication.getAuthorities());
 			return true;
 		} catch (Exception ex) {
-			log.warn("Token AMQP invalide : {}", ex.getMessage());
+			log.warn("Token AMQP invalide : {} ({})", ex.getMessage(), ex.getClass().getSimpleName());
 			return !requireJwt;
 		}
+	}
+
+	/** Normalise un header AMQP (LongString/byte[]/String) en String. */
+	private static String asString(Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof byte[] bytes) {
+			return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+		}
+		if (value instanceof com.rabbitmq.client.LongString longString) {
+			return longString.toString();
+		}
+		if (value instanceof java.nio.ByteBuffer buffer) {
+			return new String(buffer.array(), buffer.position(), buffer.remaining(),
+					java.nio.charset.StandardCharsets.UTF_8);
+		}
+		return value.toString();
+	}
+
+	/** Lit le corps du message AMQP en UTF-8. */
+	private static String bodyOf(org.springframework.amqp.core.Message amqpMessage) {
+		if (amqpMessage == null || amqpMessage.getBody() == null) {
+			return null;
+		}
+		return new String(amqpMessage.getBody(), java.nio.charset.StandardCharsets.UTF_8);
 	}
 }

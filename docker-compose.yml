@@ -233,7 +233,9 @@ services:
     volumes:
       - ms3_1_logs:/logs
     networks:
-      - arene-network
+      arene-network:
+        aliases:
+          - ms3-soumissions
 
   # MS3 SOUMISSIONS INSTANCE 2 (load balancing)
   ms3-soumissions-2:
@@ -263,7 +265,9 @@ services:
     volumes:
       - ms3_2_logs:/logs
     networks:
-      - arene-network
+      arene-network:
+        aliases:
+          - ms3-soumissions
 
   # MS5 VERIFICATION INSTANCE 1
   ms5-verification-1:
@@ -288,7 +292,7 @@ services:
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/token
       KEYCLOAK_CLIENT_ID: arene-service
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
-      MS3_URL: http://ms3-soumissions
+      MS3_URL: http://ms3-soumissions:8083
       MS5_VERDICT_PUBLISH_ENABLED: "true"
       MS5_PUBLIC_BASE_URL: http://localhost:18080
     command:

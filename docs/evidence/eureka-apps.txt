@@ -1,0 +1,1 @@
+<name>API-GATEWAY</name> <name>EUREKA-SERVER</name> <name>MS1-CHALLENGES</name> <name>MS3-SOUMISSIONS</name> <name>MS4-EVALUATION</name> <name>MS5-VERIFICATION</name> <name>MS6-REPUTATION</name> <name>MyOwn</name> <name>PARTICIPANTS</name> 
