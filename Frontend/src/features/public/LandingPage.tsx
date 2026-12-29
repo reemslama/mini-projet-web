@@ -4,13 +4,16 @@
  * Real data drives the ticket (featured challenge + prizes) and the stats row.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
+  ArrowRightIcon,
   BuildingOffice2Icon,
+  CheckBadgeIcon,
   CodeBracketIcon,
   ClipboardDocumentListIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   TrophyIcon,
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
@@ -70,21 +73,20 @@ function useReveal<T extends HTMLElement>() {
 
 /* ---------------------------------------------------------------- data */
 
-function useFeaturedChallenge() {
-  const state = useAsyncData(
-    async () => {
-      const page = await challengesApi.list({ status: "PUBLISHED", size: 100, page: 0 });
-      const open = page.content.filter(
-        (challenge) => challenge.status === "PUBLISHED" || challenge.status === "IN_PROGRESS",
-      );
-      const featured = open[0] ?? page.content[0] ?? null;
-      if (!featured?.id) return { challenge: null as Challenge | null, prizes: null as Prize[] | null };
-      const prizes = await challengesApi.prizes(featured.id).catch(() => null);
-      return { challenge: featured, prizes };
-    },
-    [],
-  );
-  return state;
+function useLandingData() {
+  return useAsyncData(async () => {
+    const page = await challengesApi.list({ status: "PUBLISHED", size: 100, page: 0 });
+    const open = page.content.filter(
+      (challenge) => challenge.status === "PUBLISHED" || challenge.status === "IN_PROGRESS",
+    );
+    const featured = open[0] ?? page.content[0] ?? null;
+    const prizes = featured?.id ? await challengesApi.prizes(featured.id).catch(() => null) : null;
+    return {
+      challenge: featured as Challenge | null,
+      prizes: prizes as Prize[] | null,
+      openCount: open.length,
+    };
+  }, []);
 }
 
 /* ----------------------------------------------------------- the ticket */
@@ -98,10 +100,9 @@ function HeroTicket({
 }) {
   const prize = prizeTotal(prizes);
   const category = challenge?.tags?.[0] ?? "Back-end";
-  const submissions = challenge ? undefined : undefined;
 
-  return (
-    <div className="ticket" role="presentation">
+  const body = (
+    <>
       <div className="ticket-top">
         <span className="chip chip-open">Ouvert</span>
         <span className="chip chip-cat">{category}</span>
@@ -144,25 +145,36 @@ function HeroTicket({
         </div>
         <span className="prize-badge">
           {challenge?.deadline ? daysUntil(challenge.deadline) : "Clôture dans 9 jours"}
-          {submissions ? ` · ${submissions} soumissions` : ""}
         </span>
       </div>
-    </div>
+    </>
   );
+
+  if (challenge?.id) {
+    return (
+      <RouterLink className="ticket ticket-link" to={`/challenges/${challenge.id}`} aria-label={`Voir le défi ${challenge.title ?? ""}`}>
+        {body}
+        <span className="ticket-cta">
+          Voir le défi <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+        </span>
+      </RouterLink>
+    );
+  }
+
+  return <div className="ticket" role="presentation">{body}</div>;
 }
 
 /* ---------------------------------------------------------------- hero */
 
 function Hero() {
-  const featured = useFeaturedChallenge();
-  const { challenge, prizes } =
-    featured.status === "ready" ? featured.data : { challenge: null, prizes: null };
-  const loading = featured.status === "loading";
+  const state = useLandingData();
+  const data = state.status === "ready" ? state.data : null;
+  const loading = state.status === "loading";
 
   return (
     <section className="hero">
       <div className="wrap hero-grid">
-        <div>
+        <div className="hero-copy">
           <div className="eyebrow">Hackathons et défis logiciels</div>
           <h1>
             Des défis logiciels <span className="hl">vérifiés</span>, récompensés sur résultat
@@ -173,24 +185,46 @@ function Hero() {
             puis jugée.
           </p>
           <div className="cta-row">
-            <RouterLink className="btn btn-primary" to="/login">
-              Lancer un défi <span className="arrow">→</span>
+            <RouterLink className="btn btn-primary" to="/register?role=enterprise">
+              Publier un défi <span className="arrow">→</span>
             </RouterLink>
-            <RouterLink className="btn btn-ghost" to="/login">
-              Participer à un défi
+            <RouterLink className="btn btn-secondary" to="/register?role=developer">
+              Rejoindre comme builder
             </RouterLink>
           </div>
-          <div className="hero-note">
-            <i aria-hidden="true" />
-            <span>Prime versée sur résultat vérifié, jamais sur promesse.</span>
+          <div className="hero-actions">
+            <RouterLink className="hero-link" to="/challenges">
+              Explorer les défis ouverts <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+            </RouterLink>
+            <a className="hero-link" href="#mcp">
+              Intégrer Arène MCP <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+            </a>
+            <span className="hero-note">
+              <i aria-hidden="true" />
+              <span>Prime versée sur résultat vérifié, jamais sur promesse.</span>
+            </span>
           </div>
+          <dl className="hero-stats" aria-label="Repères">
+            <div className="hero-stat">
+              <dt>Défis ouverts</dt>
+              <dd>{data ? String(data.openCount) : "—"}</dd>
+            </div>
+            <div className="hero-stat">
+              <dt>Prime en vedette</dt>
+              <dd>{data ? prizeTotal(data.prizes) : "—"}</dd>
+            </div>
+            <div className="hero-stat">
+              <dt>Évaluation</dt>
+              <dd>Tests + jury</dd>
+            </div>
+          </dl>
         </div>
 
-        <div className="art" aria-hidden="true">
-          <span className="orb orb-a" />
-          <span className="orb orb-b" />
-          <span className="orb orb-c" />
-          <svg className="arc" viewBox="0 0 240 120" fill="none">
+        <div className="art" aria-hidden={false}>
+          <span className="orb orb-a" aria-hidden="true" />
+          <span className="orb orb-b" aria-hidden="true" />
+          <span className="orb orb-c" aria-hidden="true" />
+          <svg className="arc" viewBox="0 0 240 120" fill="none" aria-hidden="true">
             <path
               d="M10 110 C 60 20, 180 20, 230 110"
               stroke="#1b1b1b"
@@ -199,15 +233,16 @@ function Hero() {
             />
           </svg>
           {loading ? (
-            <div className="ticket" role="status">
+            <div className="ticket" role="status" aria-label="Chargement du défi">
               <div className="skel" style={{ height: 24, width: "60%" }} />
               <div className="skel" style={{ height: 14, marginTop: 12 }} />
               <div className="skel" style={{ height: 14, marginTop: 8 }} />
+              <div className="skel" style={{ height: 48, marginTop: 24 }} />
             </div>
           ) : (
-            <HeroTicket challenge={challenge} prizes={prizes} />
+            <HeroTicket challenge={data?.challenge ?? null} prizes={data?.prizes ?? null} />
           )}
-          <svg className="spark" viewBox="0 0 64 64" fill="none">
+          <svg className="spark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
             <path
               d="M32 4l6 18 18 6-18 6-6 18-6-18-18-6 18-6z"
               fill="#ef5a3c"
@@ -365,6 +400,9 @@ function ForWho() {
                 </li>
               ))}
             </ul>
+            <RouterLink className="value-link" to="/register?role=enterprise">
+              Créer un compte entreprise <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+            </RouterLink>
             <span className="glow" aria-hidden="true" />
           </div>
 
@@ -382,6 +420,9 @@ function ForWho() {
                 </li>
               ))}
             </ul>
+            <RouterLink className="value-link value-link-dark" to="/register?role=developer">
+              Créer un compte builder <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -429,6 +470,74 @@ function Verification() {
             );
           })}
         </div>
+        <div className="track-links">
+          <RouterLink className="track-link" to="/how-it-works">
+            Voir le fonctionnement détaillé <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+          </RouterLink>
+          <RouterLink className="track-link" to="/leaderboard">
+            Consulter le classement <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------- MCP */
+
+function McpGuide() {
+  return (
+    <section className="block" id="mcp" aria-labelledby="mcp-title">
+      <div className="wrap">
+        <div className="sec-head">
+          <div className="eyebrow">Pour les développeurs & agents IA</div>
+          <h2 id="mcp-title">Connecte Arène à ton agent de code</h2>
+          <p>
+            Le serveur <strong>Arène MCP</strong> expose la plateforme à des agents compatibles MCP
+            (Claude Code, Codex, OpenCode, Pi, Cursor…). Tes outils restent dans ton IDE, avec les
+            mêmes règles d’accès que l’API.
+          </p>
+        </div>
+        <div className="value-grid">
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <CodeBracketIcon width={22} height={22} />
+            </div>
+            <h3>Ce que l’agent peut faire</h3>
+            <p>
+              Lister les défis, récupérer le contexte d’une soumission, consulter une vérification ou
+              la réputation — et déclencher une vérification (selon les droits).
+            </p>
+          </article>
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <ShieldCheckIcon width={22} height={22} />
+            </div>
+            <h3>Sécurisé par conception</h3>
+            <p>
+              Authentification Keycloak (JWT), propagation de ton identité, droits par rôle. Aucun
+              jeton ne doit être collé dans un prompt ou commité.
+            </p>
+          </article>
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <ClipboardDocumentListIcon width={22} height={22} />
+            </div>
+            <h3>Guide d’intégration</h3>
+            <p>
+              Configuration manuelle ou prompt d’installation prêt à l’emploi, par agent
+              (Claude Code, Codex, OpenCode, Pi, autres).
+            </p>
+            <p className="mcp-links">
+              <a className="hero-link" href="https://github.com/reemslama/mini-projet-web/tree/main/docs/mcp" target="_blank" rel="noreferrer">
+                Ouvrir le guide MCP <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+              </a>
+            </p>
+          </article>
+        </div>
+        <p className="mcp-note">
+          État : serveur MCP <strong>MS8</strong> en cours d’intégration — le guide indique les capacités prévues et ce qui est à vérifier sur une instance en cours d’exécution.
+        </p>
       </div>
     </section>
   );
@@ -448,10 +557,10 @@ function Band() {
             <p>Rejoignez la communauté Arène pour participer, ou publiez votre premier défi en quelques minutes.</p>
           </div>
           <div className="cta-row">
-            <RouterLink className="btn btn-light" to="/login">
+            <RouterLink className="btn btn-light" to="/register?role=enterprise">
               Publier un défi <span className="arrow">→</span>
             </RouterLink>
-            <RouterLink className="btn btn-ghost band-ghost" to="/login">
+            <RouterLink className="btn btn-ghost band-ghost" to="/register?role=developer">
               Rejoindre la communauté
             </RouterLink>
           </div>
@@ -471,6 +580,7 @@ export function LandingPage() {
       <HowItWorks />
       <ForWho />
       <Verification />
+      <McpGuide />
       <Band />
     </main>
   );
