@@ -1,13 +1,24 @@
 package tn.arene.soumission.messaging;
 
+import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpConnectException;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
 import tn.arene.soumission.config.RabbitMQConfig;
 import tn.arene.soumission.entities.Submission;
 
+/**
+ * Émetteur d'événements asynchrones (RabbitMQ).
+ *
+ * <p>Publication « fire-and-forget » : une indisponibilité du broker est journalisée
+ * sans faire échouer la requête HTTP en cours (le JWT courant reste propagé via
+ * {@code RabbitSecurityConfig.propagateJwtToRabbit}).</p>
+ */
 @Service
 public class SubmissionEventProducer {
 
@@ -24,8 +35,7 @@ public class SubmissionEventProducer {
 		String message = "SUBMISSION_CREATED:" + submission.getId()
 				+ "|challenge=" + submission.getChallengeId()
 				+ "|applicant=" + submission.getApplicantId();
-		rabbitTemplate.convertAndSend(RabbitMQConfig.SUBMISSION_CREATED_QUEUE, message);
-		log.info("Event AMQP envoyé -> {} : {}", RabbitMQConfig.SUBMISSION_CREATED_QUEUE, message);
+		publish(RabbitMQConfig.SUBMISSION_CREATED_QUEUE, message);
 	}
 
 	/** Async #2: notifier la soumission figée pour déclencher la vérification (MS5). */
@@ -34,7 +44,23 @@ public class SubmissionEventProducer {
 				+ "|challenge=" + submission.getChallengeId()
 				+ "|applicant=" + submission.getApplicantId()
 				+ "|commit=" + submission.getCommitSha();
-		rabbitTemplate.convertAndSend(RabbitMQConfig.SUBMISSION_SUBMITTED_QUEUE, message);
-		log.info("Event AMQP envoyé -> {} : {}", RabbitMQConfig.SUBMISSION_SUBMITTED_QUEUE, message);
+		publish(RabbitMQConfig.SUBMISSION_SUBMITTED_QUEUE, message);
+	}
+
+	/** Async #3: commander la clôture d'un défi (retrait des brouillons par ce même MS). */
+	public void publishCloseSubmissions(UUID challengeId) {
+		String message = "CLOSE_SUBMISSIONS:" + challengeId;
+		publish(RabbitMQConfig.SUBMISSION_COMMAND_QUEUE, message);
+	}
+
+	private void publish(String queue, String message) {
+		try {
+			rabbitTemplate.convertAndSend(queue, message);
+			log.info("Event AMQP envoyé -> {} : {}", queue, message);
+		} catch (AmqpConnectException connectionException) {
+			log.warn("Broker AMQP injoignable, événement non publié sur {} : {}", queue, message);
+		} catch (AmqpException exception) {
+			log.warn("Échec publication AMQP sur {} ({}) : {}", queue, exception.getMessage(), message);
+		}
 	}
 }

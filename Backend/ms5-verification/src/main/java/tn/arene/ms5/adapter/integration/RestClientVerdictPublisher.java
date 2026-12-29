@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,19 +38,26 @@ public class RestClientVerdictPublisher implements VerdictPublisher {
 	private final RestClient client;
 	private final ObjectMapper mapper;
 	private final long[] retryDelaysMs;
+	private final Supplier<String> authorizationSupplier;
 
 	@Autowired
 	public RestClientVerdictPublisher(
 			@Value("${ms3.url:http://localhost:8083}") String baseUrl,
 			@Value("${ms5.verdict.publish.retry-delays-ms:2000,10000,60000}") String retryDelaysMs,
-			ObjectMapper mapper) {
-		this(RestClient.builder().baseUrl(baseUrl).build(), retryDelaysMs, mapper);
+			ObjectMapper mapper, KeycloakTokenProvider tokenProvider) {
+		this(RestClient.builder().baseUrl(baseUrl).build(), retryDelaysMs, mapper, tokenProvider::bearerToken);
 	}
 
 	/** Constructeur de test : client déjà configuré (MockRestServiceServer). */
 	RestClientVerdictPublisher(RestClient client, String retryDelaysMs, ObjectMapper mapper) {
+		this(client, retryDelaysMs, mapper, () -> "");
+	}
+
+	RestClientVerdictPublisher(RestClient client, String retryDelaysMs, ObjectMapper mapper,
+			Supplier<String> authorizationSupplier) {
 		this.client = client;
 		this.mapper = mapper;
+		this.authorizationSupplier = authorizationSupplier;
 		this.retryDelaysMs = Arrays.stream(retryDelaysMs.split(","))
 				.map(String::trim)
 				.filter(value -> !value.isEmpty())
@@ -75,6 +83,7 @@ public class RestClientVerdictPublisher implements VerdictPublisher {
 	private Map<?, ?> findExisting(UUID submissionId) {
 		try {
 			String body = client.get().uri("/api/submissions/{id}/verdict", submissionId)
+					.headers(this::applyAuthorization)
 					.retrieve().body(String.class);
 			if (body == null || body.isBlank()) return null;
 			return mapper.readValue(body, Map.class);
@@ -103,6 +112,7 @@ public class RestClientVerdictPublisher implements VerdictPublisher {
 		for (int attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
 			try {
 				client.put().uri("/api/submissions/{id}/verdict", verdict.submissionId())
+						.headers(this::applyAuthorization)
 						.contentType(MediaType.APPLICATION_JSON)
 						.body(body)
 						.retrieve().toBodilessEntity();
@@ -121,6 +131,13 @@ public class RestClientVerdictPublisher implements VerdictPublisher {
 		}
 		throw new VerdictDeliveryException(
 				"Impossible de restituer le verdict à MS3 pour " + verdict.submissionId(), last);
+	}
+
+	private void applyAuthorization(org.springframework.http.HttpHeaders headers) {
+		String authorization = authorizationSupplier.get();
+		if (authorization != null && !authorization.isBlank()) {
+			headers.set("Authorization", authorization);
+		}
 	}
 
 	private static void sleep(long delayMs) {

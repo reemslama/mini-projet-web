@@ -5,10 +5,13 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 
@@ -23,23 +26,34 @@ public class SubmissionCommandConsumer {
 
 	private final ISubmissionService submissionService;
 	private final JwtDecoder jwtDecoder;
+	private final JwtAuthenticationConverter jwtAuthenticationConverter;
+	private final boolean requireJwt;
 
-	public SubmissionCommandConsumer(ISubmissionService submissionService, JwtDecoder jwtDecoder) {
+	public SubmissionCommandConsumer(ISubmissionService submissionService,
+			org.springframework.beans.factory.ObjectProvider<JwtDecoder> jwtDecoder,
+			org.springframework.beans.factory.ObjectProvider<JwtAuthenticationConverter> jwtAuthenticationConverter,
+			@Value("${ms3.messaging.require-jwt:false}") boolean requireJwt) {
 		this.submissionService = submissionService;
-		this.jwtDecoder = jwtDecoder;
+		this.jwtDecoder = jwtDecoder.getIfAvailable();
+		this.jwtAuthenticationConverter = jwtAuthenticationConverter.getIfAvailable();
+		this.requireJwt = requireJwt;
 	}
 
 	/**
 	 * Async #3: consomme une commande de fermeture des soumissions d'un défi.
 	 * Format attendu: CLOSE_SUBMISSIONS:<challengeId>
 	 * Logique métier: quand un défi est clôturé, les brouillons sont retirés.
-	 * Le JWT est propagé dans le header AMQP puis restauré dans le SecurityContext.
+	 * Le JWT est propagé dans le header AMQP puis restauré dans le SecurityContext
+	 * avec les mêmes rôles Keycloak → Spring que pour les appels HTTP.
 	 */
 	@RabbitListener(queues = RabbitMQConfig.SUBMISSION_COMMAND_QUEUE)
 	public void handleCommand(String message,
 			@Header(name = RabbitSecurityConfig.AUTHORIZATION_HEADER, required = false) String authorization) {
 		log.info("Message AMQP reçu <- {} : {}", RabbitMQConfig.SUBMISSION_COMMAND_QUEUE, message);
-		restoreSecurityContext(authorization);
+		if (!restoreSecurityContext(authorization)) {
+			log.warn("Commande AMQP rejetée : JWT absent ou invalide (ms3.messaging.require-jwt={})", requireJwt);
+			return;
+		}
 		try {
 			if (message == null || !message.startsWith("CLOSE_SUBMISSIONS:")) {
 				log.warn("Commande ignorée (format inconnu): {}", message);
@@ -58,17 +72,22 @@ public class SubmissionCommandConsumer {
 		}
 	}
 
-	private void restoreSecurityContext(String authorization) {
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return;
+	private boolean restoreSecurityContext(String authorization) {
+		if (authorization == null || !authorization.startsWith("Bearer ") || jwtDecoder == null) {
+			return !requireJwt;
 		}
 		try {
 			String token = authorization.substring("Bearer ".length());
 			Jwt jwt = jwtDecoder.decode(token);
-			SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
-			log.debug("Contexte sécurité restauré depuis le token AMQP");
+			Authentication authentication = jwtAuthenticationConverter == null
+					? new JwtAuthenticationToken(jwt)
+					: jwtAuthenticationConverter.convert(jwt);
+			SecurityContextHolder.getContext().setAuthentication(authentication);
+			log.debug("Contexte sécurité restauré depuis le token AMQP (rôles={})", authentication.getAuthorities());
+			return true;
 		} catch (Exception ex) {
-			log.warn("Token AMQP invalide, traitement sans contexte sécurité: {}", ex.getMessage());
+			log.warn("Token AMQP invalide : {}", ex.getMessage());
+			return !requireJwt;
 		}
 	}
 }

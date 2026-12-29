@@ -24,7 +24,8 @@ import tn.arene.soumission.repositories.SubmissionRepository;
 import tn.arene.soumission.repositories.VerdictRepository;
 
 /** Parcours HTTP complets de MS3 (H2 en mémoire), y compris les endpoints Actuator. */
-@SpringBootTest(properties = { "eureka.client.enabled=false", "spring.jpa.open-in-view=false" })
+@SpringBootTest(properties = { "eureka.client.enabled=false", "spring.jpa.open-in-view=false",
+		"management.health.rabbit.enabled=false", "ms3.security.enabled=false" })
 @AutoConfigureMockMvc
 class SubmissionRestControllerTest {
 

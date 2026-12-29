@@ -30,6 +30,7 @@ import tn.arene.soumission.dto.SubmissionResponse;
 import tn.arene.soumission.dto.VerdictRequest;
 import tn.arene.soumission.dto.VerdictResponse;
 import tn.arene.soumission.entities.SubmissionStatus;
+import tn.arene.soumission.messaging.SubmissionEventProducer;
 import tn.arene.soumission.services.ISubmissionService;
 import tn.arene.soumission.services.IVerdictService;
 
@@ -41,10 +42,13 @@ public class SubmissionRestController {
 
 	private final ISubmissionService submissionService;
 	private final IVerdictService verdictService;
+	private final SubmissionEventProducer eventProducer;
 
-	public SubmissionRestController(ISubmissionService submissionService, IVerdictService verdictService) {
+	public SubmissionRestController(ISubmissionService submissionService, IVerdictService verdictService,
+			SubmissionEventProducer eventProducer) {
 		this.submissionService = submissionService;
 		this.verdictService = verdictService;
+		this.eventProducer = eventProducer;
 	}
 
 	@Operation(summary = "Créer une soumission (brouillon)",
@@ -133,6 +137,16 @@ public class SubmissionRestController {
 	public VerdictResponse getVerdict(
 			@Parameter(description = "UUID de la soumission", required = true) @PathVariable UUID id) {
 		return verdictService.findBySubmissionId(id);
+	}
+
+	/** Async #3 (producteur) : clôture asynchrone d'un défi via submission.command.queue. */
+	@Operation(summary = "Clôturer les soumissions d'un défi (commande AMQP)",
+			description = "Publie CLOSE_SUBMISSIONS:<challengeId> ; le consommateur retire les brouillons.")
+	@SecurityRequirement(name = "bearerAuth")
+	@PostMapping("/challenge/{challengeId}/close")
+	public ResponseEntity<String> closeSubmissions(@PathVariable UUID challengeId) {
+		eventProducer.publishCloseSubmissions(challengeId);
+		return ResponseEntity.accepted().body("CLOSE_SUBMISSIONS:" + challengeId);
 	}
 
 	@Operation(summary = "Enregistrer le verdict (appel interne de MS5)")
