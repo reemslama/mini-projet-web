@@ -33,6 +33,7 @@ IMAGES=(
   arene-ms4-evaluation
   arene-ms5-verification
   arene-ms6-reputation
+  arene-ms8-mcp-server
   arene-api-gateway
   arene-frontend
 )

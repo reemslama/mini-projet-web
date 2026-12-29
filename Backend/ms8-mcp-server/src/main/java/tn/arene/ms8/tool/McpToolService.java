@@ -1,0 +1,169 @@
+package tn.arene.ms8.tool;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tn.arene.ms8.client.ChallengeClient;
+import tn.arene.ms8.client.ReputationClient;
+import tn.arene.ms8.client.SubmissionClient;
+import tn.arene.ms8.client.VerificationClient;
+import tn.arene.ms8.mcp.McpModels.ToolCallResult;
+import tn.arene.ms8.mcp.McpModels.ToolDefinition;
+
+/**
+ * MCP tool registry/execution.
+ *
+ * v1 read tools: list_challenges, get_submission_context, get_verification, get_reputation.
+ * v1.1 write tool (feature-flagged): launch_verification(submissionId only).
+ */
+@Service
+public class McpToolService {
+
+	private static final Set<String> LAUNCH_ALLOWED_KEYS = Set.of("submissionId");
+
+	private final ChallengeClient challengeClient;
+	private final SubmissionClient submissionClient;
+	private final VerificationClient verificationClient;
+	private final ReputationClient reputationClient;
+	private final ObjectMapper objectMapper;
+	private final boolean launchEnabled;
+
+	public McpToolService(ChallengeClient challengeClient, SubmissionClient submissionClient,
+			VerificationClient verificationClient, ReputationClient reputationClient,
+			ObjectMapper objectMapper,
+			@Value("${ms8.tools.launch-verification.enabled:false}") boolean launchEnabled) {
+		this.challengeClient = challengeClient;
+		this.submissionClient = submissionClient;
+		this.verificationClient = verificationClient;
+		this.reputationClient = reputationClient;
+		this.objectMapper = objectMapper;
+		this.launchEnabled = launchEnabled;
+	}
+
+	public List<ToolDefinition> listTools() {
+		return List.of(
+				tool("list_challenges", "List Arene challenges (MS1). Read-only.",
+						Map.of("type", "object", "properties",
+								Map.of("status", Map.of("type", "string", "description", "Optional challenge status filter")),
+								"additionalProperties", false)),
+				tool("get_submission_context", "Get enriched submission context by submissionId (MS3). Read-only.",
+						Map.of("type", "object", "properties",
+								Map.of("submissionId", Map.of("type", "string", "format", "uuid")),
+								"required", List.of("submissionId"), "additionalProperties", false)),
+				tool("get_verification", "Get verification status/result by verificationId (MS5). Read-only.",
+						Map.of("type", "object", "properties",
+								Map.of("verificationId", Map.of("type", "string", "format", "uuid")),
+								"required", List.of("verificationId"), "additionalProperties", false)),
+				tool("get_reputation", "Get developer reputation by developerId (MS6). Read-only.",
+						Map.of("type", "object", "properties",
+								Map.of("developerId", Map.of("type", "string", "format", "uuid")),
+								"required", List.of("developerId"), "additionalProperties", false)),
+				tool("launch_verification",
+						"Launch MS5 verification for a submission (mutating but idempotent). "
+								+ "Gated by ms8.tools.launch-verification.enabled (default false).",
+						Map.of("type", "object", "properties",
+								Map.of("submissionId", Map.of("type", "string", "format", "uuid",
+										"description", "Submission UUID. Only this field is accepted.")),
+								"required", List.of("submissionId"), "additionalProperties", false)));
+	}
+
+	public ToolCallResult callTool(String name, Map<String, Object> args) {
+		try {
+			return switch (name) {
+				case "list_challenges" -> ToolCallResult.text(json(challengeClient.listChallenges(
+						optionalString(args, "status"))));
+				case "get_submission_context" -> ToolCallResult.text(json(
+						submissionClient.getSubmissionContext(requiredUuid(args, "submissionId"))));
+				case "get_verification" -> ToolCallResult.text(json(
+						verificationClient.getVerification(requiredUuid(args, "verificationId"))));
+				case "get_reputation" -> ToolCallResult.text(json(
+						reputationClient.getReputation(requiredUuid(args, "developerId"))));
+				case "launch_verification" -> launchVerification(args);
+				default -> ToolCallResult.error("Unknown tool: " + name);
+			};
+		}
+		catch (IllegalArgumentException e) {
+			return ToolCallResult.error("Invalid arguments: " + e.getMessage());
+		}
+		catch (Exception e) {
+			// Avoid leaking internal details/tokens; Feign errors surface as message.
+			String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+			return ToolCallResult.error("Tool execution failed: " + message);
+		}
+	}
+
+	private ToolCallResult launchVerification(Map<String, Object> args) {
+		if (!launchEnabled) {
+			return ToolCallResult.error("launch_verification is disabled (ms8.tools.launch-verification.enabled=false)");
+		}
+		validateOnlyAllowedKeys(args, LAUNCH_ALLOWED_KEYS, "launch_verification");
+		UUID submissionId = requiredUuid(args, "submissionId");
+		// Only submissionId is sent; MS5 enriches server-side. Actor is fixed (not tool-controlled).
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("submissionId", submissionId.toString());
+		Object response = verificationClient.launchVerification(body, "mcp:ms8");
+		return ToolCallResult.text(json(response));
+	}
+
+	private static void validateOnlyAllowedKeys(Map<String, Object> args, Set<String> allowed, String toolName) {
+		if (args == null) {
+			return;
+		}
+		for (String key : args.keySet()) {
+			if (!allowed.contains(key)) {
+				throw new IllegalArgumentException(
+						toolName + " does not accept argument '" + key + "'. Allowed: " + allowed);
+			}
+		}
+	}
+
+	private static UUID requiredUuid(Map<String, Object> args, String field) {
+		if (args == null || !args.containsKey(field) || args.get(field) == null) {
+			throw new IllegalArgumentException(field + " is required");
+		}
+		Object value = args.get(field);
+		if (!(value instanceof String s) || s.isBlank()) {
+			throw new IllegalArgumentException(field + " must be a UUID string");
+		}
+		try {
+			return UUID.fromString(s.trim());
+		}
+		catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException(field + " must be a valid UUID");
+		}
+	}
+
+	private static String optionalString(Map<String, Object> args, String field) {
+		if (args == null || args.get(field) == null) {
+			return null;
+		}
+		Object value = args.get(field);
+		if (!(value instanceof String s)) {
+			throw new IllegalArgumentException(field + " must be a string");
+		}
+		String trimmed = s.trim();
+		return trimmed.isEmpty() ? null : trimmed;
+	}
+
+	private String json(Object value) {
+		try {
+			return objectMapper.writeValueAsString(value);
+		}
+		catch (JsonProcessingException e) {
+			throw new IllegalStateException("Failed to serialize tool result", e);
+		}
+	}
+
+	private static ToolDefinition tool(String name, String description, Map<String, Object> inputSchema) {
+		return new ToolDefinition(name, description, inputSchema);
+	}
+}

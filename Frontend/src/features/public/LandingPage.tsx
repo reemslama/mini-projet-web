@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
+  ArrowRightIcon,
   BuildingOffice2Icon,
   CodeBracketIcon,
   ClipboardDocumentListIcon,
@@ -436,6 +437,64 @@ function Verification() {
 
 /* ------------------------------------------------------------------ band */
 
+function McpGuide() {
+  return (
+    <section className="block" id="mcp" aria-labelledby="mcp-title">
+      <div className="wrap">
+        <div className="sec-head">
+          <div className="eyebrow">Pour les développeurs & agents IA</div>
+          <h2 id="mcp-title">Connecte Arène à ton agent de code</h2>
+          <p>
+            Le serveur <strong>Arène MCP</strong> expose la plateforme à des agents compatibles MCP
+            (Claude Code, Codex, OpenCode, Pi, Cursor…). Tes outils restent dans ton IDE, avec les
+            mêmes règles d’accès que l’API.
+          </p>
+        </div>
+        <div className="value-grid">
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <CodeBracketIcon width={22} height={22} />
+            </div>
+            <h3>Ce que l’agent peut faire</h3>
+            <p>
+              Lister les défis, récupérer le contexte d’une soumission, consulter une vérification ou
+              la réputation — et déclencher une vérification (selon les droits).
+            </p>
+          </article>
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <ShieldCheckIcon width={22} height={22} />
+            </div>
+            <h3>Sécurisé par conception</h3>
+            <p>
+              Authentification Keycloak (JWT), propagation de ton identité, droits par rôle. Aucun
+              jeton ne doit être collé dans un prompt ou commité.
+            </p>
+          </article>
+          <article className="card reveal">
+            <div className="ic" aria-hidden="true">
+              <ClipboardDocumentListIcon width={22} height={22} />
+            </div>
+            <h3>Guide d’intégration</h3>
+            <p>
+              Configuration manuelle ou prompt d’installation prêt à l’emploi, par agent
+              (Claude Code, Codex, OpenCode, Pi, autres).
+            </p>
+            <p className="mcp-links">
+              <a className="hero-link" href="https://github.com/reemslama/mini-projet-web/tree/main/docs/mcp" target="_blank" rel="noreferrer">
+                Ouvrir le guide MCP <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+              </a>
+            </p>
+          </article>
+        </div>
+        <p className="mcp-note">
+          État : serveur MCP <strong>MS8</strong> en cours d’intégration — le guide indique les capacités prévues et ce qui est à vérifier sur une instance en cours d’exécution.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function Band() {
   return (
     <section className="block" aria-label="Rejoindre">
@@ -471,6 +530,7 @@ export function LandingPage() {
       <HowItWorks />
       <ForWho />
       <Verification />
+      <McpGuide />
       <Band />
     </main>
   );

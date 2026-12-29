@@ -3706,3 +3706,9 @@ code {
     stroke-dashoffset: 0;
   }
 }
+
+/* MCP landing section */
+.mcp-links { margin-top: 10px; }
+.mcp-note { margin-top: 20px; color: var(--muted); font-size: 13px; line-height: 1.7; max-width: 760px; }
+.mcp-note strong { color: var(--ink); }
+.hero-actions { flex-wrap: wrap; }
