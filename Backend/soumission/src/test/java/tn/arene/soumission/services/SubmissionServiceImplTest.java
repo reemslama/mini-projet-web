@@ -28,6 +28,7 @@ import tn.arene.soumission.entities.Submission;
 import tn.arene.soumission.entities.SubmissionStatus;
 import tn.arene.soumission.entities.VerdictResult;
 import tn.arene.soumission.exceptions.ResourceNotFoundException;
+import tn.arene.soumission.messaging.SubmissionEventProducer;
 import tn.arene.soumission.repositories.SubmissionRepository;
 import tn.arene.soumission.services.RemoteSubmissionValidator;
 import tn.arene.soumission.services.impl.SubmissionServiceImpl;
@@ -45,6 +46,9 @@ class SubmissionServiceImplTest {
 
 	@Mock
 	private RemoteSubmissionValidator remoteValidator;
+
+	@Mock
+	private SubmissionEventProducer eventProducer;
 
 	@InjectMocks
 	private SubmissionServiceImpl service;

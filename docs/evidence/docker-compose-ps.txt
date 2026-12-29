@@ -1,0 +1,21 @@
+NAME                       STATUS                   PORTS
+arene-api-gateway          Up 3 minutes             127.0.0.1:18080->8080/tcp
+arene-eureka1              Up 4 minutes             127.0.0.1:18761->8761/tcp
+arene-eureka2              Up 4 minutes             127.0.0.1:18762->8761/tcp
+arene-frontend             Up 3 minutes             127.0.0.1:14200->3000/tcp
+arene-keycloak             Up 4 minutes             8443/tcp, 9000/tcp, 127.0.0.1:8180->8080/tcp
+arene-keycloak-db          Up 4 minutes (healthy)   5432/tcp
+arene-ms1-challenges-1     Up 4 minutes             127.0.0.1:18081->8081/tcp
+arene-ms2-db               Up 4 minutes (healthy)   33060/tcp, 127.0.0.1:3308->3306/tcp
+arene-ms2-participants-1   Up 4 minutes             127.0.0.1:18082->8082/tcp
+arene-ms3-db               Up 4 minutes (healthy)   33060/tcp, 127.0.0.1:3307->3306/tcp
+arene-ms3-soumissions-1    Up 3 minutes             127.0.0.1:18083->8083/tcp
+arene-ms3-soumissions-2    Up 3 minutes             127.0.0.1:18093->8083/tcp
+arene-ms4-db               Up 4 minutes (healthy)   3306/tcp, 33060/tcp
+arene-ms4-evaluation-1     Up 4 minutes             127.0.0.1:18084->8084/tcp
+arene-ms4-evaluation-2     Up 4 minutes             127.0.0.1:18087->8084/tcp
+arene-ms5-db               Up 4 minutes (healthy)   127.0.0.1:5433->5432/tcp
+arene-ms5-verification-1   Up 4 minutes             127.0.0.1:18085->8085/tcp
+arene-ms5-verification-2   Up 3 minutes             127.0.0.1:18095->8085/tcp
+arene-ms6-reputation-1     Up 4 minutes             127.0.0.1:18086->8086/tcp
+arene-rabbitmq             Up 4 minutes (healthy)   4369/tcp, 5671-5672/tcp, 15671/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:15672->15672/tcp

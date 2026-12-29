@@ -211,6 +211,8 @@ services:
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+      MS3_VALIDATION_REMOTE_ENABLED: "true"
+      MS3_MESSAGING_REQUIRE_JWT: "true"
     command:
       - "--eureka.instance.hostname=ms3-soumissions-1"
       - "--eureka.instance.instance-id=ms3-soumissions-1"
@@ -218,6 +220,8 @@ services:
     ports:
       - "127.0.0.1:18083:8083"
     depends_on:
+      keycloak:
+        condition: service_started
       ms3-db:
         condition: service_healthy
       rabbitmq:
@@ -229,7 +233,9 @@ services:
     volumes:
       - ms3_1_logs:/logs
     networks:
-      - arene-network
+      arene-network:
+        aliases:
+          - ms3-soumissions
 
   # MS3 SOUMISSIONS INSTANCE 2 (load balancing)
   ms3-soumissions-2:
@@ -246,6 +252,8 @@ services:
     ports:
       - "127.0.0.1:18093:8083"
     depends_on:
+      keycloak:
+        condition: service_started
       ms3-db:
         condition: service_healthy
       rabbitmq:
@@ -257,7 +265,9 @@ services:
     volumes:
       - ms3_2_logs:/logs
     networks:
-      - arene-network
+      arene-network:
+        aliases:
+          - ms3-soumissions
 
   # MS5 VERIFICATION INSTANCE 1
   ms5-verification-1:
@@ -277,7 +287,13 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_ID: arene-service
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
+      MS3_URL: http://ms3-soumissions:8083
+      MS5_VERDICT_PUBLISH_ENABLED: "true"
       MS5_PUBLIC_BASE_URL: http://localhost:18080
     command:
       - "--eureka.instance.hostname=ms5-verification-1"
@@ -357,6 +373,8 @@ services:
     ports:
       - "127.0.0.1:18084:8084"
     depends_on:
+      keycloak:
+        condition: service_started
       ms4-db:
         condition: service_healthy
       rabbitmq:
@@ -385,6 +403,8 @@ services:
     ports:
       - "127.0.0.1:18087:8084"
     depends_on:
+      keycloak:
+        condition: service_started
       ms4-db:
         condition: service_healthy
       rabbitmq:
@@ -422,6 +442,32 @@ services:
         condition: service_started
     volumes:
       - ms1_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS1 INSTANCE 2 (profil lb : démonstration Header Hash sur 2 instances)
+  ms1-challenges-2:
+    profiles: [lb]
+    build: ./Backend/ms1-challenges
+    image: arene-ms1-challenges:1.0
+    container_name: arene-ms1-challenges-2
+    hostname: ms1-challenges-2
+    mem_limit: 256m
+    environment: *jvm-boot3
+    command:
+      - "--eureka.instance.hostname=ms1-challenges-2"
+      - "--eureka.instance.instance-id=ms1-challenges-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.file.name=/logs/ms1.log"
+    ports:
+      - "127.0.0.1:18091:8081"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms1_2_logs:/logs
     networks:
       - arene-network
 
@@ -477,6 +523,38 @@ services:
         condition: service_started
     volumes:
       - ms2_1_logs:/logs
+    networks:
+      - arene-network
+
+  # MS2 INSTANCE 2 (profil lb : démonstration Random sur 2 instances)
+  ms2-participants-2:
+    profiles: [lb]
+    build: ./Backend/ms2-participants
+    image: arene-ms2-participants:1.0
+    container_name: arene-ms2-participants-2
+    hostname: ms2-participants-2
+    mem_limit: 320m
+    environment:
+      <<: *jvm-boot3
+      SPRING_DATASOURCE_URL: jdbc:mysql://ms2-db:3306/participantsdb?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: ms2user
+      SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
+      LOGGING_FILE_NAME: /logs/ms2.log
+    command:
+      - "--eureka.instance.hostname=ms2-participants-2"
+      - "--eureka.instance.instance-id=ms2-participants-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+    ports:
+      - "127.0.0.1:18092:8082"
+    depends_on:
+      ms2-db:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+    volumes:
+      - ms2_2_logs:/logs
     networks:
       - arene-network
 
@@ -562,6 +640,8 @@ services:
     depends_on:
       api-gateway:
         condition: service_started
+    volumes:
+      - frontend_logs:/logs
     networks:
       - arene-network
 
@@ -587,8 +667,10 @@ volumes:
   ms5_1_logs:
   ms5_2_logs:
   ms1_1_logs:
+  ms1_2_logs:
   ms2_db_data:
   ms2_1_logs:
+  ms2_2_logs:
   ms6_1_logs:
   gateway_logs:
   frontend_logs:

@@ -1,0 +1,10 @@
+arene-api-gateway:1.0                                                                                 2129f61d06c4        534MB          161MB   U    
+arene-eureka-server:1.0                                                                               3a96fd00a1ac        536MB          162MB   U    
+arene-frontend:1.0                                                                                    445e1822133a        105MB         29.1MB        
+arene-frontend:2.0                                                                                    cc321bae3114        178MB         57.9MB   U    
+arene-ms1-challenges:1.0                                                                              4106ea0ee498        594MB          189MB   U    
+arene-ms2-participants:1.0                                                                            4f3f0a60d368        598MB          191MB   U    
+arene-ms3-soumissions:1.0                                                                             8c4a6b4e62ea        648MB          206MB   U    
+arene-ms4-evaluation:1.0                                                                              49040f017d2d        638MB          202MB   U    
+arene-ms5-verification:1.0                                                                            24c5ab98866c        647MB          206MB   U    
+arene-ms6-reputation:1.0                                                                              4920b3d940e1        590MB          187MB   U    

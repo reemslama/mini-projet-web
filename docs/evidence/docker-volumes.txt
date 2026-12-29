@@ -1,0 +1,5 @@
+docker_frontend_logs
+docker_gateway_logs
+mini-projet-web-apis_gateway_logs
+mini-projet-web_frontend_logs
+mini-projet-web_gateway_logs

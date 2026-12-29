@@ -1,0 +1,23 @@
+=== E2E Soumission -> Vérification -> Verdict (via Gateway 18080) ===
+1. POST /ms3/api/submissions -> 201 (id: a86ab904-b304-4fc1-beb8-5d42abb30b6b)
+2. POST /ms3/api/submissions/{id}/submit -> 200 (event SUBMISSION_SUBMITTED -> MS5)
+3. POST /ms5/api/verifications -> 202 (id: d426bd49-4697-4b37-9f42-76c229ea3052)
+4. GET  /ms5/api/verifications/{id} -> COMPLETED:
+{
+  "status": "COMPLETED",
+  "result": "PASS",
+  "passed": 3,
+  "failed": 0,
+  "total": 3
+}
+5. GET  /ms3/api/submissions/{id} -> statut final (verdict restitué par MS5 avec JWT):
+{
+  "id": "a86ab904-b304-4fc1-beb8-5d42abb30b6b",
+  "status": "PASSED"
+}
+
+=== A3 async : CLOSE_SUBMISSIONS (JWT propagé dans le header AMQP) ===
+POST /ms3/api/submissions/challenge/{id}/close -> 202 ; le consommateur retraite les brouillons -> WITHDRAWN
+
+=== A2 async : listener MS5 (SUBMISSION_SUBMITTED) ===
+2026-12-29T10:34:41.591Z  INFO 1 --- [ms5-verification] [ntContainer#0-1] t.a.m.a.m.SubmissionSubmittedListener    : Événement AMQP reçu <- submission.submitted.queue : SUBMISSION_SUBMITTED:a86ab904-b304-4fc1-beb8-5d42abb30b6b|challenge=b588cc3d-cc95-452d-82fb-7d74973ef3d7|applicant=9c63c3fd-e446-4072-b7aa-b939bca510a5|commit=proof2

@@ -1,0 +1,3 @@
+
+
+arene-ms3-db arene-ms3-soumissions-2 arene-api-gateway arene-ms5-verification-1 arene-eureka1 arene-ms6-reputation-1 arene-ms2-db arene-rabbitmq arene-ms2-participants-1 arene-ms4-evaluation-1 arene-ms1-challenges-1 arene-ms4-evaluation-2 arene-ms5-db arene-ms3-soumissions-1 arene-ms4-db arene-frontend arene-ms5-verification-2 arene-eureka2 arene-keycloak-db arene-keycloak 

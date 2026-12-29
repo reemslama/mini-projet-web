@@ -1,0 +1,27 @@
+=== Token Keycloak (user test/test, realm arene) ===
+iss: http://localhost:8180/realms/arene
+{
+  "iss": "http://localhost:8180/realms/arene",
+  "realm_access": {
+    "roles": [
+      "EXPERT",
+      "DEVELOPER",
+      "ADMIN",
+      "COMPANY"
+    ]
+  }
+}
+
+=== Roles du realm (admin API) ===
+ADMIN
+COMPANY
+default-roles-arene
+DEVELOPER
+EXPERT
+offline_access
+SERVICE_MS3
+SERVICE_MS5
+uma_authorization
+
+=== Compte de service arene-service ===
+SERVICE_MS3 SERVICE_MS5 
