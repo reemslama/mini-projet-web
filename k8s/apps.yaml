@@ -1,0 +1,248 @@
+# App services (minimal, minikube/dev). 1 replica each, small memory.
+# Images default to ameen636/arene-*:1.0
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms1-challenges, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms1-challenges}}
+  template:
+    metadata: {labels: {app: ms1-challenges}}
+    spec:
+      containers:
+        - name: ms1
+          image: ameen636/arene-ms1-challenges:1.0
+          ports: [{containerPort: 8081}]
+          env:
+            - {name: SERVER_PORT, value: "8081"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms1-challenges, namespace: arene}
+spec: {selector: {app: ms1-challenges}, ports: [{port: 8081, targetPort: 8081}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms2-participants, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms2-participants}}
+  template:
+    metadata: {labels: {app: ms2-participants}}
+    spec:
+      containers:
+        - name: ms2
+          image: ameen636/arene-ms2-participants:1.0
+          ports: [{containerPort: 8082}]
+          env:
+            - {name: PORT, value: "8082"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: RABBITMQ_URL, value: "amqp://arene:arene@rabbitmq:5672"}
+          resources: {requests: {memory: "128Mi", cpu: "50m"}, limits: {memory: "256Mi", cpu: "300m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms2-participants, namespace: arene}
+spec: {selector: {app: ms2-participants}, ports: [{port: 8082, targetPort: 8082}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms3-soumissions, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms3-soumissions}}
+  template:
+    metadata: {labels: {app: ms3-soumissions}}
+    spec:
+      containers:
+        - name: ms3
+          image: ameen636/arene-ms3-soumissions:1.0
+          ports: [{containerPort: 8083}]
+          env:
+            - {name: SERVER_PORT, value: "8083"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:mysql://ms3-db:3306/soumissions?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_PASSWORD}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms3-soumissions, namespace: arene}
+spec: {selector: {app: ms3-soumissions}, ports: [{port: 8083, targetPort: 8083}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms4-evaluation, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms4-evaluation}}
+  template:
+    metadata: {labels: {app: ms4-evaluation}}
+    spec:
+      containers:
+        - name: ms4
+          image: ameen636/arene-ms4-evaluation:1.0
+          ports: [{containerPort: 8084}]
+          env:
+            - {name: SERVER_PORT, value: "8084"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms4-evaluation, namespace: arene}
+spec: {selector: {app: ms4-evaluation}, ports: [{port: 8084, targetPort: 8084}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms5-verification, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms5-verification}}
+  template:
+    metadata: {labels: {app: ms5-verification}}
+    spec:
+      containers:
+        - name: ms5
+          image: ameen636/arene-ms5-verification:1.0
+          ports: [{containerPort: 8085}]
+          env:
+            - {name: SERVER_PORT, value: "8085"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://ms5-db:5432/ms5_verification"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_PASSWORD}}
+            - {name: MS3_URL, valueFrom: {configMapKeyRef: {name: arene-config, key: MS3_URL}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms5-verification, namespace: arene}
+spec: {selector: {app: ms5-verification}, ports: [{port: 8085, targetPort: 8085}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms6-reputation, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms6-reputation}}
+  template:
+    metadata: {labels: {app: ms6-reputation}}
+    spec:
+      containers:
+        - name: ms6
+          image: ameen636/arene-ms6-reputation:1.0
+          ports: [{containerPort: 8086}]
+          env:
+            - {name: SERVER_PORT, value: "8086"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms6-reputation, namespace: arene}
+spec: {selector: {app: ms6-reputation}, ports: [{port: 8086, targetPort: 8086}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms8-mcp-server, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms8-mcp-server}}
+  template:
+    metadata: {labels: {app: ms8-mcp-server}}
+    spec:
+      containers:
+        - name: ms8
+          image: ameen636/arene-ms8-mcp-server:1.0
+          ports: [{containerPort: 8089}]
+          env:
+            - {name: SERVER_PORT, value: "8089"}
+            - {name: SPRING_PROFILES_ACTIVE, value: "prod"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms8-mcp-server, namespace: arene}
+spec: {selector: {app: ms8-mcp-server}, ports: [{port: 8089, targetPort: 8089}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api-gateway, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api-gateway}}
+  template:
+    metadata: {labels: {app: api-gateway}}
+    spec:
+      containers:
+        - name: gateway
+          image: ameen636/arene-api-gateway:1.0
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: SERVER_PORT, value: "8080"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: CORS_ALLOWED_ORIGINS, valueFrom: {configMapKeyRef: {name: arene-config, key: CORS_ALLOWED_ORIGINS}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api-gateway, namespace: arene}
+spec:
+  selector: {app: api-gateway}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      containers:
+        - name: frontend
+          image: ameen636/arene-frontend:1.0
+          ports: [{containerPort: 80}]
+          resources: {requests: {memory: "64Mi", cpu: "25m"}, limits: {memory: "128Mi", cpu: "200m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend, namespace: arene}
+spec:
+  selector: {app: frontend}
+  ports: [{name: http, port: 80, targetPort: 80}]
