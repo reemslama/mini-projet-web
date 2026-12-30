@@ -78,18 +78,8 @@ public class McpToolService {
 
 	public ToolCallResult callTool(String name, Map<String, Object> args) {
 		try {
-			return switch (name) {
-				case "list_challenges" -> ToolCallResult.text(json(challengeClient.listChallenges(
-						optionalString(args, "status"))));
-				case "get_submission_context" -> ToolCallResult.text(json(
-						submissionClient.getSubmissionContext(requiredUuid(args, "submissionId"))));
-				case "get_verification" -> ToolCallResult.text(json(
-						verificationClient.getVerification(requiredUuid(args, "verificationId"))));
-				case "get_reputation" -> ToolCallResult.text(json(
-						reputationClient.getReputation(requiredUuid(args, "developerId"))));
-				case "launch_verification" -> launchVerification(args);
-				default -> ToolCallResult.error("Unknown tool: " + name);
-			};
+			Object raw = callToolRaw(name, args);
+			return ToolCallResult.text(json(raw));
 		}
 		catch (IllegalArgumentException e) {
 			return ToolCallResult.error("Invalid arguments: " + e.getMessage());
@@ -101,17 +91,32 @@ public class McpToolService {
 		}
 	}
 
-	private ToolCallResult launchVerification(Map<String, Object> args) {
+	/**
+	 * Execute a tool and return the raw result object (for REST/action facades).
+	 * Throws IllegalArgumentException for bad input; propagates downstream errors.
+	 */
+	public Object callToolRaw(String name, Map<String, Object> args) {
+		return switch (name) {
+			case "list_challenges" -> challengeClient.listChallenges(optionalString(args, "status"));
+			case "get_submission_context" -> submissionClient.getSubmissionContext(requiredUuid(args, "submissionId"));
+			case "get_verification" -> verificationClient.getVerification(requiredUuid(args, "verificationId"));
+			case "get_reputation" -> reputationClient.getReputation(requiredUuid(args, "developerId"));
+			case "launch_verification" -> launchVerificationRaw(args);
+			default -> throw new IllegalArgumentException("Unknown tool: " + name);
+		};
+	}
+
+	private Object launchVerificationRaw(Map<String, Object> args) {
 		if (!launchEnabled) {
-			return ToolCallResult.error("launch_verification is disabled (ms8.tools.launch-verification.enabled=false)");
+			throw new IllegalArgumentException(
+					"launch_verification is disabled (ms8.tools.launch-verification.enabled=false)");
 		}
 		validateOnlyAllowedKeys(args, LAUNCH_ALLOWED_KEYS, "launch_verification");
 		UUID submissionId = requiredUuid(args, "submissionId");
 		// Only submissionId is sent; MS5 enriches server-side. Actor is fixed (not tool-controlled).
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("submissionId", submissionId.toString());
-		Object response = verificationClient.launchVerification(body, "mcp:ms8");
-		return ToolCallResult.text(json(response));
+		return verificationClient.launchVerification(body, "mcp:ms8");
 	}
 
 	private static void validateOnlyAllowedKeys(Map<String, Object> args, Set<String> allowed, String toolName) {
