@@ -1,10 +1,7 @@
 /**
- * Sign-in / sign-up screen — design: Frontend/docs/Canva-design/auth.html.
- *
- * Primary path stays in-app via the Keycloak password grant; "Créer un compte"
- * hands off to the Keycloak registration page. GitHub/Google identity
- * providers are not configured in the realm yet, so those buttons explain
- * that instead of pretending to work.
+ * Sign-in / sign-up screen — same-page auth (no redirect to Keycloak registration).
+ * Sign-in uses Keycloak password grant. Sign-up creates the Keycloak account + MS2
+ * participant profile via the backend, then signs in automatically.
  */
 
 import { useEffect, useState } from "react";
@@ -13,9 +10,11 @@ import { AuthError, useAuth } from "../../core/auth/auth";
 import { workspaceHome } from "../../app/layouts";
 import { BrandLogo } from "../../app/BrandLogo";
 import { Button } from "../../app/ui";
+import { participantsApi } from "../../api-clients/ms2-participants";
+import { KEYCLOAK_CONFIG } from "../../core/config/environment";
 
 export function AuthPage() {
-  const { ready, isAuthenticated, user, roles, loginWithPassword, register } = useAuth();
+  const { ready, isAuthenticated, user, roles, loginWithPassword, loginWithProvider } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnUrl = searchParams.get("returnUrl");
@@ -23,6 +22,9 @@ export function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  const [pseudo, setPseudo] = useState("");
   const [intendedRole, setIntendedRole] = useState<"DEVELOPER" | "COMPANY">("DEVELOPER");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -37,15 +39,55 @@ export function AuthPage() {
     navigate(target, { replace: true });
   }, [ready, isAuthenticated, user, roles, navigate, returnUrl]);
 
-  const submit = async () => {
+  const submitSignIn = async () => {
     setError(null);
     setSubmitting(true);
     try {
       sessionStorage.setItem("arene.intendedRole", intendedRole);
       await loginWithPassword(email, password);
-      // navigation happens in the effect above once auth flips
     } catch (err) {
       setError(err instanceof AuthError ? err.message : "Connexion impossible. Réessayez.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitSignUp = async () => {
+    setError(null);
+    const cleanEmail = email.trim();
+    const cleanPrenom = prenom.trim();
+    const cleanNom = nom.trim();
+    const cleanPseudo = pseudo.trim() || cleanEmail.split("@")[0] || cleanEmail;
+
+    if (!cleanPrenom || !cleanNom || !cleanEmail || !cleanPseudo || !password) {
+      setError("Renseignez prénom, nom, pseudo, e-mail et mot de passe.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Le mot de passe doit contenir au moins 6 caractères.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      sessionStorage.setItem("arene.intendedRole", intendedRole);
+      await participantsApi.register({
+        prenom: cleanPrenom,
+        nom: cleanNom,
+        email: cleanEmail,
+        pseudo: cleanPseudo,
+        password,
+        role: intendedRole,
+      });
+      await loginWithPassword(cleanEmail, password);
+    } catch (err) {
+      const message =
+        err instanceof AuthError
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "Inscription impossible. Réessayez.";
+      setError(message);
     } finally {
       setSubmitting(false);
     }
@@ -64,7 +106,7 @@ export function AuthPage() {
             type="button"
             role="tab"
             aria-selected={mode === "signin"}
-            onClick={() => setMode("signin")}
+            onClick={() => { setMode("signin"); setError(null); }}
           >
             Se connecter
           </button>
@@ -72,7 +114,7 @@ export function AuthPage() {
             type="button"
             role="tab"
             aria-selected={mode === "signup"}
-            onClick={() => setMode("signup")}
+            onClick={() => { setMode("signup"); setError(null); }}
           >
             Créer un compte
           </button>
@@ -82,11 +124,7 @@ export function AuthPage() {
           <button
             type="button"
             className="btn btn-secondary social"
-            onClick={() =>
-              setIdpNote(
-                "Le fournisseur GitHub n'est pas encore configuré dans le realm Keycloak. Utilisez l'e-mail et le mot de passe.",
-              )
-            }
+            onClick={() => { void loginWithProvider("github"); }}
           >
             <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -99,29 +137,13 @@ export function AuthPage() {
           <button
             type="button"
             className="btn btn-secondary social"
-            onClick={() =>
-              setIdpNote(
-                "Le fournisseur Google n'est pas encore configuré dans le realm Keycloak. Utilisez l'e-mail et le mot de passe.",
-              )
-            }
+            onClick={() => { void loginWithProvider("google"); }}
           >
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"
-              />
-              <path
-                fill="#34A853"
-                d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"
-              />
+              <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z" />
+              <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z" />
+              <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z" />
+              <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z" />
             </svg>
             Continuer avec Google
           </button>
@@ -133,12 +155,32 @@ export function AuthPage() {
 
         {error ? (
           <div className="note err" role="alert">
-            <b>Connexion impossible</b> {error}
+            <b>{mode === "signup" ? "Inscription impossible" : "Connexion impossible"}</b> {error}
           </div>
         ) : null}
         {idpNote ? (
           <div className="note info" role="status">
             <b>À noter</b> {idpNote}
+          </div>
+        ) : null}
+
+        {mode === "signup" ? (
+          <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="field">
+              <label htmlFor="prenom">Prénom</label>
+              <input id="prenom" className="input" value={prenom} onChange={(e) => setPrenom(e.target.value)} autoComplete="given-name" />
+            </div>
+            <div className="field">
+              <label htmlFor="nom">Nom</label>
+              <input id="nom" className="input" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="family-name" />
+            </div>
+          </div>
+        ) : null}
+
+        {mode === "signup" ? (
+          <div className="field">
+            <label htmlFor="pseudo">Pseudo public</label>
+            <input id="pseudo" className="input" value={pseudo} onChange={(e) => setPseudo(e.target.value)} placeholder="ex. dev_amine" autoComplete="nickname" />
           </div>
         ) : null}
 
@@ -155,26 +197,17 @@ export function AuthPage() {
           />
         </div>
 
-        {mode === "signup" ? (
-          <div className="field">
-            <label htmlFor="nm">Nom affiché</label>
-            <input
-              id="nm"
-              name="name"
-              className="input"
-              type="text"
-              placeholder="Comment les autres builders vous verront"
-              autoComplete="name"
-            />
-          </div>
-        ) : null}
-
         <div className="field">
           <div className="between" style={{ flexWrap: "nowrap" }}>
             <label htmlFor="pw">Mot de passe</label>
-            <a href="#forgot" className="small auth-link" onClick={(event) => event.preventDefault()}>
-              Mot de passe oublié ?
-            </a>
+            {mode === "signin" ? (
+              <a
+                href={`${KEYCLOAK_CONFIG.url}/realms/${KEYCLOAK_CONFIG.realm}/login-actions/reset-credentials?client_id=${encodeURIComponent(KEYCLOAK_CONFIG.clientId)}`}
+                className="small auth-link"
+              >
+                Mot de passe oublié ?
+              </a>
+            ) : null}
           </div>
           <input
             id="pw"
@@ -184,7 +217,7 @@ export function AuthPage() {
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             onChange={(event) => setPassword(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void submit();
+              if (event.key === "Enter") void (mode === "signup" ? submitSignUp() : submitSignIn());
             }}
           />
         </div>
@@ -212,6 +245,7 @@ export function AuthPage() {
                 <span className="small">Publier des défis</span>
               </button>
             </div>
+            <div className="small">Le rôle développeur est attribué par défaut pour participer aux défis.</div>
           </div>
         ) : null}
 
@@ -222,32 +256,22 @@ export function AuthPage() {
             size="lg"
             className="btn-block"
             isBusy={submitting}
-            clickAction={() => void submit()}
+            clickAction={() => void submitSignIn()}
           />
         ) : (
           <Button
-            label="Créer un compte"
+            label="Créer mon compte"
             variant="primary"
             size="lg"
             className="btn-block"
             isBusy={submitting}
-            clickAction={() => {
-              setSubmitting(true);
-              register(window.location.href)
-                .catch((err) => {
-                  setError(
-                    err instanceof AuthError ? err.message : "Inscription impossible pour le moment.",
-                  );
-                  setSubmitting(false);
-                });
-            }}
+            clickAction={() => void submitSignUp()}
           />
         )}
 
         {mode === "signup" ? (
           <div className="small">
-            En créant un compte, vous acceptez les règles des défis et la politique de
-            confidentialité.
+            En créant un compte, vous acceptez les règles des défis et la politique de confidentialité.
           </div>
         ) : (
           <div className="small">
@@ -258,6 +282,7 @@ export function AuthPage() {
               onClick={(event) => {
                 event.preventDefault();
                 setMode("signup");
+                setError(null);
               }}
             >
               Créer un compte

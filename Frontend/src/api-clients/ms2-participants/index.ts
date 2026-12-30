@@ -23,7 +23,19 @@ type ApplicationListResponse =
 
 const base = "/ms2/api";
 
+export type RegisterPayload = {
+  prenom: string;
+  nom: string;
+  email: string;
+  pseudo: string;
+  password: string;
+  role?: "DEVELOPER" | "COMPANY";
+};
+
 export const participantsApi = {
+  register(body: RegisterPayload) {
+    return http.post<Utilisateur>(`${base}/auth/register`, body);
+  },
   listUsers() {
     return http.get<Utilisateur[]>(`${base}/users`);
   },
