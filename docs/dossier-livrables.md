@@ -65,6 +65,9 @@ Frontend `14200`.
 > [!warning] Mise à jour 2026-12-30
 > Le périmètre courant de MS5 est réduit aux endpoints de similarité (voir `contracts/ms5-verification.openapi.yaml`). Les mentions ci-dessous de 44 tests MS5 / vérification / outbox correspondent à la version historique antérieure à cette réduction.
 
+> [!warning] Mise à jour 2026-12-30
+> Le périmètre courant de MS5 est réduit aux endpoints de similarité (voir `contracts/ms5-verification.openapi.yaml`). Les mentions ci-dessous de 44 tests MS5 / vérification / outbox correspondent à la version historique antérieure à cette réduction.
+
 ## 9. Fichiers livrés / corrigés dans cette passe
 
 - `keycloak/arene-realm.json` : rôles `SERVICE_MS3`/`SERVICE_MS5`, compte de service.
