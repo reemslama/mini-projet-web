@@ -1,0 +1,127 @@
+name: arene
+
+services:
+  mysql-participants:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: participantsdb
+    ports: ["3307:3306"]
+    volumes: [mysql-participants-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 10s
+      retries: 20
+    networks: [arene-net]
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-arene}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-arene123}
+    ports: ["5673:5672", "15673:15672"]
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 20
+    networks: [arene-net]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports: ["8080:8080"]
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - keycloak-data:/opt/keycloak/data
+    networks: [arene-net]
+
+  eureka:
+    image: ${DOCKERHUB_USER:-local}/arene-eureka:1.0
+    build:
+      context: ../eureka-server
+      dockerfile: ../ms2-participants/Dockerfile
+    ports: ["8761:8761"]
+    volumes: [eureka-logs:/app/logs]
+    environment:
+      LOGGING_FILE_NAME: /app/logs/eureka.log
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      retries: 20
+    networks: [arene-net]
+
+  participants:
+    image: ${DOCKERHUB_USER:-local}/arene-ms2:1.0
+    build: .
+    environment: &ms2env
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka:8761/eureka/"}'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-participants:3306/participantsdb?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-arene}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene123}
+      APP_SECURITY_ENABLED: "true"
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/arene
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/arene/protocol/openid-connect/token
+      MS2_CLIENT_SECRET: ms2-dev-secret
+      LOGGING_FILE_NAME: /app/logs/ms2.log
+    ports: ["8082:8082"]
+    volumes: [participants-logs:/app/logs]
+    depends_on: &ms2deps
+      mysql-participants: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      eureka: {condition: service_healthy}
+      keycloak: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      retries: 20
+    restart: unless-stopped
+    networks: [arene-net]
+
+  participants-2:
+    pull_policy: never
+    image: ${DOCKERHUB_USER:-local}/arene-ms2:1.0
+    environment:
+      <<: *ms2env
+      SERVER_PORT: "8092"
+      LOGGING_FILE_NAME: /app/logs/ms2.log
+    ports: ["8092:8092"]
+    volumes: [participants2-logs:/app/logs]
+    depends_on:
+      participants: {condition: service_healthy}
+    restart: unless-stopped
+    networks: [arene-net]
+
+  gateway:
+    image: ${DOCKERHUB_USER:-local}/arene-gateway:1.0
+    build:
+      context: ../api-gateway
+      dockerfile: ../ms2-participants/Dockerfile
+    environment:
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka:8761/eureka/"}'
+      LOGGING_FILE_NAME: /app/logs/gateway.log
+    ports: ["8090:8090"]
+    volumes: [gateway-logs:/app/logs]
+    depends_on:
+      eureka: {condition: service_healthy}
+    networks: [arene-net]
+
+volumes:
+  mysql-participants-data:
+  rabbitmq-data:
+  keycloak-data:
+  eureka-logs:
+  participants-logs:
+  participants2-logs:
+  gateway-logs:
+
+networks:
+  arene-net:

@@ -7,7 +7,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.arene.participants.client.ChallengeClient;
 import tn.esprit.arene.participants.client.ChallengeDto;
+import tn.esprit.arene.participants.config.AsyncToken;
 import tn.esprit.arene.participants.config.RabbitConfig;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
 import tn.esprit.arene.participants.entity.Candidature;
 import tn.esprit.arene.participants.entity.Notification;
 import tn.esprit.arene.participants.entity.StatutCandidature;
@@ -55,13 +58,20 @@ public class ParticipationEventHandler {
 
     // ---------- A2 : challenge.published -> notify available, active participants whose skills match
     @RabbitListener(queues = RabbitConfig.Q_CHALLENGE_PUBLISHED)
-    public void onChallengePublished(Events.ChallengePublished ev) {
+    public void onChallengePublished(@Payload Events.ChallengePublished ev,
+                                     @Header(name = "Authorization", required = false) String authorization) {
         if (ev.challengeId() == null) {
             log.warn("challenge.published ignoré : challengeId absent");
             return;
         }
         // The event only carries the id: MS1 is the source of truth, so we ask it (sync call in an async handler).
-        ChallengeDto c = challengeClient.findById(ev.challengeId());
+        ChallengeDto c;
+        try {
+            AsyncToken.set(authorization);
+            c = challengeClient.findById(ev.challengeId());
+        } finally {
+            AsyncToken.clear();
+        }
         if (!"PUBLISHED".equals(c.status())) {
             log.info("challenge.published {} ignoré : statut actuel {}", c.id(), c.status());
             return;

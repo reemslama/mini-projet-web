@@ -28,6 +28,11 @@ public class RemoteErrorHandler {
         return body(503, "Service MS1 Challenges indisponible");
     }
 
+    @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
+    ResponseEntity<Map<String, Object>> refused(FeignException e) {
+        return body(502, "MS1 a refusé le jeton transmis");
+    }
+
     @ExceptionHandler(DecodeException.class)
     ResponseEntity<Map<String, Object>> badGateway(Exception e) {
         return body(502, "Réponse illisible de MS1 Challenges");

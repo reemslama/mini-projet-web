@@ -4,3 +4,5 @@ target/
 .vscode/
 src/main/resources/application-local.properties
 *.log
+
+.env
