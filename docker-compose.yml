@@ -598,6 +598,10 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
       # Mutating MCP tool disabled by default (enable explicitly when needed).
       MS8_TOOLS_LAUNCH_VERIFICATION_ENABLED: "false"
+      # Security off for local/educational demo (set to "true" + configure Keycloak for prod).
+      MS8_SECURITY_ENABLED: "false"
+      # Public URL for manifests/OpenAPI links (gateway exposure: https://<ngrok>/ms8).
+      MS8_PUBLIC_BASE_URL: ${MS8_PUBLIC_BASE_URL:-http://localhost:18089}
     command:
       - "--eureka.instance.hostname=ms8-mcp-server"
       - "--eureka.instance.instance-id=ms8-mcp-server"
