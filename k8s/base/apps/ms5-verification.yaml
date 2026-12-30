@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms5-verification, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms5-verification}}
+  template:
+    metadata: {labels: {app: ms5-verification}}
+    spec:
+      containers:
+        - name: ms5
+          image: ameen636/arene-ms5-verification:1.0
+          ports: [{containerPort: 8085}]
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: "prod"}
+            - {name: SERVER_PORT, value: "8085"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: SPRING_RABBITMQ_PORT, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_PORT}}}
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_USER}}
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_PASS}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: DB_URL, value: "jdbc:postgresql://ms5-db:5432/ms5_verification"}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_PASSWORD}}
+            - {name: MS3_URL, valueFrom: {configMapKeyRef: {name: arene-config, key: MS3_URL}}}
+            - {name: MS5_EMBEDDER, value: "google"}
+            - {name: MS5_GEMINI_EMBEDDING_MODEL, value: "gemini-embedding-2"}
+            - {name: MS5_EMBEDDING_MODEL_VERSION, value: "gemini-embedding-2"}
+            - {name: MS5_EMBEDDING_DIM, value: "768"}
+            - name: GEMINI_API_KEY
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: GEMINI_API_KEY}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms5-verification, namespace: arene}
+spec: {selector: {app: ms5-verification}, ports: [{port: 8085, targetPort: 8085}]}

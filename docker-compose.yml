@@ -293,8 +293,11 @@ services:
       KEYCLOAK_CLIENT_ID: arene-service
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
       MS3_URL: http://ms3-soumissions:8083
-      MS5_VERDICT_PUBLISH_ENABLED: "true"
-      MS5_PUBLIC_BASE_URL: http://localhost:18080
+      MS5_EMBEDDER: ${MS5_EMBEDDER:-google}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      MS5_GEMINI_EMBEDDING_MODEL: ${MS5_GEMINI_EMBEDDING_MODEL:-gemini-embedding-2}
+      MS5_EMBEDDING_DIM: ${MS5_EMBEDDING_DIM:-768}
+      MS5_EMBEDDING_MODEL_VERSION: ${MS5_EMBEDDING_MODEL_VERSION:-gemini-embedding-2}
     command:
       - "--eureka.instance.hostname=ms5-verification-1"
       - "--eureka.instance.instance-id=ms5-verification-1"
@@ -314,36 +317,6 @@ services:
         condition: service_started
     volumes:
       - ms5_1_logs:/logs
-    networks:
-      - arene-network
-
-  # MS5 VERIFICATION INSTANCE 2 (load balancing)
-  ms5-verification-2:
-    build: ./Backend/ms5-verification
-    image: arene-ms5-verification:1.0
-    container_name: arene-ms5-verification-2
-    hostname: ms5-verification-2
-    mem_limit: 352m
-    environment: *ms5-env
-    command:
-      - "--eureka.instance.hostname=ms5-verification-2"
-      - "--eureka.instance.instance-id=ms5-verification-2"
-      - "--logging.file.name=/logs/ms5.log"
-    ports:
-      - "127.0.0.1:18095:8085"
-    depends_on:
-      ms5-db:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      eureka1:
-        condition: service_started
-      eureka2:
-        condition: service_started
-      keycloak:
-        condition: service_started
-    volumes:
-      - ms5_2_logs:/logs
     networks:
       - arene-network
 
@@ -606,6 +579,10 @@ services:
       <<: *jvm-boot4
       SPRING_PROFILES_ACTIVE: prod
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/,http://eureka2:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-arene}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-arene}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
       # Mutating MCP tool disabled by default (enable explicitly when needed).
@@ -659,8 +636,6 @@ services:
       ms4-evaluation-2:
         condition: service_started
       ms5-verification-1:
-        condition: service_started
-      ms5-verification-2:
         condition: service_started
       ms1-challenges-1:
         condition: service_started
@@ -716,7 +691,6 @@ volumes:
   ms4_1_logs:
   ms4_2_logs:
   ms5_1_logs:
-  ms5_2_logs:
   ms1_1_logs:
   ms1_2_logs:
   ms2_db_data:

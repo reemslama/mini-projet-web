@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import tn.arene.ms5.application.port.SubmissionGateway;
-import tn.arene.ms5.domain.Verification;
+import tn.arene.ms5.domain.Fingerprint;
 
 /** Enrichissement local pour démarrer MS5 sans MS1/MS3 ; MS3 fait foi dès que mode=feign. */
 @Component
@@ -20,7 +20,7 @@ public class StubSubmissionGateway implements SubmissionGateway {
 	@Override
 	public Optional<Snapshot> find(UUID submissionId) {
 		if (submissionId == null) return Optional.empty();
-		String commit = Verification.fingerprint(submissionId).substring(0, 12);
+		String commit = Fingerprint.sha256(submissionId).substring(0, 12);
 		return Optional.of(new Snapshot(submissionId, CHALLENGE, APPLICANT,
 				"https://github.com/arena/solution.git", "main", commit));
 	}
