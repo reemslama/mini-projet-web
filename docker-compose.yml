@@ -293,7 +293,7 @@ services:
       KEYCLOAK_CLIENT_ID: arene-service
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
       MS3_URL: http://ms3-soumissions:8083
-      MS5_EMBEDDER: ${MS5_EMBEDDER:-local-hash}
+      MS5_EMBEDDER: ${MS5_EMBEDDER:-google}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       MS5_GEMINI_EMBEDDING_MODEL: ${MS5_GEMINI_EMBEDDING_MODEL:-gemini-embedding-2}
       MS5_EMBEDDING_DIM: ${MS5_EMBEDDING_DIM:-768}

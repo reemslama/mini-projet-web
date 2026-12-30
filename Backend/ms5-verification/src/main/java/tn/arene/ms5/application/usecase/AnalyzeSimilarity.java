@@ -39,19 +39,17 @@ public class AnalyzeSimilarity {
 	private final RepoSourcePort repoSource;
 	private final SimilarityStore store;
 	private final EmbeddingPort embedder;
-	private final SimilarityEventProducer eventProducer;
 	private final double threshold;
 	private final int topK;
 
 	public AnalyzeSimilarity(SubmissionGateway submissions, RepoSourcePort repoSource, SimilarityStore store,
-			EmbeddingPort embedder, SimilarityEventProducer eventProducer,
+			EmbeddingPort embedder,
 			@Value("${ms5.similarity.threshold:0.85}") double threshold,
 			@Value("${ms5.similarity.top-k:10}") int topK) {
 		this.submissions = submissions;
 		this.repoSource = repoSource;
 		this.store = store;
 		this.embedder = embedder;
-		this.eventProducer = eventProducer;
 		this.threshold = threshold;
 		this.topK = topK;
 	}
@@ -101,7 +99,6 @@ public class AnalyzeSimilarity {
 		SimilarityReport report = SimilarityReport.of(request.submissionId(), challengeId, matches, threshold,
 				modelVersion);
 		store.save(report, threshold);
-		eventProducer.publishFlagged(report);
 		log.info("similarity submission={} challenge={} chunks={} matches={} max={} flagged={}",
 				request.submissionId(), challengeId, chunks.size(), matches.size(), report.getMaxSimilarity(),
 				report.isFlagged());
