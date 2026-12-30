@@ -93,6 +93,9 @@ function NavItem({ entry, current }: { entry: NavEntry; current: boolean }) {
 }
 
 function primaryAction(roles: AppRole[]): { label: string; href: string } {
+  if (roles.includes("ADMIN") && !roles.includes("COMPANY") && !roles.includes("DEVELOPER") && !roles.includes("EXPERT")) {
+    return { label: "Administration", href: "/admin" };
+  }
   if (roles.includes("COMPANY")) return { label: "Nouveau défi", href: "/company/challenges/new" };
   if (roles.includes("DEVELOPER")) return { label: "Soumettre un dépôt", href: "/dev/submissions/new" };
   if (roles.includes("EXPERT")) return { label: "Espace jury", href: "/expert" };
@@ -279,6 +282,9 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
             <a className="link" href="#verification">
               Vérification
             </a>
+            <RouterLink className="link" to="/docs/mcp">
+              MCP
+            </RouterLink>
             <RouterLink className="link" to="/login">
               Marketplace
             </RouterLink>

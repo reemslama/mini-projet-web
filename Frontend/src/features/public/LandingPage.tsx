@@ -481,9 +481,9 @@ function McpGuide() {
               (Claude Code, Codex, OpenCode, Pi, autres).
             </p>
             <p className="mcp-links">
-              <a className="hero-link" href="https://github.com/reemslama/mini-projet-web/tree/main/docs/mcp" target="_blank" rel="noreferrer">
-                Ouvrir le guide MCP <ArrowRightIcon width={14} height={14} aria-hidden="true" />
-              </a>
+              <RouterLink className="hero-link" to="/docs/mcp">
+                Voir la documentation MCP <ArrowRightIcon width={14} height={14} aria-hidden="true" />
+              </RouterLink>
             </p>
           </article>
         </div>

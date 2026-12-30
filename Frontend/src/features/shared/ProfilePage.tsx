@@ -49,6 +49,68 @@ function roleLabel(role: string): string {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
+function CreateProfileForm() {
+  const { user, setBackendUserId } = useAuth();
+  const showToast = useToast();
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [prenom, setPrenom] = useState(user?.name?.split(" ")[0] ?? "");
+  const [nom, setNom] = useState(user?.name?.split(" ").slice(1).join(" ") ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [pseudo, setPseudo] = useState(user?.username ?? "");
+  const [githubUsername, setGithubUsername] = useState("");
+  const [bio, setBio] = useState("");
+  const [niveau, setNiveau] = useState<string | null>("JUNIOR");
+  const [competencesText, setCompetencesText] = useState("");
+
+  const handleCreate = async () => {
+    setIsPending(true);
+    setError(null);
+    try {
+      const body: UtilisateurCreate = {
+        prenom: prenom.trim(),
+        nom: nom.trim(),
+        email: email.trim(),
+        pseudo: pseudo.trim(),
+        githubUsername: githubUsername.trim() || undefined,
+        bio: bio.trim() || undefined,
+        niveau: (niveau as Niveau | null) ?? undefined,
+        competences: parseSkills(competencesText),
+        disponible: true,
+      };
+      const created = await participantsApi.createUser(body);
+      if (created && created.id) {
+        setBackendUserId(String(created.id));
+      }
+      showToast({ body: "Profil créé. Vous pouvez vous inscrire aux défis.", uniqueID: "profile-create" });
+      window.location.reload();
+    } catch (err) {
+      setError(typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : "Création impossible.");
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  return (
+    <VStack gap={4}>
+      {error ? <Banner status="error" title="Impossible de créer le profil" description={error} /> : null}
+      <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
+        <TextInput label="Prénom" value={prenom} onChange={setPrenom} isRequired />
+        <TextInput label="Nom" value={nom} onChange={setNom} isRequired />
+        <TextInput label="E-mail" type="email" value={email} onChange={setEmail} isRequired />
+        <TextInput label="Pseudo" value={pseudo} onChange={setPseudo} isRequired />
+        <TextInput label="Nom d'utilisateur GitHub" value={githubUsername} onChange={setGithubUsername} isOptional />
+        <Selector label="Niveau" options={NIVEAU_OPTIONS} value={niveau} onChange={(v) => setNiveau(v)} hasClear placeholder="Sélectionner" isOptional />
+      </Grid>
+      <TextArea label="Bio" value={bio} onChange={setBio} isOptional />
+      <TextInput label="Compétences" description="Séparez les compétences par des virgules." value={competencesText} onChange={setCompetencesText} isOptional />
+      <HStack gap={3} vAlign="center">
+        <Button label="Créer mon profil" variant="primary" isLoading={isPending} clickAction={handleCreate} />
+      </HStack>
+    </VStack>
+  );
+}
+
 function ParticipantForm({
   participant,
   userId,
@@ -266,11 +328,22 @@ export function ProfilePage() {
                 </VStack>
               </Grid>
             ) : (
-              <Banner
-                status="warning"
-                title="Profile not linked yet"
-                description="Your account is signed in, but no participant profile is linked yet. Profile details will appear here once your account is linked."
-              />
+              <Grid columns={{ minWidth: 320, max: 2 }} gap={10}>
+                <VStack gap={1}>
+                  <SectionHeading
+                    title="Complete your profile"
+                    description="Create your participant profile to register for challenges and submit solutions."
+                  />
+                </VStack>
+                <VStack gap={4}>
+                  <Banner
+                    status="warning"
+                    title="Profile not linked yet"
+                    description="Your account is signed in, but no participant profile exists yet. Create it now to unlock challenge registration."
+                  />
+                  <CreateProfileForm />
+                </VStack>
+              </Grid>
             )}
           </VStack>
         </LayoutContent>

@@ -508,6 +508,12 @@ services:
       SPRING_DATASOURCE_USERNAME: ms2user
       SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
       LOGGING_FILE_NAME: /logs/ms2.log
+      KEYCLOAK_ADMIN_SERVER_URL: ${KEYCLOAK_ADMIN_SERVER_URL:-http://keycloak:8080}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM:-arene}
+      KEYCLOAK_ADMIN_MASTER_REALM: ${KEYCLOAK_ADMIN_MASTER_REALM:-master}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-admin-cli}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     command:
       - "--eureka.instance.hostname=ms2-participants-1"
       - "--eureka.instance.instance-id=ms2-participants-1"
@@ -540,6 +546,12 @@ services:
       SPRING_DATASOURCE_USERNAME: ms2user
       SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
       LOGGING_FILE_NAME: /logs/ms2.log
+      KEYCLOAK_ADMIN_SERVER_URL: ${KEYCLOAK_ADMIN_SERVER_URL:-http://keycloak:8080}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM:-arene}
+      KEYCLOAK_ADMIN_MASTER_REALM: ${KEYCLOAK_ADMIN_MASTER_REALM:-master}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-admin-cli}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     command:
       - "--eureka.instance.hostname=ms2-participants-2"
       - "--eureka.instance.instance-id=ms2-participants-2"
