@@ -99,6 +99,13 @@ test.describe('API E2E - MS4 Evaluation', () => {
     const subRes = await request.post(`${GATEWAY}/ms3/api/submissions`, { headers, data: { challengeId: challenge.id, applicantId, repoUrl: 'https://github.com/example/repo', branch: 'main' } });
     expect(subRes.status()).toBe(201);
     const sub = await subRes.json();
+    const submitRes = await request.post(`${GATEWAY}/ms3/api/submissions/${sub.id}/submit?commitSha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, { headers });
+    expect([200, 409, 400]).toContain(submitRes.status());
+    const verdictRes = await request.put(`${GATEWAY}/ms3/api/submissions/${sub.id}/verdict`, {
+      headers,
+      data: { submissionId: sub.id, result: 'PASS', passed: 1, failed: 0, total: 1, coverage: 1.0, logsUrl: 'http://localhost/logs', verifiedAt: new Date().toISOString() },
+    });
+    expect([200, 201], await verdictRes.text()).toContain(verdictRes.status());
 
     // expert CRUD (MS4 uses /experts/* not /api/experts)
     const expertRes = await request.post(`${GATEWAY}/ms4/experts/add`, { headers, data: { keycloakId: `e2e-${uniq('kc')}`, displayName: 'E2E Expert', domains: ['web'] } });

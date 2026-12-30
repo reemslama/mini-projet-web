@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.example.yaml
+  - infra/eureka1.yaml
+  - infra/eureka2.yaml
+  - infra/rabbitmq.yaml
+  - infra/ms3-db.yaml
+  - infra/ms5-db.yaml
+  - infra/keycloak-db.yaml
+  - infra/keycloak.yaml
+  - apps/ms1-challenges.yaml
+  - apps/ms2-participants.yaml
+  - apps/ms3-soumissions.yaml
+  - apps/ms4-evaluation.yaml
+  - apps/ms5-verification.yaml
+  - apps/ms6-reputation.yaml
+  - apps/ms8-mcp-server.yaml
+  - apps/api-gateway.yaml
+  - apps/frontend.yaml

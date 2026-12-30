@@ -21,17 +21,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * ADR-003 : validation JWT locale. Le mode « open » sert uniquement le démarrage local S5 ;
- * en production (profil prod), les rôles Keycloak sont convertis en autorités ROLE_* et
- * le claim « iss » est vérifié contre l'issuer configuré (KEYCLOAK_ISSUER_URI).
- */
 @Configuration
 public class SecurityConfig {
-
-	private static final String[] READ_ROLES = {
-			"DEVELOPER", "ADMIN", "EXPERT", "COMPANY", "SERVICE_MS3", "SERVICE_MS5"
-	};
 
 	@Bean
 	@ConditionalOnProperty(name = "ms5.security.enabled", havingValue = "false", matchIfMissing = true)
@@ -51,13 +42,10 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
 						.permitAll()
-						.requestMatchers(HttpMethod.GET, "/api/verifications/**", "/api/logs/**", "/api/similarity/**")
-						.hasAnyRole(READ_ROLES)
-						.requestMatchers(HttpMethod.POST, "/api/verifications", "/api/verifications/**",
-								"/api/similarity/analyze")
+						.requestMatchers(HttpMethod.GET, "/api/similarity/**")
+						.hasAnyRole("DEVELOPER", "ADMIN", "EXPERT", "COMPANY", "SERVICE_MS3", "SERVICE_MS5")
+						.requestMatchers(HttpMethod.POST, "/api/similarity/**")
 						.hasAnyRole("DEVELOPER", "ADMIN", "EXPERT", "SERVICE_MS3", "SERVICE_MS5")
-						.requestMatchers(HttpMethod.POST, "/api/ai/**")
-						.hasAnyRole("EXPERT", "ADMIN")
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
 				.build();
@@ -82,7 +70,6 @@ public class SecurityConfig {
 		return decoder;
 	}
 
-	/** Convertit realm_access.roles (Keycloak) en ROLE_<nom> (Spring). */
 	@SuppressWarnings("unchecked")
 	private Collection<GrantedAuthority> authorities(Jwt jwt) {
 		Object claim = jwt.getClaims().get("realm_access");

@@ -20,6 +20,7 @@ import tn.arene.ms1challenges.entities.Prize;
 import tn.arene.ms1challenges.exceptions.BadRequestException;
 import tn.arene.ms1challenges.exceptions.ConflictException;
 import tn.arene.ms1challenges.exceptions.ResourceNotFoundException;
+import tn.arene.ms1challenges.messaging.ChallengeEventProducer;
 import tn.arene.ms1challenges.repositories.ChallengeRepository;
 import tn.arene.ms1challenges.services.IChallengeService;
 
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
 public class ChallengeServiceImpl implements IChallengeService {
 
     private final ChallengeRepository challengeRepository;
+    private final ChallengeEventProducer eventProducer;
 
     @Override
     @Transactional
@@ -130,7 +132,7 @@ public class ChallengeServiceImpl implements IChallengeService {
         challenge.publish();
         Challenge published = challengeRepository.save(challenge);
         log.info("Défi publié : id={}, publishedAt={}", published.getId(), published.getPublishedAt());
-        // Note: Événement RabbitMQ 'challenge.published' déclenché ici
+        eventProducer.publishChallengePublished(published.getId());
         return ChallengeResponse.fromEntity(published);
     }
 
@@ -142,13 +144,39 @@ public class ChallengeServiceImpl implements IChallengeService {
         }
         Challenge challenge = challengeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Défi non trouvé avec l'id : " + id));
+        ChallengeStatus current = challenge.getStatus();
+        if (current == status) {
+            return ChallengeResponse.fromEntity(challenge);
+        }
+        if (!isAllowedTransition(current, status)) {
+            throw new ConflictException("Transition de statut invalide : " + current + " -> " + status);
+        }
+        boolean becamePublished = current == ChallengeStatus.DRAFT && status == ChallengeStatus.PUBLISHED;
         challenge.setStatus(status);
         if (status == ChallengeStatus.PUBLISHED && challenge.getPublishedAt() == null) {
             challenge.setPublishedAt(LocalDateTime.now());
         }
         Challenge saved = challengeRepository.save(challenge);
+        if (becamePublished) {
+            eventProducer.publishChallengePublished(saved.getId());
+        }
         log.info("Statut du défi mis à jour : id={}, status={}", saved.getId(), saved.getStatus());
         return ChallengeResponse.fromEntity(saved);
+    }
+
+    private boolean isAllowedTransition(ChallengeStatus from, ChallengeStatus to) {
+        return switch (from) {
+            case DRAFT -> to == ChallengeStatus.PUBLISHED || to == ChallengeStatus.CANCELLED;
+            case PUBLISHED -> to == ChallengeStatus.IN_PROGRESS
+                    || to == ChallengeStatus.JUDGING
+                    || to == ChallengeStatus.CLOSED
+                    || to == ChallengeStatus.CANCELLED;
+            case IN_PROGRESS -> to == ChallengeStatus.JUDGING
+                    || to == ChallengeStatus.CLOSED
+                    || to == ChallengeStatus.CANCELLED;
+            case JUDGING -> to == ChallengeStatus.CLOSED || to == ChallengeStatus.CANCELLED;
+            case CLOSED, CANCELLED -> false;
+        };
     }
 
     @Override

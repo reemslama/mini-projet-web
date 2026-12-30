@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms3-soumissions, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms3-soumissions}}
+  template:
+    metadata: {labels: {app: ms3-soumissions}}
+    spec:
+      containers:
+        - name: ms3
+          image: ameen636/arene-ms3-soumissions:1.0
+          ports: [{containerPort: 8083}]
+          env:
+            - {name: SERVER_PORT, value: "8083"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:mysql://ms3-db:3306/soumissions?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_PASSWORD}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms3-soumissions, namespace: arene}
+spec: {selector: {app: ms3-soumissions}, ports: [{port: 8083, targetPort: 8083}]}

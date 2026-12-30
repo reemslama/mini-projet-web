@@ -1,0 +1,57 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Dev: soumission + verification + frontend + mcp (+ required infra), no replicas.
+resources:
+  - ../../base
+
+patches:
+  # Drop services not in dev scope
+  - target: {kind: Deployment, name: ms1-challenges}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms1-challenges}
+  - target: {kind: Service, name: ms1-challenges}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms1-challenges}
+  - target: {kind: Deployment, name: ms2-participants}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms2-participants}
+  - target: {kind: Service, name: ms2-participants}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms2-participants}
+  - target: {kind: Deployment, name: ms4-evaluation}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms4-evaluation}
+  - target: {kind: Service, name: ms4-evaluation}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms4-evaluation}
+  - target: {kind: Deployment, name: ms6-reputation}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms6-reputation}
+  - target: {kind: Service, name: ms6-reputation}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms6-reputation}

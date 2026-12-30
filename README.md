@@ -16,15 +16,15 @@ un moteur de vérification exécute les tests ; les experts notent et désignent
 - **MS2 · Participants** (M2) — développeurs, équipes, candidatures. -> ## Naima Hadwej
 - **MS3 · Soumissions** (M3) — dépôt GitHub, soumission, verdict. -> ## Amine ichaoui
 - **MS4 · Évaluation** (M4) — jury, grilles, scores, classement, gagnants. -> ## Rim slama
-- **MS5 · Vérification** (équipe) — technologie avancée : bac à sable, anti-plagiat, IA d’appoint. 
+- **MS5 · Similarité** (équipe) — anti-plagiat par embeddings/pgvector (le volet bac à sable/vérification reste à réintégrer).
 - **MS6 · Réputation** (M5) — profils, badges, classements. -> ## Jihed ramedi
 
-Infrastructure partagée : API Gateway, Keycloak, Eureka, Docker / Compose, Frontend Angular 21.
+Infrastructure partagée : API Gateway, Keycloak, Eureka, Docker / Compose, Frontend React 19 + Bun. **MS8 · MCP Server** expose les outils Arène aux agents (route `/ms8/**`). MS7 (entreprise/modération) reste une spécification non implémentée.
 
 ## Stack
 
-Java 21 + Spring Boot, Spring Cloud Gateway, Eureka, Keycloak (OIDC / JWT), OpenFeign, RabbitMQ
-(Spring Cloud Stream), H2 / MySQL / PostgreSQL + pgvector, Docker / Compose, Angular 21 (Node 22).
+Java 21 + Spring Boot, Spring Cloud Gateway, Eureka, Keycloak (OIDC / JWT), OpenFeign, Spring AMQP / RabbitMQ,
+H2 / MySQL / PostgreSQL + pgvector, Docker / Compose, React 19 + Bun (TypeScript).
 
 ## Équipe
 
@@ -96,15 +96,15 @@ Actuator (MS6) :
 
 ## Documentation
 
-- `docs/Document-technique.md` — document technique.
+- `docs/Document-technique.md` — document technique (voir la note de statut d'implémentation en tête).
 - `docs/api-gateway.md` — routage, load balancing, Swagger et Postman via la Gateway.
 - `docs/openfeign-communication.md` — communication synchrone Eureka + OpenFeign (MS1 & MS2 Candidatures), règles métier, ErrorDecoder et Resilience4j.
-- `docs/Design/Arène — Design System & Angular 21 Frontend Documentation.md` — design system et cibles d'implémentation.
-- `docs/Design/arene-design-system-preview.html` — aperçu des tokens et composants.
-- `Frontend/arene/` — client Angular 21 (Zard UI, signals, Tailwind v4).
+- `Frontend/` — client React 19 + Bun + React Router 7 (design system Canva dans `Frontend/src/styles/arena.css`, `Frontend/src/app/ui.tsx`).
+- `Frontend/docs/design-spec/CONTRACT.md` — contrat de design de l'interface actuelle.
 - `docs/Presentation/` — présentation S4 (React + reveal.js).
 - `docs/Diagrams/` — diagrammes PlantUML (SVG).
-- `contracts/` — contrats OpenAPI par microservice.
+- `contracts/` — contrats OpenAPI par microservice (copie synchronisée dans `docs/contracts/`).
+- `docs/audit/` — audit de conformité aux exigences (2026-12-30).
 
 ## Déploiement Docker Compose (local)
 
@@ -152,7 +152,7 @@ curl -X POST http://localhost:18080/ms3/api/submissions \
 
 Swagger par MS via la Gateway : `http://localhost:18080/ms3/v3/api-docs`, `/ms4/v3/api-docs`, `/ms5/v3/api-docs`.
 
-Le frontend appelle uniquement `/api/...` : Nginx reverse-proxy vers `api-gateway:8080`, puis la Gateway
+Le frontend appelle uniquement des chemins same-origin `/msN/...` (proxy Bun) vers `api-gateway:8080`, puis la Gateway
 résout `lb://msN-...` via les deux pairs Eureka (2 instances par MS = round robin). MS3/MS4/MS5 communiquent
 aussi en asynchrone via `rabbitmq` et en synchrone via OpenFeign + Eureka.
 

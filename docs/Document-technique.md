@@ -19,6 +19,13 @@ cssclasses:
 
 # Document technique — Arène
 
+> [!warning] Note de statut d'implémentation (2026-12-30)
+> Ce document décrit la cible de conception S4/S5. L'implémentation actuelle diverge sur plusieurs points :
+> le frontend est **React 19 + Bun** (et non Angular 21) avec le design system Canva (`Frontend/docs/design-spec/CONTRACT.md`) ;
+> **MS7 (entreprise/modération) n'est pas implémenté** et reste une spécification (`docs/MS7-spec.md`) ;
+> **MS5** expose actuellement les 2 endpoints de similarité de `contracts/ms5-verification.openapi.yaml` (le volet vérification/bac à sable/verdict est à réintégrer) ;
+> **MS8 MCP Server** existe en plus des 7 services décrits. Les contrats de référence sont dans `contracts/` (copie identique dans `docs/contracts/`), et l'état détaillé des exigences est dans `docs/audit/`.
+
 > [!abstract] En bref
 > **Arène** est une plateforme de hackathons et de bounties : une entreprise publie un défi
 > (cahier des charges, tests d'acceptation, prime), des développeurs soumettent un dépôt GitHub,
@@ -654,7 +661,7 @@ du jeton et ne stocke que le profil métier de l'entreprise.
 | Données | H2 (dont MS7), MySQL, PostgreSQL + pgvector (recherche de similarité) |
 | Gouvernance des comptes | MS7 · Espace Entreprise & Modération (profil entreprise, litiges, rôles Keycloak) |
 | Vérification | Bac à sable Docker isolé, tests d'acceptation, similarité cosinus |
-| Frontend | Angular 21, Node 22 |
+| Frontend | React 19, React Router 7, Bun, design system Canva |
 | Livraison | Docker, Docker Compose, GitHub Projects, branches Git dédiées |
 
 ---

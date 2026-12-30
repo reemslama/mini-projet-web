@@ -35,4 +35,7 @@ export const submissionsApi = {
   saveVerdict(id: string, verdict: Verdict) {
     return http.put<Verdict>(`${base}/${encodeURIComponent(id)}/verdict`, verdict);
   },
+  closeForChallenge(challengeId: string) {
+    return http.post<string>(`${base}/challenge/${encodeURIComponent(challengeId)}/close`);
+  },
 };

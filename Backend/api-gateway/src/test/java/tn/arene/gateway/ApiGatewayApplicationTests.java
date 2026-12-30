@@ -45,7 +45,7 @@ class ApiGatewayApplicationTests {
         Map<String, Route> byId = routes.stream().collect(Collectors.toMap(Route::getId, route -> route));
         assertThat(byId).containsOnlyKeys(
                 "ms1-challenges", "participants", "ms3-soumissions",
-                "ms4-evaluation", "ms5-verification", "ms6-reputation");
+                "ms4-evaluation", "ms5-verification", "ms6-reputation", "ms8-mcp-server");
 
         assertThat(byId.get("ms1-challenges").getUri().toString()).isEqualTo("lb://ms1-challenges");
         assertThat(byId.get("participants").getUri().toString()).isEqualTo("lb://participants");

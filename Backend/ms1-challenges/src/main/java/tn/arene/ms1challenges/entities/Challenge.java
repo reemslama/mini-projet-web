@@ -18,7 +18,6 @@ import java.util.UUID;
 public class Challenge {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, length = 140)
@@ -60,6 +59,16 @@ public class Challenge {
     @CollectionTable(name = "challenge_prizes", joinColumns = @JoinColumn(name = "challenge_id"))
     @Builder.Default
     private List<Prize> prizes = new ArrayList<>();
+
+    @PrePersist
+    void ensureDefaults() {
+        if (this.id == null) {
+            this.id = UUID.randomUUID();
+        }
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
 
     public boolean isOpen() {
         return (status == ChallengeStatus.PUBLISHED || status == ChallengeStatus.IN_PROGRESS)

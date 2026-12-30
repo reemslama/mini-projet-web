@@ -83,6 +83,13 @@ public class EvaluationService {
                     "Réponse MS3 incomplète ou invalide");
         }
 
+        // Seules les soumissions dont le verdict déterministe est PASS peuvent être notées.
+        if (!"PASSED".equalsIgnoreCase(submission.status())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Seule une soumission au verdict PASS peut être évaluée");
+        }
+
         // 3. Vérifier l'expert
         if (evaluation.getExpert() == null
                 || evaluation.getExpert().getId() == null) {

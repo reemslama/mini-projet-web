@@ -7,7 +7,6 @@ import { Badge } from "../../app/ui";
 import { Button } from "../../app/ui";
 import { Link } from "../../app/ui";
 import { Code } from "../../app/ui";
-import { CodeBlock } from "../../app/ui";
 import { MetadataList, MetadataListItem } from "../../app/ui";
 import { Icon } from "../../app/ui";
 import { useToast } from "../../app/ui";
@@ -38,9 +37,6 @@ type DetailData = {
   verdictError: string | null;
   similarity: SimilarityReport | null;
   similarityError: string | null;
-  verificationId: string | null;
-  logs: string | null;
-  logsError: string | null;
 };
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -56,18 +52,6 @@ function isNotFound(err: unknown): boolean {
     "status" in err &&
     (err as { status?: unknown }).status === 404
   );
-}
-
-/**
- * MS5 records the verification logs URL on the verdict as
- * `/ms5/api/verifications/{verificationId}/logs`, so the verification id can
- * be recovered from that real field when it is present.
- */
-function verificationIdFromLogsUrl(logsUrl?: string | null): string | null {
-  if (!logsUrl) return null;
-  const match = /\/verifications\/([^/?#]+)\/logs(?:[?#].*)?$/.exec(logsUrl);
-  const raw = match?.[1];
-  return raw ? decodeURIComponent(raw) : null;
 }
 
 async function loadSubmissionDetail(id: string): Promise<DetailData> {
@@ -97,18 +81,6 @@ async function loadSubmissionDetail(id: string): Promise<DetailData> {
     similarityError = errorMessage(similarityResult.reason, "Similarity analysis unavailable.");
   }
 
-  const verificationId = verificationIdFromLogsUrl(verdict?.logsUrl);
-  let logs: string | null = null;
-  let logsError: string | null = null;
-  if (verificationId) {
-    try {
-      const text = await verificationApi.logs(verificationId);
-      logs = text && text.length > 0 ? text : null;
-    } catch (err) {
-      logsError = errorMessage(err, "Verification logs unavailable.");
-    }
-  }
-
   return {
     submission,
     verdict,
@@ -116,9 +88,6 @@ async function loadSubmissionDetail(id: string): Promise<DetailData> {
     verdictError,
     similarity,
     similarityError,
-    verificationId,
-    logs,
-    logsError,
   };
 }
 
@@ -394,36 +363,25 @@ export function SubmissionDetailPage() {
                   <VStack gap={4}>
                     <SectionHeading
                       title="Verification logs"
-                      description="Sandbox output from the automated verification run."
+                      description="External verification log link recorded on the verdict."
                       level={2}
                     />
-                    {data.logsError ? (
-                      <ErrorNotice message={data.logsError} onRetry={state.reload} />
-                    ) : data.logs ? (
-                      <CodeBlock
-                        code={data.logs}
-                        language="plaintext"
-                        title="Verification logs"
-                        hasCopyButton
-                        width="100%"
-                        maxHeight={480}
+                    {data.verdict?.logsUrl ? (
+                      <Banner
+                        status="info"
+                        title="Verification logs available"
+                        description="The verification verdict includes an external log reference."
+                        endContent={
+                          <Link href={data.verdict.logsUrl} isExternalLink>
+                            Open logs
+                          </Link>
+                        }
                       />
                     ) : (
                       <Banner
                         status="info"
                         title="Logs not available yet"
-                        description={
-                          data.verificationId
-                            ? "No logs were returned for this verification run."
-                            : "Logs appear after verification completes. Refresh status to check again."
-                        }
-                        endContent={
-                          data.verdict?.logsUrl ? (
-                            <Link href={data.verdict.logsUrl} isExternalLink>
-                              Open logs
-                            </Link>
-                          ) : undefined
-                        }
+                        description="Logs appear after a verification verdict is recorded. Refresh status to check again."
                       />
                     )}
                   </VStack>

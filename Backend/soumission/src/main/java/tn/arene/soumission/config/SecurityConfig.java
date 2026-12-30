@@ -63,7 +63,7 @@ public class SecurityConfig {
 
 						// Verdict (interne MS5 via compte de service / admin / expert)
 						.requestMatchers(HttpMethod.PUT, "/api/submissions/*/verdict")
-						.hasAnyRole("ADMIN", "EXPERT", "SERVICE_MS3")
+						.hasAnyRole("ADMIN", "EXPERT", "SERVICE_MS3", "SERVICE_MS5")
 
 						// Actuator restant
 						.requestMatchers("/actuator/**").hasRole("ADMIN")

@@ -128,6 +128,8 @@ public class LeaderboardService {
         ChallengeDTO challenge = getChallenge(challengeId);
 
         if (!"PUBLISHED".equals(challenge.status())
+                && !"IN_PROGRESS".equals(challenge.status())
+                && !"JUDGING".equals(challenge.status())
                 && !"CLOSED".equals(challenge.status())) {
 
             throw new ResponseStatusException(

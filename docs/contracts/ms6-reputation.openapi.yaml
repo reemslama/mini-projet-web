@@ -66,16 +66,21 @@ components:
     ReputationProfile:
       type: object
       properties:
+        id: { type: integer, format: int64, description: "Identifiant technique du profil de réputation" }
         developerId: { type: string, format: uuid }
+        displayName: { type: string }
         score: { type: integer, description: "Score global agrégé" }
         challengesWon: { type: integer }
         submissionsPassed: { type: integer }
         skills: { type: array, items: { type: string } }
+        badges:
+          type: array
+          items: { $ref: '#/components/schemas/Badge' }
         updatedAt: { type: string, format: date-time }
     Badge:
       type: object
       properties:
-        id: { type: string }
+        id: { type: integer, format: int64 }
         code: { type: string }
         label: { type: string }
         awardedAt: { type: string, format: date-time }

@@ -20,7 +20,6 @@ import java.util.UUID;
 public class Utilisateur {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @NotBlank
@@ -70,7 +69,12 @@ public class Utilisateur {
 
     @PrePersist
     void onCreate() {
-        this.dateInscription = LocalDateTime.now();
+        if (this.id == null) {
+            this.id = UUID.randomUUID();
+        }
+        if (this.dateInscription == null) {
+            this.dateInscription = LocalDateTime.now();
+        }
     }
 
     public Utilisateur() {

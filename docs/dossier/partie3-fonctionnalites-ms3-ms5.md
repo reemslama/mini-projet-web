@@ -15,6 +15,9 @@ aliases:
 
 # Livrable 3 — Fonctionnalités métier (MS3 Soumissions + MS5 Vérification)
 
+> [!warning] Mise à jour 2026-12-30
+> La version courante de MS5 dans l'arbre de travail a été réduite aux endpoints de similarité (voir `contracts/ms5-verification.openapi.yaml`). Les sections décrivant `POST/GET /api/verifications`, l'outbox, le worker et les 44 tests ne correspondent plus au code courant ; elles conservent la cible historique du livrable.
+
 > [!abstract] Périmètre
 > MS3 : 2 features synchro avec 1 MS, 1 feature synchro avec ≥ 2 MS, 3 features asynchrones.
 > MS5 (service partagé du groupe) : 2 sync + 2 async sur une **technologie différente**,

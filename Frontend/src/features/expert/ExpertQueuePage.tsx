@@ -221,17 +221,24 @@ export function ExpertQueuePage() {
       evaluationApi.listExperts(),
     ]);
 
-    const myExpert = experts.find((expert) => expert.keycloakId === user?.id) ?? null;
+    const myExpert =
+      experts.find(
+        (expert) =>
+          expert.keycloakId === user?.id || expert.keycloakId === user?.username,
+      ) ?? null;
     const isMine = (evaluation: Evaluation) =>
       Boolean(user?.id) &&
       (evaluation.expert?.keycloakId === user?.id ||
+        evaluation.expert?.keycloakId === user?.username ||
         (myExpert?.id !== undefined && evaluation.expert?.id === myExpert.id));
 
     const entries: { submission: Submission; challenge: Challenge }[] = [];
     submissionLists.forEach((submissions, index) => {
       const challenge = reviewable[index];
       if (!challenge) return;
-      submissions.forEach((submission) => entries.push({ submission, challenge }));
+      submissions
+        .filter((submission) => submission.status === "PASSED")
+        .forEach((submission) => entries.push({ submission, challenge }));
     });
 
     const rows = await Promise.all(
