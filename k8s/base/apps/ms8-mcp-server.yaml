@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms8-mcp-server, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms8-mcp-server}}
+  template:
+    metadata: {labels: {app: ms8-mcp-server}}
+    spec:
+      containers:
+        - name: ms8
+          image: ameen636/arene-ms8-mcp-server:1.0
+          ports: [{containerPort: 8089}]
+          env:
+            - {name: SERVER_PORT, value: "8089"}
+            - {name: SPRING_PROFILES_ACTIVE, value: "prod"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms8-mcp-server, namespace: arene}
+spec: {selector: {app: ms8-mcp-server}, ports: [{port: 8089, targetPort: 8089}]}

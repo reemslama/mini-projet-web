@@ -38,7 +38,10 @@ public class KeycloakAdminService {
 
     public String createUser(String email, String firstName, String lastName, String password, String realmRole) {
         String token = adminToken();
-        String userId = findUserIdByEmail(token, email).orElseGet(() -> createUserRecord(token, email, firstName, lastName));
+        if (findUserIdByEmail(token, email).isPresent()) {
+            throw new IllegalStateException("Un compte d'authentification existe déjà pour cet e-mail.");
+        }
+        String userId = createUserRecord(token, email, firstName, lastName);
         setPassword(token, userId, password);
         assignRealmRole(token, userId, realmRole);
         return userId;

@@ -1,47 +1,25 @@
 import { test, expect } from './base';
 import { GATEWAY, authHeaders, uniq } from './helpers';
 
-test.describe('API E2E - MS5 Verification', () => {
-  test('API-MS5-001/002/003/004/005/006/007 verification endpoints', async ({ request }) => {
+test.describe('API E2E - MS5 Similarity', () => {
+  test('API-MS5-001/002 similarity analyze/get endpoints', async ({ request }) => {
     const headers = await authHeaders(request);
+    const randomSubmission = '00000000-0000-0000-0000-000000000001';
+    const randomChallenge = '00000000-0000-0000-0000-000000000002';
 
-    // create verification (async). Use a random submission id; service may accept or validate.
-    const create = await request.post(`${GATEWAY}/ms5/api/verifications`, {
-      headers,
-      data: { submissionId: '00000000-0000-0000-0000-000000000001', challengeId: '00000000-0000-0000-0000-000000000002', repoUrl: 'https://github.com/example/repo', commitSha: 'main', testCommand: 'echo ok' },
-    });
-    // 202 accepted, or 400/404 if validation requires existing submission
-    expect([200,202,400,404,500]).toContain(create.status());
-    if (create.status() === 202 || create.status() === 200) {
-      const body = await create.json();
-      if (body.id) {
-        const get = await request.get(`${GATEWAY}/ms5/api/verifications/${body.id}`);
-        expect([200,404]).toContain(get.status());
-        const logs = await request.get(`${GATEWAY}/ms5/api/verifications/${body.id}/logs`);
-        expect([200,404]).toContain(logs.status());
-      }
-    }
-
-    const notFound = await request.get(`${GATEWAY}/ms5/api/verifications/00000000-0000-0000-0000-000000000099`, { headers });
-    expect([401,403,404,400,500]).toContain(notFound.status());
-
-    // similarity analyze
+    // Similarity analysis requires a real submission/repo; unknown id -> 400/404.
     const analyze = await request.post(`${GATEWAY}/ms5/api/similarity/analyze`, {
       headers,
-      data: { submissionId: '00000000-0000-0000-0000-000000000001', challengeId: '00000000-0000-0000-0000-000000000002' },
+      data: { submissionId: randomSubmission, challengeId: randomChallenge },
     });
-    expect([200,400,404,500]).toContain(analyze.status());
+    expect([200, 400, 404, 500]).toContain(analyze.status());
 
-    const simGet = await request.get(`${GATEWAY}/ms5/api/similarity/00000000-0000-0000-0000-000000000001`, { headers });
-    expect([200,401,403,404,500]).toContain(simGet.status());
+    const simGet = await request.get(`${GATEWAY}/ms5/api/similarity/${randomSubmission}`, { headers });
+    expect([200, 401, 403, 404, 500]).toContain(simGet.status());
 
-    // AI summarize (external dependency; 503 acceptable)
-    const ai = await request.post(`${GATEWAY}/ms5/api/ai/summarize/00000000-0000-0000-0000-000000000001`, { headers });
-    expect([200,400,404,500,503]).toContain(ai.status());
-
-    // invalid payload
-    const bad = await request.post(`${GATEWAY}/ms5/api/verifications`, { headers, data: {} });
-    expect([400,422,500]).toContain(bad.status());
+    // Removed/legacy verification route must not succeed.
+    const legacy = await request.get(`${GATEWAY}/ms5/api/verifications/${randomSubmission}`, { headers });
+    expect([401, 403, 404, 405]).toContain(legacy.status());
   });
 });
 

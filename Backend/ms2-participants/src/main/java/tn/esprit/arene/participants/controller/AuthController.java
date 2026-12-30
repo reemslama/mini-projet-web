@@ -35,39 +35,48 @@ public class AuthController {
             requestedRole = "DEVELOPER";
         }
 
+        String email = request.getEmail().trim();
+        String pseudo = request.getPseudo().trim();
+        boolean emailTaken = utilisateurService.lister().stream()
+                .anyMatch(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(email));
+        boolean pseudoTaken = utilisateurService.lister().stream()
+                .anyMatch(u -> u.getPseudo() != null && u.getPseudo().equalsIgnoreCase(pseudo));
+        if (emailTaken || pseudoTaken) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", emailTaken ? "Un compte utilise déjà cet e-mail." : "Ce pseudo est déjà pris."));
+        }
+
         try {
             keycloakAdminService.createUser(
-                    request.getEmail().trim(),
+                    email,
                     request.getPrenom().trim(),
                     request.getNom().trim(),
                     request.getPassword(),
                     requestedRole.toLowerCase()
             );
+        } catch (IllegalStateException duplicate) {
+            String message = duplicate.getMessage() == null ? "Compte déjà existant." : duplicate.getMessage();
+            HttpStatus status = message.toLowerCase().contains("existe") || message.toLowerCase().contains("déjà")
+                    ? HttpStatus.CONFLICT : HttpStatus.BAD_GATEWAY;
+            return ResponseEntity.status(status).body(Map.of("message", message));
         } catch (Exception e) {
             String message = e.getMessage() == null ? "Échec de création du compte Keycloak." : e.getMessage();
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("message", "Impossible de créer le compte d'authentification. " + message));
         }
 
-        Utilisateur existing = utilisateurService.lister().stream()
-                .filter(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(request.getEmail().trim()))
-                .findFirst()
-                .orElse(null);
-
+        Utilisateur u = new Utilisateur();
+        u.setPrenom(request.getPrenom().trim());
+        u.setNom(request.getNom().trim());
+        u.setEmail(email);
+        u.setPseudo(pseudo);
+        u.setNiveau(Niveau.JUNIOR);
         Utilisateur saved;
-        if (existing != null) {
-            existing.setPrenom(request.getPrenom().trim());
-            existing.setNom(request.getNom().trim());
-            existing.setPseudo(request.getPseudo().trim());
-            saved = utilisateurService.modifier(existing.getId(), existing);
-        } else {
-            Utilisateur u = new Utilisateur();
-            u.setPrenom(request.getPrenom().trim());
-            u.setNom(request.getNom().trim());
-            u.setEmail(request.getEmail().trim());
-            u.setPseudo(request.getPseudo().trim());
-            u.setNiveau(Niveau.JUNIOR);
+        try {
             saved = utilisateurService.creer(u);
+        } catch (Exception e) {
+            String message = e.getMessage() == null ? "Échec de création du profil participant." : e.getMessage();
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", message));
         }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);

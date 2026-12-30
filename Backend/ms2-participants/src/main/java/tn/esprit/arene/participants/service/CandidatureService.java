@@ -15,6 +15,7 @@ import tn.esprit.arene.participants.entity.Utilisateur;
 import tn.esprit.arene.participants.exception.BadRequestException;
 import tn.esprit.arene.participants.exception.BusinessException;
 import tn.esprit.arene.participants.exception.ResourceNotFoundException;
+import tn.esprit.arene.participants.messaging.ParticipantEventProducer;
 import tn.esprit.arene.participants.repository.CandidatureRepository;
 import tn.esprit.arene.participants.repository.EquipeRepository;
 import tn.esprit.arene.participants.repository.UtilisateurRepository;
@@ -38,17 +39,20 @@ public class CandidatureService {
     private final EquipeRepository equipeRepository;
     private final ChallengeClient challengeClient;
     private final ChallengeEnrichmentService challengeEnrichmentService;
+    private final ParticipantEventProducer eventProducer;
 
     public CandidatureService(CandidatureRepository candidatureRepository,
                               UtilisateurRepository utilisateurRepository,
                               EquipeRepository equipeRepository,
                               ChallengeClient challengeClient,
-                              ChallengeEnrichmentService challengeEnrichmentService) {
+                              ChallengeEnrichmentService challengeEnrichmentService,
+                              ParticipantEventProducer eventProducer) {
         this.candidatureRepository = candidatureRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.equipeRepository = equipeRepository;
         this.challengeClient = challengeClient;
         this.challengeEnrichmentService = challengeEnrichmentService;
+        this.eventProducer = eventProducer;
     }
 
     @Transactional(readOnly = true)
@@ -117,7 +121,9 @@ public class CandidatureService {
                 ? request.applicationDate().atStartOfDay()
                 : LocalDateTime.now());
 
-        return CandidatureResponse.from(candidatureRepository.save(candidature));
+        Candidature saved = candidatureRepository.save(candidature);
+        eventProducer.publishApplicationRegistered(saved);
+        return CandidatureResponse.from(saved);
     }
 
     public CandidatureResponse modifier(UUID id, CandidatureUpdateRequest request) {

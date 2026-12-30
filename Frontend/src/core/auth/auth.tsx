@@ -67,6 +67,12 @@ function extractRoles(tokenParsed: unknown): AppRole[] {
   const mapped = list
     .map((r) => (typeof r === "string" ? ROLE_MAP[r.toLowerCase()] : undefined))
     .filter((r): r is AppRole => Boolean(r));
+  // ADMIN inherits every workspace role (documented security matrix).
+  if (mapped.includes("ADMIN")) {
+    for (const r of ["DEVELOPER", "COMPANY", "EXPERT"] as AppRole[]) {
+      if (!mapped.includes(r)) mapped.push(r);
+    }
+  }
   // TESTER is a dev-only role for internal testing; it can see every screen. Do not ship.
   if (mapped.includes("TESTER")) {
     for (const r of ["DEVELOPER", "COMPANY", "EXPERT", "ADMIN"] as AppRole[]) {
@@ -237,7 +243,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        await kc.init(initOptions);
+        const initPromise = kc.init(initOptions);
+        // Never let an iframe / check-sso hang block the whole app.
+        const timeout = new Promise<void>((resolve) => {
+          globalThis.setTimeout(resolve, 3_000);
+        });
+        await Promise.race([initPromise.catch(() => undefined), timeout]);
       } catch {
         // Keycloak unreachable: stay anonymous, public routes still work.
       }
@@ -291,7 +302,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         idToken: tokens["id_token"],
       };
       try {
-        await kc.init(initOptions);
+        const initPromise = kc.init(initOptions);
+        const timeout = new Promise<void>((resolve) => {
+          globalThis.setTimeout(resolve, 5_000);
+        });
+        await Promise.race([initPromise, timeout]);
       } catch {
         throw new AuthError("Session refusée par Keycloak. Réessayez.");
       }

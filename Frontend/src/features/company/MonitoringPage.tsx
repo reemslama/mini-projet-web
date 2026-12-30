@@ -6,6 +6,9 @@ import { EmptyState } from "../../app/ui";
 import { Link } from "../../app/ui";
 import { Layout, LayoutContent } from "../../app/ui";
 import { Selector } from "../../app/ui";
+import { Grid } from "../../app/ui";
+import { NumberInput } from "../../app/ui";
+import { TextInput } from "../../app/ui";
 import { HStack, StackItem, VStack } from "../../app/ui";
 import { Tab, TabList } from "../../app/ui";
 import type { TableColumn } from "../../app/ui";
@@ -221,6 +224,129 @@ function evaluationColumns(submissions: Submission[]): TableColumn<Evaluation>[]
       renderCell: (evaluation) => formatDateTime(evaluation.evaluatedAt),
     },
   ];
+}
+
+function CreateRubricForm({
+  challengeId,
+  onCreated,
+}: {
+  challengeId: string;
+  onCreated: () => void;
+}) {
+  const showToast = useToast();
+  const { isPending, error, run, clearError } = useAction();
+  const [name, setName] = useState("Grille d'évaluation");
+  const [criteria, setCriteria] = useState([
+    { label: "Qualité technique", weight: 60, maxScore: 100 },
+    { label: "Documentation", weight: 40, maxScore: 100 },
+  ]);
+
+  const totalWeight = criteria.reduce((sum, item) => sum + (item.weight || 0), 0);
+  const valid =
+    name.trim().length > 0 &&
+    criteria.length > 0 &&
+    criteria.every((item) => item.label.trim() && item.weight > 0 && item.maxScore > 0) &&
+    Math.abs(totalWeight - 100) < 0.0001;
+
+  const updateCriterion = (index: number, patch: Partial<(typeof criteria)[number]>) => {
+    setCriteria((previous) =>
+      previous.map((item, position) =>
+        position === index ? { ...item, ...patch } : item,
+      ),
+    );
+  };
+
+  const handleCreate = async () => {
+    clearError();
+    if (!valid) return;
+    const ok = await run(() =>
+      evaluationApi.createRubric({
+        challengeId,
+        name: name.trim(),
+        criteria: criteria.map((item) => ({
+          label: item.label.trim(),
+          weight: item.weight,
+          maxScore: item.maxScore,
+        })),
+      }),
+    );
+    if (ok) {
+      showToast({ body: "Rubric created.", uniqueID: `rubric-${challengeId}` });
+      onCreated();
+    }
+  };
+
+  return (
+    <VStack gap={4}>
+      <Banner
+        status="info"
+        title="No rubric for this challenge yet"
+        description="Create the weighted rubric (criteria weights must sum to 100) before experts can score submissions."
+      />
+      {error ? <Banner status="error" title="Could not create rubric" description={error} /> : null}
+      <TextInput label="Rubric name" value={name} onChange={setName} isRequired />
+      {criteria.map((criterion, index) => (
+        <Grid key={index} columns={{ minWidth: 180, repeat: "fit" }} gap={3}>
+          <TextInput
+            label={`Criterion ${index + 1} label`}
+            value={criterion.label}
+            onChange={(value) => updateCriterion(index, { label: value })}
+            isRequired
+          />
+          <NumberInput
+            label="Weight (%)"
+            value={criterion.weight}
+            onChange={(value) => updateCriterion(index, { weight: value ?? 0 })}
+            min={0}
+            step={5}
+            isRequired
+          />
+          <NumberInput
+            label="Max score"
+            value={criterion.maxScore}
+            onChange={(value) => updateCriterion(index, { maxScore: value ?? 0 })}
+            min={1}
+            isRequired
+          />
+          {criteria.length > 1 ? (
+            <Button
+              label="Remove"
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setCriteria((previous) => previous.filter((_, position) => position !== index))
+              }
+            />
+          ) : null}
+        </Grid>
+      ))}
+      <HStack gap={3} vAlign="center" wrap="wrap">
+        <Button
+          label="Add criterion"
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            setCriteria((previous) => [
+              ...previous,
+              { label: "", weight: 0, maxScore: 100 },
+            ])
+          }
+        />
+        <Text type="supporting" color={Math.abs(totalWeight - 100) < 0.0001 ? "secondary" : "primary"}>
+          Total weight: {totalWeight}% (must equal 100%)
+        </Text>
+      </HStack>
+      <HStack>
+        <Button
+          label="Create rubric"
+          variant="primary"
+          isLoading={isPending}
+          isDisabled={!valid}
+          onClick={() => void handleCreate()}
+        />
+      </HStack>
+    </VStack>
+  );
 }
 
 export function MonitoringPage() {
@@ -696,14 +822,21 @@ export function MonitoringPage() {
                           title="Rubrics"
                           description={`Weighted scoring criteria defined for this challenge (${data.rubrics.length}).`}
                         />
-                        <DataTable
-                          data={data.rubrics}
-                          columns={rubricColumns}
-                          idKey={(rubric) =>
-                            rubric.id ?? rubric.name ?? "rubric"
-                          }
-                          emptyTitle="No rubrics for this challenge yet"
-                        />
+                        {data.rubrics.length === 0 ? (
+                          <CreateRubricForm
+                            challengeId={selectedChallengeId}
+                            onCreated={state.reload}
+                          />
+                        ) : (
+                          <DataTable
+                            data={data.rubrics}
+                            columns={rubricColumns}
+                            idKey={(rubric) =>
+                              rubric.id ?? rubric.name ?? "rubric"
+                            }
+                            emptyTitle="No rubrics for this challenge yet"
+                          />
+                        )}
                       </VStack>
 
                       <VStack gap={4}>

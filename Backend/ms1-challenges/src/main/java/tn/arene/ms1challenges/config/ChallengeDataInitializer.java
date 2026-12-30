@@ -3,6 +3,7 @@ package tn.arene.ms1challenges.config;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import tn.arene.ms1challenges.entities.Challenge;
 import tn.arene.ms1challenges.entities.ChallengeStatus;
@@ -16,6 +17,7 @@ import java.util.UUID;
  * Initialise quelques défis de démonstration au démarrage si la base H2 est vide.
  */
 @Component
+@Order(1)
 @RequiredArgsConstructor
 @Slf4j
 public class ChallengeDataInitializer implements CommandLineRunner {

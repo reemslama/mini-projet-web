@@ -23,6 +23,7 @@ import {
   type Candidature,
 } from "../../api-clients/ms2-participants";
 import { evaluationApi, type Evaluation } from "../../api-clients/ms4-evaluation";
+import { submissionsApi } from "../../api-clients/ms3-submissions";
 import {
   ConfirmAction,
   DataTable,
@@ -82,6 +83,7 @@ function applicationTypeLabel(application: Candidature): string {
 export function CompanyDashboardPage() {
   const showToast = useToast();
   const action = useAction();
+  const statusAction = useAction();
   const [pendingDecision, setPendingDecision] = useState<{
     application: Candidature;
     statut: DecisionStatus;
@@ -146,6 +148,23 @@ export function CompanyDashboardPage() {
     state.reload();
   };
 
+  const handleStatusChange = async (challenge: Challenge, status: "JUDGING" | "CLOSED") => {
+    if (!challenge.id) return;
+    statusAction.clearError();
+    const ok = await statusAction.run(async () => {
+      await challengesApi.setStatus(challenge.id as string, status);
+      if (status === "CLOSED") {
+        await submissionsApi.closeForChallenge(challenge.id as string).catch(() => undefined);
+      }
+    });
+    if (!ok) return;
+    showToast({
+      body: status === "CLOSED" ? "Challenge closed." : "Challenge moved to judging.",
+      uniqueID: "company-challenge-status",
+    });
+    state.reload();
+  };
+
   const isConfirmOpen = pendingDecision !== null;
   const pendingApplicant =
     pendingDecision?.application.deposantNomComplet ??
@@ -183,6 +202,15 @@ export function CompanyDashboardPage() {
                 description={action.error}
                 isDismissable
                 onDismiss={action.clearError}
+              />
+            ) : null}
+            {statusAction.error ? (
+              <Banner
+                status="error"
+                title="Challenge status update failed"
+                description={statusAction.error}
+                isDismissable
+                onDismiss={statusAction.clearError}
               />
             ) : null}
 
@@ -260,6 +288,31 @@ export function CompanyDashboardPage() {
                           >
                             Monitor
                           </Link>
+                          {challenge.status === "PUBLISHED" ||
+                          challenge.status === "IN_PROGRESS" ? (
+                            <Button
+                              label="Move to judging"
+                              variant="secondary"
+                              size="sm"
+                              isDisabled={statusAction.isPending}
+                              onClick={() =>
+                                void handleStatusChange(challenge, "JUDGING")
+                              }
+                            />
+                          ) : null}
+                          {challenge.status === "PUBLISHED" ||
+                          challenge.status === "IN_PROGRESS" ||
+                          challenge.status === "JUDGING" ? (
+                            <Button
+                              label="Close challenge"
+                              variant="secondary"
+                              size="sm"
+                              isDisabled={statusAction.isPending}
+                              onClick={() =>
+                                void handleStatusChange(challenge, "CLOSED")
+                              }
+                            />
+                          ) : null}
                         </HStack>
                       ) : (
                         <Text type="supporting" color="secondary">

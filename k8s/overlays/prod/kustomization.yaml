@@ -1,0 +1,82 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Prod: full stack (infra + services + db) with replicas.
+# Note: DB "replicas" here are demo-level (Deployment replicas). Real HA needs StatefulSet + replication.
+resources:
+  - ../../base
+
+patches:
+  # Stateless apps / gateway / frontend: 2 replicas
+  - target: {kind: Deployment, name: ms1-challenges}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms2-participants}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms3-soumissions}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms4-evaluation}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms5-verification}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms6-reputation}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms8-mcp-server}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: api-gateway}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: frontend}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  # Infra: replicas (eureka stays as 2 separate instances eureka1+eureka2)
+  - target: {kind: Deployment, name: rabbitmq}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: keycloak}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  # DBs: replicas as requested (demo-level; not true DB replication)
+  - target: {kind: Deployment, name: ms3-db}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms5-db}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: keycloak-db}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2

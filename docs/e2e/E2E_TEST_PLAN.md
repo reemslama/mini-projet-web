@@ -2,6 +2,9 @@
 
 Status: **analysis complete / implementation pending at time of writing this plan**. This document is the required pre-implementation plan.
 
+> [!note] Note de mise à jour (2026-12-30)
+> Le contrat MS5 courant est limité aux endpoints de similarité ; les cas L1/L2/L3/L6/AI historiques ne s'appliquent plus tels quels. Les tests E2E ont été réalignés (voir `e2e/tests/api-ms5-ms6.spec.ts`) et les règles PASS/évaluation, JWT, clôture de défi et events ont été renforcées.
+
 ## 1. Scope and test approach
 
 - **System under test (SUT):** Arène full stack running via `docker-compose.yml` (frontend React+Bun, API gateway, Eureka, Keycloak, MS1 Challenges, MS2 Participants, MS3 Soumissions, MS4 Evaluation, MS5 Verification, MS6 Reputation, RabbitMQ, MySQL/Postgres DBs).

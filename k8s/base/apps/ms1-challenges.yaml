@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms1-challenges, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms1-challenges}}
+  template:
+    metadata: {labels: {app: ms1-challenges}}
+    spec:
+      containers:
+        - name: ms1
+          image: ameen636/arene-ms1-challenges:1.0
+          ports: [{containerPort: 8081}]
+          env:
+            - {name: SERVER_PORT, value: "8081"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms1-challenges, namespace: arene}
+spec: {selector: {app: ms1-challenges}, ports: [{port: 8081, targetPort: 8081}]}
