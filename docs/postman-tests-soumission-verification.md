@@ -21,7 +21,7 @@ status: done
 
 > [!warning] Ne pas mettre `8080` en dur
 > Jenkins occupe souvent le port 8080 et renvoie alors `403 No valid crumb was included in the request`.
-> `scripts/start-all.sh` bascule automatiquement la Gateway sur `8088`, `8888` ou `18080` si 8080 est pris.
+> `scripts/compose.sh start test` bascule automatiquement la Gateway sur `8088`, `8888` ou `18080` si 8080 est pris.
 > Le bloc ci-dessous détecte le port réellement ouvert : laissez-le faire.
 
 ```bash
@@ -32,7 +32,7 @@ for port in 8080 8088 8888 18080; do
     break
   fi
 done
-echo "Gateway utilisée : ${GATEWAY_URL:-AUCUNE (lancer scripts/start-all.sh)}"
+echo "Gateway utilisée : ${GATEWAY_URL:-AUCUNE (lancer scripts/compose.sh start test)}"
 
 export CHALLENGE_ID=11111111-1111-1111-1111-111111111111
 export APPLICANT_ID=22222222-2222-2222-2222-222222222222
@@ -52,14 +52,14 @@ export VERIFICATION_ID=""
 > - Après le **POST MS5**, copiez la valeur de `id` dans `export VERIFICATION_ID="..."`.
 
 > [!warning] Instances en double : état non partagé
-> `scripts/start-all.sh` lance aussi les instances de repli MS3 (`8093`) et MS5 (`8095`). Chaque instance utilise une base H2 **en mémoire distincte** : une ressource créée sur l'une est introuvable sur l'autre (le Gateway répartit les appels). Pour une séquence complète, ne gardez qu'une instance par service :
+> `scripts/compose.sh start test` lance aussi les instances de repli MS3 (`8093`) et MS5 (`8095`). Chaque instance utilise une base H2 **en mémoire distincte** : une ressource créée sur l'une est introuvable sur l'autre (le Gateway répartit les appels). Pour une séquence complète, ne gardez qu'une instance par service :
 >
 > ```bash
 > kill $(cat scripts/run/ms3-soumission-2.pid) $(cat scripts/run/ms5-verification-2.pid)
 > sleep 40   # laisser le cache de découverte du Gateway oublier les instances arrêtées
 > ```
 >
-> Relancez ensuite les instances avec `GATEWAY_PORT=8088 scripts/start-all.sh` si vous en avez besoin pour une autre démonstration.
+> Relancez ensuite les instances avec `GATEWAY_PORT=8088 scripts/compose.sh start test` si vous en avez besoin pour une autre démonstration.
 
 ---
 

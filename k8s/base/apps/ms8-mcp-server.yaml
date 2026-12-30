@@ -8,19 +8,36 @@ spec:
     metadata: {labels: {app: ms8-mcp-server}}
     spec:
       containers:
-        - name: ms8
-          image: ameen636/arene-ms8-mcp-server:1.0
+        - name: ms8-mcp-server
+          image: arene-ms8-mcp-server:1.0
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8089}]
           env:
-            - {name: SERVER_PORT, value: "8089"}
             - {name: SPRING_PROFILES_ACTIVE, value: "prod"}
+            - {name: SERVER_PORT, value: "8089"}
             - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: SPRING_RABBITMQ_PORT, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_PORT}}}
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_USER}}
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_PASS}}
             - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
             - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
-            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
-          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+            - {name: MS8_SECURITY_ENABLED, value: "true"}
+            - {name: MS8_TOOLS_LAUNCH_VERIFICATION_ENABLED, value: "false"}
+            - {name: MS8_PUBLIC_BASE_URL, valueFrom: {configMapKeyRef: {name: arene-config, key: MS8_PUBLIC_BASE_URL}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms48m -Xmx192m"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8089}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 18
+          resources: {requests: {memory: "192Mi", cpu: "75m"}, limits: {memory: "512Mi", cpu: "500m"}}
 ---
 apiVersion: v1
 kind: Service
 metadata: {name: ms8-mcp-server, namespace: arene}
-spec: {selector: {app: ms8-mcp-server}, ports: [{port: 8089, targetPort: 8089}]}
+spec:
+  selector: {app: ms8-mcp-server}
+  ports: [{port: 8089, targetPort: 8089}]

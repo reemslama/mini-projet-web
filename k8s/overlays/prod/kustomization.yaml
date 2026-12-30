@@ -65,7 +65,17 @@ patches:
         path: /spec/replicas
         value: 2
   # DBs: replicas as requested (demo-level; not true DB replication)
+  - target: {kind: Deployment, name: ms2-db}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
   - target: {kind: Deployment, name: ms3-db}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: {kind: Deployment, name: ms4-db}
     patch: |-
       - op: replace
         path: /spec/replicas

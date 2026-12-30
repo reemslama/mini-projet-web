@@ -12,7 +12,6 @@ services:
 
   keycloak-db:
     image: postgres:16-alpine
-    container_name: arene-keycloak-db
     command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=50"]
     mem_limit: 160m
     environment:
@@ -31,7 +30,6 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
-    container_name: arene-keycloak
     command: ["${KEYCLOAK_MODE:-start-dev}", "--import-realm"]
     mem_limit: 384m
     environment:
@@ -58,10 +56,39 @@ services:
     networks:
       - arene-network
 
+  # KEYCLOAK INSTANCE 2 (prod replica, same image, shared DB)
+  keycloak-2:
+    profiles: [prod]
+    image: quay.io/keycloak/keycloak:26.8.3
+    hostname: keycloak-2
+    command: ["${KEYCLOAK_MODE:-start-dev}", "--import-realm"]
+    mem_limit: 384m
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloakpass}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx128m -XX:ActiveProcessorCount=2 -XX:CICompilerCount=2"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    volumes:
+      - keycloak2_data:/opt/keycloak/data
+      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak-theme/dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar:/opt/keycloak/providers/keycloak-theme.jar:ro
+    networks:
+      arene-network:
+        aliases:
+          - keycloak
+
   # BROKER AMQP (communication asynchrone MS3 / MS4 / MS5)
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
-    container_name: arene-rabbitmq
     hostname: rabbitmq
     mem_limit: 240m
     environment:
@@ -84,7 +111,6 @@ services:
   # MYSQL MS3 (soumissions)
   ms3-db:
     image: mysql:8.4
-    container_name: arene-ms3-db
     command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=50"]
     mem_limit: 256m
     environment:
@@ -107,7 +133,6 @@ services:
   # POSTGRESQL + PGVECTOR MS5 (verification, migrations Flyway V1/V2/V3)
   ms5-db:
     image: pgvector/pgvector:pg16
-    container_name: arene-ms5-db
     command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=50"]
     mem_limit: 160m
     environment:
@@ -129,7 +154,6 @@ services:
   # MYSQL MS4
   ms4-db:
     image: mysql:8.4
-    container_name: arene-ms4-db
     command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=50"]
     mem_limit: 256m
     environment:
@@ -151,7 +175,6 @@ services:
   eureka1:
     build: ./Backend/eureka-server
     image: arene-eureka-server:1.0
-    container_name: arene-eureka1
     hostname: eureka1
     mem_limit: 240m
     environment: *jvm-boot3
@@ -173,7 +196,6 @@ services:
   eureka2:
     build: ./Backend/eureka-server
     image: arene-eureka-server:1.0
-    container_name: arene-eureka2
     hostname: eureka2
     mem_limit: 240m
     environment: *jvm-boot3
@@ -195,7 +217,6 @@ services:
   ms3-soumissions-1:
     build: ./Backend/soumission
     image: arene-ms3-soumissions:1.0
-    container_name: arene-ms3-soumissions-1
     hostname: ms3-soumissions-1
     mem_limit: 352m
     environment: &ms3-env
@@ -239,9 +260,8 @@ services:
 
   # MS3 SOUMISSIONS INSTANCE 2 (load balancing)
   ms3-soumissions-2:
-    build: ./Backend/soumission
+    profiles: [prod]
     image: arene-ms3-soumissions:1.0
-    container_name: arene-ms3-soumissions-2
     hostname: ms3-soumissions-2
     mem_limit: 352m
     environment: *ms3-env
@@ -273,7 +293,6 @@ services:
   ms5-verification-1:
     build: ./Backend/ms5-verification
     image: arene-ms5-verification:1.0
-    container_name: arene-ms5-verification-1
     hostname: ms5-verification-1
     mem_limit: 352m
     environment: &ms5-env
@@ -320,11 +339,39 @@ services:
     networks:
       - arene-network
 
+  # MS5 INSTANCE 2 (prod replica, same image)
+  ms5-verification-2:
+    profiles: [prod]
+    image: arene-ms5-verification:1.0
+    hostname: ms5-verification-2
+    mem_limit: 352m
+    environment: *ms5-env
+    command:
+      - "--eureka.instance.hostname=ms5-verification-2"
+      - "--eureka.instance.instance-id=ms5-verification-2"
+      - "--logging.file.name=/logs/ms5.log"
+    ports:
+      - "127.0.0.1:18095:8085"
+    depends_on:
+      ms5-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    volumes:
+      - ms5_2_logs:/logs
+    networks:
+      - arene-network
+
   # MS4 INSTANCE 1
   ms4-evaluation-1:
     build: ./Backend/ms4-evaluation
     image: arene-ms4-evaluation:1.0
-    container_name: arene-ms4-evaluation-1
     hostname: ms4-evaluation-1
     mem_limit: 352m
     environment: &ms4-env
@@ -363,9 +410,8 @@ services:
 
   # MS4 INSTANCE 2
   ms4-evaluation-2:
-    build: ./Backend/ms4-evaluation
+    profiles: [prod]
     image: arene-ms4-evaluation:1.0
-    container_name: arene-ms4-evaluation-2
     hostname: ms4-evaluation-2
     mem_limit: 352m
     environment: *ms4-env
@@ -397,7 +443,6 @@ services:
   ms1-challenges-1:
     build: ./Backend/ms1-challenges
     image: arene-ms1-challenges:1.0
-    container_name: arene-ms1-challenges-1
     hostname: ms1-challenges-1
     mem_limit: 256m
     environment:
@@ -429,10 +474,8 @@ services:
 
   # MS1 INSTANCE 2 (profil lb : démonstration Header Hash sur 2 instances)
   ms1-challenges-2:
-    profiles: [lb]
-    build: ./Backend/ms1-challenges
+    profiles: [prod]
     image: arene-ms1-challenges:1.0
-    container_name: arene-ms1-challenges-2
     hostname: ms1-challenges-2
     mem_limit: 256m
     environment:
@@ -465,7 +508,6 @@ services:
   # MS2 DATABASE
   ms2-db:
     image: mysql:8.4
-    container_name: arene-ms2-db
     command: ["--innodb-buffer-pool-size=16M", "--performance_schema=OFF", "--max_connections=30"]
     mem_limit: 192m
     environment:
@@ -490,7 +532,6 @@ services:
   ms2-participants-1:
     build: ./Backend/ms2-participants
     image: arene-ms2-participants:1.0
-    container_name: arene-ms2-participants-1
     hostname: ms2-participants-1
     mem_limit: 320m
     environment:
@@ -533,10 +574,8 @@ services:
 
   # MS2 INSTANCE 2 (profil lb : démonstration Random sur 2 instances)
   ms2-participants-2:
-    profiles: [lb]
-    build: ./Backend/ms2-participants
+    profiles: [prod]
     image: arene-ms2-participants:1.0
-    container_name: arene-ms2-participants-2
     hostname: ms2-participants-2
     mem_limit: 320m
     environment:
@@ -581,10 +620,9 @@ services:
   ms6-reputation-1:
     build: ./Backend/ms6-reputation
     image: arene-ms6-reputation:1.0
-    container_name: arene-ms6-reputation-1
     hostname: ms6-reputation-1
     mem_limit: 256m
-    environment:
+    environment: &ms6-env
       <<: *jvm-boot3
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
@@ -611,14 +649,39 @@ services:
     networks:
       - arene-network
 
+  # MS6 INSTANCE 2 (prod replica, same image)
+  ms6-reputation-2:
+    profiles: [prod]
+    image: arene-ms6-reputation:1.0
+    hostname: ms6-reputation-2
+    mem_limit: 256m
+    environment: *ms6-env
+    command:
+      - "--eureka.instance.hostname=ms6-reputation-2"
+      - "--eureka.instance.instance-id=ms6-reputation-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.file.name=/logs/ms6.log"
+    ports:
+      - "127.0.0.1:18096:8086"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ms6_2_logs:/logs
+    networks:
+      - arene-network
+
   # MS8 MCP SERVER (MCP tools over HTTP/SSE, read v1 + gated launch_verification)
   ms8-mcp-server:
     build: ./Backend/ms8-mcp-server
     image: arene-ms8-mcp-server:1.0
-    container_name: arene-ms8-mcp-server
     hostname: ms8-mcp-server
     mem_limit: 256m
-    environment:
+    environment: &ms8-env
       <<: *jvm-boot4
       SPRING_PROFILES_ACTIVE: prod
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka1:8761/eureka/,http://eureka2:8761/eureka/
@@ -652,13 +715,38 @@ services:
     networks:
       - arene-network
 
+  # MS8 MCP INSTANCE 2 (prod replica, same image)
+  ms8-mcp-server-2:
+    profiles: [prod]
+    image: arene-ms8-mcp-server:1.0
+    hostname: ms8-mcp-server-2
+    mem_limit: 256m
+    environment: *ms8-env
+    command:
+      - "--eureka.instance.hostname=ms8-mcp-server-2"
+      - "--eureka.instance.instance-id=ms8-mcp-server-2"
+      - "--logging.file.name=/logs/ms8.log"
+    ports:
+      - "127.0.0.1:18099:8089"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    volumes:
+      - ms8_2_logs:/logs
+    networks:
+      - arene-network
+
   # API GATEWAY (point d'entree unique, load balancing via Eureka)
   api-gateway:
     build: ./Backend/api-gateway
     image: arene-api-gateway:1.0
-    container_name: arene-api-gateway
+    hostname: api-gateway
     mem_limit: 240m
-    environment:
+    environment: &gateway-env
       <<: *jvm-boot3
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
@@ -675,11 +763,7 @@ services:
         condition: service_started
       ms3-soumissions-1:
         condition: service_started
-      ms3-soumissions-2:
-        condition: service_started
       ms4-evaluation-1:
-        condition: service_started
-      ms4-evaluation-2:
         condition: service_started
       ms5-verification-1:
         condition: service_started
@@ -696,13 +780,39 @@ services:
     networks:
       - arene-network
 
+  # API GATEWAY INSTANCE 2 (prod replica, same image)
+  api-gateway-2:
+    profiles: [prod]
+    image: arene-api-gateway:1.0
+    hostname: api-gateway-2
+    mem_limit: 240m
+    environment: *gateway-env
+    command:
+      - "--eureka.instance.hostname=api-gateway-2"
+      - "--eureka.instance.instance-id=api-gateway-2"
+      - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
+      - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=TRACE"
+      - "--logging.file.name=/logs/gateway.log"
+    ports:
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      eureka1:
+        condition: service_started
+      eureka2:
+        condition: service_started
+      api-gateway:
+        condition: service_started
+    volumes:
+      - gateway_2_logs:/logs
+    networks:
+      - arene-network
+
   # FRONTEND REACT (Astryx) — build from ./Frontend, serves built dist on Bun :3000
   frontend:
     build:
       context: ./Frontend
       dockerfile: Dockerfile
     image: arene-frontend:2.0
-    container_name: arene-frontend
     environment:
       NODE_ENV: production
       PORT: "3000"
@@ -714,6 +824,25 @@ services:
         condition: service_started
     volumes:
       - frontend_logs:/logs
+    networks:
+      - arene-network
+
+  # FRONTEND INSTANCE 2 (prod replica, same image)
+  frontend-2:
+    profiles: [prod]
+    image: arene-frontend:2.0
+    hostname: frontend-2
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:14201:3000"
+    depends_on:
+      api-gateway:
+        condition: service_started
+    volumes:
+      - frontend2_logs:/logs
     networks:
       - arene-network
 
@@ -737,12 +866,18 @@ volumes:
   ms4_1_logs:
   ms4_2_logs:
   ms5_1_logs:
+  ms5_2_logs:
   ms1_1_logs:
   ms1_2_logs:
   ms2_db_data:
   ms2_1_logs:
   ms2_2_logs:
   ms6_1_logs:
+  ms6_2_logs:
   ms8_1_logs:
+  ms8_2_logs:
   gateway_logs:
+  gateway_2_logs:
   frontend_logs:
+  frontend2_logs:
+  keycloak2_data:

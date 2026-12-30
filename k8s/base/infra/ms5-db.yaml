@@ -12,8 +12,7 @@ spec:
           image: pgvector/pgvector:pg16
           ports: [{containerPort: 5432}]
           env:
-            - name: POSTGRES_DB
-              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_DB_MS5}}
+            - {name: POSTGRES_DB, value: ms5_verification}
             - name: POSTGRES_USER
               valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
             - name: POSTGRES_PASSWORD

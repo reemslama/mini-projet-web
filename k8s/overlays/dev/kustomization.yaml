@@ -55,3 +55,27 @@ patches:
       apiVersion: v1
       kind: Service
       metadata: {name: ms6-reputation}
+  - target: {kind: Deployment, name: ms2-db}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms2-db}
+  - target: {kind: Service, name: ms2-db}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms2-db}
+  - target: {kind: Deployment, name: ms4-db}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ms4-db}
+  - target: {kind: Service, name: ms4-db}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ms4-db}

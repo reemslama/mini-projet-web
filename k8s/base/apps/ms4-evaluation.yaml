@@ -8,19 +8,37 @@ spec:
     metadata: {labels: {app: ms4-evaluation}}
     spec:
       containers:
-        - name: ms4
-          image: ameen636/arene-ms4-evaluation:1.0
+        - name: ms4-evaluation
+          image: arene-ms4-evaluation:1.0
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8084}]
           env:
             - {name: SERVER_PORT, value: "8084"}
             - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
             - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: SPRING_RABBITMQ_PORT, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_PORT}}}
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_USER}}
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_PASS}}
             - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
             - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
-            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
-          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:mysql://ms4-db:3306/forge_evaluation?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_PASSWORD}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms48m -Xmx192m"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8084}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 18
+          resources: {requests: {memory: "192Mi", cpu: "75m"}, limits: {memory: "512Mi", cpu: "500m"}}
 ---
 apiVersion: v1
 kind: Service
 metadata: {name: ms4-evaluation, namespace: arene}
-spec: {selector: {app: ms4-evaluation}, ports: [{port: 8084, targetPort: 8084}]}
+spec:
+  selector: {app: ms4-evaluation}
+  ports: [{port: 8084, targetPort: 8084}]

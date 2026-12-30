@@ -61,8 +61,10 @@ H2 / MySQL / PostgreSQL + pgvector, Docker / Compose, React 19 + Bun (TypeScript
 ### Lancement
 
 ```bash
-scripts/start-all.sh        # Linux / macOS
-scripts/start-all.ps1       # Windows (PowerShell)
+scripts/compose.sh start test      # Linux / macOS (or dev/prod)
+scripts/compose.ps1 start test      # Windows (PowerShell)
+scripts/minikube.sh start test     # Linux / macOS Minikube
+scripts/minikube.ps1 start test    # Windows Minikube
 ```
 
 Ou dans IntelliJ : lancer `EurekaServerApplication` deux fois avec les profils `peer1` puis `peer2`,
@@ -73,7 +75,7 @@ Dashboards : http://localhost:8761 et http://localhost:8762
 API Gateway : http://localhost:8080 (`/ms1/**` … `/ms6/**`), portail Swagger unifié :
 http://localhost:8080/swagger-ui.html. Voir [`docs/api-gateway.md`](docs/api-gateway.md).
 Si le port 8080 est déjà pris, la Gateway peut être lancée sur un autre port avec
-`GATEWAY_PORT=8088 scripts/start-all.sh`.
+`GATEWAY_PORT=8088 scripts/compose.sh start test`.
 
 Captures de l’atelier Gateway :
 

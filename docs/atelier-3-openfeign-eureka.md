@@ -134,7 +134,7 @@ Les deux `GlobalExceptionHandler` renvoient l'enveloppe `ErrorResponse` habituel
 SPRING_APPLICATION_JSON='{
   "ms3":{"validation":{"remote":{"enabled":true}}},
   "ms5":{"enrichment":{"mode":"feign"}}
-}' scripts/start-all.sh
+}' scripts/compose.sh start test
 ```
 
 ### 5.2 Créer un défi publié dans MS1

@@ -9,13 +9,16 @@ spec:
     spec:
       containers:
         - name: eureka2
-          image: ameen636/arene-eureka-server:1.0
+          image: arene-eureka-server:1.0
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8762}]
           env:
             - {name: SPRING_APPLICATION_NAME, value: eureka-server}
             - {name: SERVER_PORT, value: "8762"}
             - {name: EUREKA_INSTANCE_HOSTNAME, value: eureka2}
-            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, value: "http://eureka1:8761/eureka/,http://eureka2:8762/eureka/"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, value: "http://eureka1:8761/eureka/"}
+            - {name: EUREKA_CLIENT_REGISTER_WITH_EUREKA, value: "true"}
+            - {name: EUREKA_CLIENT_FETCH_REGISTRY, value: "true"}
             - name: EUREKA_SERVER_ENABLE_SELF_PRESERVATION
               valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_SERVER_ENABLE_SELF_PRESERVATION}}
           resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}

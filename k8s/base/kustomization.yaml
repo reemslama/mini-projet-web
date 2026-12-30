@@ -8,7 +8,9 @@ resources:
   - infra/eureka1.yaml
   - infra/eureka2.yaml
   - infra/rabbitmq.yaml
+  - infra/ms2-db.yaml
   - infra/ms3-db.yaml
+  - infra/ms4-db.yaml
   - infra/ms5-db.yaml
   - infra/keycloak-db.yaml
   - infra/keycloak.yaml
@@ -21,3 +23,10 @@ resources:
   - apps/ms8-mcp-server.yaml
   - apps/api-gateway.yaml
   - apps/frontend.yaml
+
+configMapGenerator:
+  - name: arene-realm
+    files:
+      - keycloak-realm.json
+generatorOptions:
+  disableNameSuffixHash: true

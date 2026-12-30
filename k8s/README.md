@@ -1,59 +1,42 @@
 # Kubernetes (Minikube) — Arène
 
-Kustomize-based Minikube manifests, split by environment.
+Kustomize manifests split by environment and launched via `scripts/minikube.sh|ps1`.
 
-## Topology
+## Modes
 
-| Env | What it deploys | Replicas |
+| Mode | Scope | Replicas |
 |---|---|---|
-| `dev` | `ms3-soumissions`, `ms5-verification`, `frontend`, `ms8-mcp-server` + required infra (eureka, rabbitmq, keycloak+db, ms3-db, ms5-db, api-gateway) | 1 (no replicas) |
-| `test` | Full stack: infra + all services + DBs | 1 (no replicas) |
-| `prod` | Full stack: infra + all services + DBs | 2 for stateless services/infra/gateway/frontend/DBs; eureka stays as 2 instances (`eureka1`+`eureka2`) |
+| `dev` | Minimal slice: Keycloak, RabbitMQ, Eureka x2, MS3, MS5, MS8 MCP, Gateway, Frontend | 1 |
+| `test` | Full stack: infra + MS1–MS6 + MS8 + Gateway + Frontend + DBs | 1 per deployment; Eureka peer1 + peer2 |
+| `prod` | Full stack, HA topology | 2 replicas for application services, MCP, Gateway, Frontend, Keycloak, RabbitMQ and DBs; Eureka peer1 + peer2 |
 
-> DB replicas in `prod` are **demo-level** (Deployment `replicas: 2` behind one Service). Real DB HA needs a StatefulSet + replication/operator. Data is ephemeral (no PVC).
+Each component uses a single local Docker image (`arene-*:1.0`, frontend `arene-frontend:2.0`) reused by both replicas in `prod`. All Spring services, Gateway and MS8 register with both Eureka peers (`eureka1:8761`, `eureka2:8762`). Frontend, DBs, Keycloak and RabbitMQ are not Eureka clients.
 
-## Layout
-
-- `k8s/base/` — namespace, configmap, secret example, infra, all app manifests (1 replica defaults)
-- `k8s/overlays/dev|test|prod/` — env-specific selection + replica patches
-
-## Prereqs
-
-- `minikube`, `kubectl`
-- Images available as `ameen636/arene-*:1.0` (or build locally with `eval $(minikube docker-env)`)
+> DB/RabbitMQ replicas are demo-level Deployments without true replication/storage persistence. For real HA use StatefulSets/replication/operators and PVCs.
 
 ## Run
 
+Linux/macOS:
 ```bash
-./scripts/start-minikube.sh dev    # or test | prod
+./scripts/minikube.sh start dev|test|prod [--build] [--recreate]
+./scripts/minikube.sh stop [--delete]
 ```
 
-Manual:
-
-```bash
-minikube start --memory=4096 --cpus=4
-kubectl apply -k k8s/overlays/test
-kubectl -n arene get pods
+Windows:
+```powershell
+.\scripts\minikube.ps1 start dev|test|prod [-Build] [-Recreate]
+.\scripts\minikube.ps1 stop [-Delete]
 ```
 
-## Access (port-forward)
+The launcher builds/loads local images into Minikube, recreates a broken cluster automatically once, imports `keycloak/arene-realm.json` via the `arene-realm` ConfigMap, applies the chosen overlay, waits for deployments, and opens port-forwards.
 
-```bash
-kubectl -n arene port-forward svc/frontend 14200:80
-kubectl -n arene port-forward svc/api-gateway 18080:8080
-kubectl -n arene port-forward svc/keycloak 8180:8080
-```
+Access after start:
+- Frontend `http://localhost:14200`
+- Gateway `http://localhost:18080`
+- Keycloak `http://localhost:8180` (`admin/admin`)
+- Eureka `http://localhost:18761` / `http://localhost:18762`
 
-(`start-minikube.sh` opens these automatically when the service exists.)
+## Layout
 
-## Stop
-
-```bash
-./scripts/stop-minikube.sh test      # remove env resources
-./scripts/stop-minikube.sh test --delete  # also delete minikube cluster
-```
-
-## Notes
-
-- Replace `k8s/base/secret.example.yaml` values before any shared use.
-- Keycloak is started with `start-dev`; realm auto-import is not wired in-cluster (mount `keycloak/arene-realm.json` via ConfigMap if needed).
+- `k8s/base/` — namespace, configmap, secret example, realm import ConfigMap, infra (Eureka x2, RabbitMQ, Keycloak, DBs: ms2/ms3/ms4/ms5/keycloak), all app Deployments/Services.
+- `k8s/overlays/dev|test|prod/` — scope/replica patches.

@@ -8,8 +8,9 @@ spec:
     metadata: {labels: {app: ms5-verification}}
     spec:
       containers:
-        - name: ms5
-          image: ameen636/arene-ms5-verification:1.0
+        - name: ms5-verification
+          image: arene-ms5-verification:1.0
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8085}]
           env:
             - {name: SPRING_PROFILES_ACTIVE, value: "prod"}
@@ -28,6 +29,10 @@ spec:
               valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
             - name: DB_PASSWORD
               valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_PASSWORD}}
+            - {name: KEYCLOAK_TOKEN_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_TOKEN_URI}}}
+            - {name: KEYCLOAK_CLIENT_ID, value: "arene-service"}
+            - name: KEYCLOAK_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: KEYCLOAK_CLIENT_SECRET}}
             - {name: MS3_URL, valueFrom: {configMapKeyRef: {name: arene-config, key: MS3_URL}}}
             - {name: MS5_EMBEDDER, value: "google"}
             - {name: MS5_GEMINI_EMBEDDING_MODEL, value: "gemini-embedding-2"}
@@ -35,10 +40,17 @@ spec:
             - {name: MS5_EMBEDDING_DIM, value: "768"}
             - name: GEMINI_API_KEY
               valueFrom: {secretKeyRef: {name: arene-secrets, key: GEMINI_API_KEY}}
-            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
-          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms48m -Xmx192m"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8085}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 18
+          resources: {requests: {memory: "192Mi", cpu: "75m"}, limits: {memory: "512Mi", cpu: "500m"}}
 ---
 apiVersion: v1
 kind: Service
 metadata: {name: ms5-verification, namespace: arene}
-spec: {selector: {app: ms5-verification}, ports: [{port: 8085, targetPort: 8085}]}
+spec:
+  selector: {app: ms5-verification}
+  ports: [{port: 8085, targetPort: 8085}]
