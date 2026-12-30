@@ -1,78 +1,106 @@
 package tn.arene.ms5.application.usecase;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import tn.arene.ms5.application.NotFoundException;
 import tn.arene.ms5.application.port.EmbeddingPort;
-import tn.arene.ms5.application.port.EventPublisher;
+import tn.arene.ms5.application.port.RepoSourcePort;
 import tn.arene.ms5.application.port.SimilarityStore;
 import tn.arene.ms5.application.port.SubmissionGateway;
 import tn.arene.ms5.domain.SimilarityMatch;
 import tn.arene.ms5.domain.SimilarityPolicy;
 import tn.arene.ms5.domain.SimilarityReport;
 
-/** Use case 4/5 : similarité déterministe ; flagged n'affecte jamais le verdict. */
+/**
+ * Compare une soumission aux autres du même challenge.
+ * Pipeline : clone repo@commit -> chunk -> hash exact + embedding -> pgvector top-K -> rapport.
+ * Ne fait jamais de diff repo-vs-repo complet.
+ */
 @Service
 public class AnalyzeSimilarity {
+
+	private static final Logger log = LoggerFactory.getLogger(AnalyzeSimilarity.class);
 
 	public record Request(UUID submissionId, UUID challengeId) {
 	}
 
 	private final SubmissionGateway submissions;
+	private final RepoSourcePort repoSource;
 	private final SimilarityStore store;
 	private final EmbeddingPort embedder;
-	private final EventPublisher publisher;
 	private final double threshold;
 	private final int topK;
 
-	public AnalyzeSimilarity(SubmissionGateway submissions, SimilarityStore store, EmbeddingPort embedder,
-			EventPublisher publisher,
+	public AnalyzeSimilarity(SubmissionGateway submissions, RepoSourcePort repoSource, SimilarityStore store,
+			EmbeddingPort embedder,
 			@Value("${ms5.similarity.threshold:0.85}") double threshold,
 			@Value("${ms5.similarity.top-k:10}") int topK) {
 		this.submissions = submissions;
+		this.repoSource = repoSource;
 		this.store = store;
 		this.embedder = embedder;
-		this.publisher = publisher;
 		this.threshold = threshold;
 		this.topK = topK;
 	}
 
 	public SimilarityReport analyze(Request request) {
-		if (request.submissionId() == null || request.challengeId() == null) {
-			throw new IllegalArgumentException("submissionId et challengeId sont obligatoires");
+		if (request.submissionId() == null) {
+			throw new IllegalArgumentException("submissionId est obligatoire");
 		}
 		SubmissionGateway.Snapshot snapshot = submissions.find(request.submissionId())
 				.orElseThrow(() -> new NotFoundException("Soumission introuvable : " + request.submissionId()));
-
-		// S8 : le code sera cloné au commit figé et chunké ; ici la source est déjà déterministe.
-		String source = snapshot.repoUrl() + "|" + snapshot.commitSha() + "|" + snapshot.branch();
-		double[] vector = embedder.embed(source);
-		String modelVersion = embedder.modelVersion();
-		String chunkId = tn.arene.ms5.domain.Verification.fingerprint(source, modelVersion);
-		store.saveEmbedding(request.submissionId(), request.challengeId(), chunkId, "source", chunkId,
-				modelVersion, vector);
-
-		Map<UUID, Double> scores = store.scoresForChallenge(request.challengeId(), request.submissionId(),
-				vector, modelVersion, topK);
-		java.util.List<SimilarityMatch> matches = SimilarityPolicy.topK(scores, topK);
-		SimilarityReport report = SimilarityReport.of(request.submissionId(), request.challengeId(),
-				matches, threshold, modelVersion);
-		store.save(report, threshold);
-
-		if (report.isFlagged()) {
-			publisher.publish("similarity.flagged", report.getId(), Map.of(
-					"reportId", report.getId().toString(),
-					"submissionId", report.getSubmissionId().toString(),
-					"challengeId", report.getChallengeId().toString(),
-					"maxSimilarity", report.getMaxSimilarity(),
-					"threshold", threshold,
-					"severity", SimilarityPolicy.severity(report.getMaxSimilarity()),
-					"detectedAt", report.getAnalyzedAt().toString()));
+		UUID challengeId = request.challengeId() != null ? request.challengeId() : snapshot.challengeId();
+		if (challengeId == null) {
+			throw new IllegalArgumentException("challengeId est obligatoire (absent de la requête et de MS3)");
 		}
+
+		String modelVersion = embedder.modelVersion();
+		store.deleteEmbeddingsForSubmission(request.submissionId(), modelVersion);
+
+		List<RepoSourcePort.Chunk> chunks = repoSource.fetchChunks(
+				snapshot.repoUrl(), snapshot.commitSha(), snapshot.branch());
+		if (chunks.isEmpty()) {
+			throw new IllegalArgumentException("Aucun code source analysable trouvé dans le dépôt");
+		}
+
+		// One pass: embed -> store -> query nearest neighbors. Keeps memory bounded (no all-vectors list).
+		Set<String> hashes = new LinkedHashSet<>();
+		Map<UUID, Double> bestScores = new LinkedHashMap<>();
+		for (RepoSourcePort.Chunk chunk : chunks) {
+			hashes.add(chunk.contentSha256());
+			double[] vector = embedder.embed(chunk.content());
+			store.saveEmbedding(request.submissionId(), challengeId, chunk.chunkId(),
+					chunk.sourcePath(), chunk.contentSha256(), modelVersion, vector);
+			Map<UUID, Double> scores = store.scoresForChallenge(challengeId, request.submissionId(), vector,
+					modelVersion, topK);
+			scores.forEach((other, score) -> bestScores.merge(other, score, Math::max));
+		}
+
+		// Exact normalized-hash matches (identical copy signal).
+		Map<UUID, Integer> exactHits = store.exactHashMatches(challengeId, request.submissionId(), hashes);
+		for (var e : exactHits.entrySet()) {
+			double ratio = Math.min(1.0, (double) e.getValue() / Math.max(1, chunks.size()));
+			double boosted = ratio >= 0.8 ? 1.0 : Math.max(0.90, ratio);
+			bestScores.merge(e.getKey(), boosted, Math::max);
+		}
+
+		List<SimilarityMatch> matches = SimilarityPolicy.topK(bestScores, topK);
+		SimilarityReport report = SimilarityReport.of(request.submissionId(), challengeId, matches, threshold,
+				modelVersion);
+		store.save(report, threshold);
+		log.info("similarity submission={} challenge={} chunks={} matches={} max={} flagged={}",
+				request.submissionId(), challengeId, chunks.size(), matches.size(), report.getMaxSimilarity(),
+				report.isFlagged());
 		return report;
 	}
 

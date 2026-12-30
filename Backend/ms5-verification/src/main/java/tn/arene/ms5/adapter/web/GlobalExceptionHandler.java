@@ -12,7 +12,6 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import tn.arene.ms5.adapter.web.dto.ErrorResponse;
-import tn.arene.ms5.application.AiUnavailableException;
 import tn.arene.ms5.application.BadGatewayException;
 import tn.arene.ms5.application.NotFoundException;
 import tn.arene.ms5.application.RemoteServiceUnavailableException;
@@ -23,11 +22,6 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(NotFoundException.class)
 	public ResponseEntity<ErrorResponse> notFound(NotFoundException exception, WebRequest request) {
 		return error(HttpStatus.NOT_FOUND, exception, request);
-	}
-
-	@ExceptionHandler(AiUnavailableException.class)
-	public ResponseEntity<ErrorResponse> aiUnavailable(AiUnavailableException exception, WebRequest request) {
-		return error(HttpStatus.SERVICE_UNAVAILABLE, exception, request);
 	}
 
 	@ExceptionHandler(RemoteServiceUnavailableException.class)

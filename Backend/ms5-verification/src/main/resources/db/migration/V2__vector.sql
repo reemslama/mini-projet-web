@@ -9,7 +9,7 @@ CREATE TABLE code_embeddings (
     content_sha256 varchar(64),
     model_version  varchar(96) NOT NULL,
     vector_text    text        NOT NULL,
-    vector         vector(384),
+    vector         vector(768),
     created_at     timestamp   NOT NULL DEFAULT now(),
     UNIQUE (submission_id, chunk_id, model_version)
 );
