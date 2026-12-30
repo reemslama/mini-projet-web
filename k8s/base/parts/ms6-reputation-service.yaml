@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: Service
+metadata: {name: ms6-reputation, namespace: arene}
+spec: {selector: {app: ms6-reputation}, ports: [{port: 8086, targetPort: 8086}]}

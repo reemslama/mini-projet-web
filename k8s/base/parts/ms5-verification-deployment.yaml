@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms5-verification, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms5-verification}}
+  template:
+    metadata: {labels: {app: ms5-verification}}
+    spec:
+      containers:
+        - name: ms5
+          image: ameen636/arene-ms5-verification:1.0
+          ports: [{containerPort: 8085}]
+          env:
+            - {name: SERVER_PORT, value: "8085"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://ms5-db:5432/ms5_verification"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_PASSWORD}}
+            - {name: MS3_URL, valueFrom: {configMapKeyRef: {name: arene-config, key: MS3_URL}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms64m -Xmx256m"}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}

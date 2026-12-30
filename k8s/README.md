@@ -1,32 +1,36 @@
 # Kubernetes (Minikube) — Arène
 
-Minimal manifests for **local/dev** (Minikube). Not production-hardened (small resources, single replicas, simple secrets).
+Minimal manifests for **local/dev** (Minikube). Not production-hardened.
 
-## Prereqs
-- `minikube`, `kubectl`, Docker images available as `ameen636/arene-*:1.0` (or build locally).
+## Environments (namespaces)
+| Env | Namespace | Contenu | Replicas |
+|---|---|---|---|
+| `dev` | `arene-dev` | infra + `ms3-soumissions` + `ms5-verification` + `ms8-mcp-server` + `api-gateway` + `frontend` | 1 |
+| `test` | `arene-test` | toute la plateforme | 1 |
+| `prod` | `arene-prod` | toute la plateforme (infra + services) | 2 pour les services/frontend/gateway (DB/infra = 1) |
 
-## Quick start (local images)
+> `prod` ici = simulation complète en local (pas un vrai prod). Prévoir plus de RAM Minikube.
+
+## Démarrage rapide (script)
 ```bash
-minikube start --memory=4096 --cpus=4
-# use minikube's docker daemon so it can see local images
-eval $(minikube docker-env)
-# (optional) build images locally, or docker pull ameen636/arene-*:1.0
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/secret.example.yaml   # replace values first for real use
-kubectl apply -f k8s/infra.yaml
-kubectl apply -f k8s/apps.yaml
-kubectl -n arene get pods
+./scripts/start-minikube.sh dev    # ou test | prod
+# UI: http://localhost:14200  (le script fait les port-forwards)
 ```
 
-## Access
+## Démarrage manuel
 ```bash
-kubectl -n arene port-forward svc/api-gateway 18080:8080
-kubectl -n arene port-forward svc/frontend 14200:80
-kubectl -n arene port-forward svc/keycloak 8180:8080
+minikube start --memory=4096 --cpus=4          # dev/test (prod: 8192 recommandé)
+./scripts/start-minikube.sh dev                # ou test | prod (recommandé)
+# ou manuellement : voir scripts/start-minikube.sh pour la liste des manifests par env
+```
+
+## Arrêt
+```bash
+./scripts/stop-minikube.sh dev    # ou test | prod
+./scripts/stop-minikube.sh dev --delete   # supprime aussi le cluster
 ```
 
 ## Notes
-- Single replica per service, low memory requests/limits (student/demo setup).
-- Secrets in `secret.example.yaml` are placeholders; change before any shared use.
-- Keycloak realm import: mount/provide `keycloak/arene-realm.json` via a ConfigMap if you need auto-import in-cluster.
+- Images : `ameen636/arene-*:1.0` (publiques). Pour images locales : `eval $(minikube docker-env)` puis build.
+- Secrets : `k8s/base/parts/arene-secrets-secret.yaml` = exemples locaux uniquement (à changer hors local).
+- Keycloak realm : importer `keycloak/arene-realm.json` manuellement si besoin.

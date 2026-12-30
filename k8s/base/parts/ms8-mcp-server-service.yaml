@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: Service
+metadata: {name: ms8-mcp-server, namespace: arene}
+spec: {selector: {app: ms8-mcp-server}, ports: [{port: 8089, targetPort: 8089}]}

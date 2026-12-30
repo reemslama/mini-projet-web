@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: Service
+metadata: {name: ms4-evaluation, namespace: arene}
+spec: {selector: {app: ms4-evaluation}, ports: [{port: 8084, targetPort: 8084}]}

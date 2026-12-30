@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: Service
+metadata: {name: eureka2, namespace: arene}
+spec: {selector: {app: eureka2}, ports: [{port: 8762, targetPort: 8762}]}
