@@ -49,7 +49,9 @@ public class ReputationServiceImpl implements IReputationService {
     @Override
     @Transactional(readOnly = true)
     public ProfileResponse findByDeveloper(UUID developerId) {
-        return ProfileResponse.of(getByDeveloper(developerId));
+        return profiles.findByDeveloperId(developerId)
+                .map(ProfileResponse::of)
+                .orElseGet(() -> ProfileResponse.empty(developerId));
     }
 
     @Override
@@ -87,12 +89,14 @@ public class ReputationServiceImpl implements IReputationService {
     @Override
     @Transactional(readOnly = true)
     public List<BadgeResponse> findBadges(UUID developerId) {
-        return getByDeveloper(developerId).getBadges().stream().map(BadgeResponse::of).toList();
+        return profiles.findByDeveloperId(developerId)
+                .map(p -> p.getBadges().stream().map(BadgeResponse::of).toList())
+                .orElseGet(List::of);
     }
 
     @Override
     public BadgeResponse awardBadge(UUID developerId, BadgeRequest req) {
-        ReputationProfile p = getByDeveloper(developerId);
+        ReputationProfile p = getOrCreateByDeveloper(developerId);
         if (p.hasBadge(req.code())) {
             throw new ConflictException("Badge " + req.code() + " deja attribue");
         }
@@ -115,9 +119,7 @@ public class ReputationServiceImpl implements IReputationService {
         if (events.existsByTypeAndDeveloperIdAndChallengeId(req.type(), req.developerId(), req.challengeId())) {
             return false; // doublon : deja compte une fois
         }
-        ReputationProfile p = profiles.findByDeveloperId(req.developerId())
-                .orElseGet(() -> profiles.save(ReputationProfile.of(req.developerId(),
-                        "dev-" + req.developerId().toString().substring(0, 8))));
+        ReputationProfile p = getOrCreateByDeveloper(req.developerId());
         p.apply(ReputationEvent.of(req.type(), req.developerId(), req.challengeId(), req.weight(), req.occurredAt()));
         BadgeRules.applyTo(p);
         return true;
@@ -126,7 +128,9 @@ public class ReputationServiceImpl implements IReputationService {
     @Override
     @Transactional(readOnly = true)
     public List<EventResponse> findEvents(UUID developerId) {
-        return getByDeveloper(developerId).getEvents().stream().map(EventResponse::of).toList();
+        return profiles.findByDeveloperId(developerId)
+                .map(p -> p.getEvents().stream().map(EventResponse::of).toList())
+                .orElseGet(List::of);
     }
 
     @Override
@@ -164,5 +168,11 @@ public class ReputationServiceImpl implements IReputationService {
     private ReputationProfile getByDeveloper(UUID developerId) {
         return profiles.findByDeveloperId(developerId)
                 .orElseThrow(() -> new NotFoundException("Aucun profil pour le developpeur " + developerId));
+    }
+
+    private ReputationProfile getOrCreateByDeveloper(UUID developerId) {
+        return profiles.findByDeveloperId(developerId)
+                .orElseGet(() -> profiles.save(ReputationProfile.of(developerId,
+                        "dev-" + developerId.toString().substring(0, 8))));
     }
 }
