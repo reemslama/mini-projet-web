@@ -801,7 +801,7 @@ services:
       - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=TRACE"
       - "--logging.file.name=/logs/gateway.log"
     ports:
-      - "127.0.0.1:18081:8080"
+      - "127.0.0.1:18090:8080"
     depends_on:
       eureka1:
         condition: service_started
