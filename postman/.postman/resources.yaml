@@ -1,0 +1,16 @@
+# Use this workspace to collaborate
+workspace:
+  id: e79563df-6db6-46c9-830c-d3cee254fa75
+
+localResources:
+  collections:
+    - ../collections/API Gateway.postman_collection.json
+    - ../collections/Platform Infra + API Smoke.postman_collection.json
+  environments:
+    - ../environments/arene-docker.postman_environment.json
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/Atelier API Gateway — Arène: 5462b3c1-1d62-43a0-8ce5-225707f2d8f4

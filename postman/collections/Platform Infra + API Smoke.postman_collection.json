@@ -1,0 +1,468 @@
+{
+  "info": {
+    "name": "Platform Infra + API Smoke",
+    "_postman_id": "arene-platform-infra-smoke",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Smoke tests for Arene platform infrastructure and gateway-routed APIs. Use with postman/environments/arene-docker.postman_environment.json."
+  },
+  "item": [
+    {
+      "name": "Infra",
+      "item": [
+        {
+          "name": "Eureka peer1 apps",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eureka peer1 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Eureka has applications', function () { pm.expect(pm.response.text()).to.include('applications'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{eureka1Url}}/eureka/apps"
+          }
+        },
+        {
+          "name": "Eureka peer2 apps",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eureka peer2 status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{eureka2Url}}/eureka/apps"
+          }
+        },
+        {
+          "name": "Keycloak realm discovery",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak realm 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('issuer present', function () { pm.expect(pm.response.json().issuer).to.include('/realms/arene'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/arene/.well-known/openid-configuration"
+          }
+        },
+        {
+          "name": "Prometheus ready",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Prometheus ready status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheusUrl}}/-/ready"
+          }
+        },
+        {
+          "name": "Prometheus targets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Prometheus targets 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Prometheus targets success', function () { pm.expect(pm.response.json().status).to.eql('success'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheusUrl}}/api/v1/targets"
+          }
+        },
+        {
+          "name": "Grafana health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Grafana health 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Grafana database ok', function () { pm.expect(pm.response.json().database).to.eql('ok'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/health"
+          }
+        },
+        {
+          "name": "RabbitMQ management",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RabbitMQ management status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{rabbitmqUrl}}/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gateway & Service Health",
+      "item": [
+        {
+          "name": "Gateway actuator health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway health 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Gateway UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/actuator/health"
+          }
+        },
+        {
+          "name": "Gateway actuator (no auth)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway actuator 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Has actuator links', function () { pm.expect(pm.response.json()).to.have.property('_links'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/actuator"
+          }
+        },
+        {
+          "name": "MS1 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS1 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms1Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS2 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS2 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms2Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS3 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS3 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms3Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS4 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS4 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms4Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS5 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS5 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms5Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS6 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS6 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms6Url}}/actuator/health"
+          }
+        },
+        {
+          "name": "MS8 health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS8 health status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ms8Url}}/actuator/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gateway Smoke (APIs)",
+      "item": [
+        {
+          "name": "MS1 challenges via gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS1 via gateway reachable', function () { pm.expect([200,401,403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms1/api/challenges?page=0&size=1"
+          }
+        },
+        {
+          "name": "MS2 users via gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS2 via gateway 200/401/403', function () { pm.expect([200,401,403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms2/api/users"
+          }
+        },
+        {
+          "name": "MS3 submissions via gateway (needs challengeId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS3 via gateway reachable', function () { pm.expect([200,400,401,403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms3/api/submissions?challengeId=11111111-1111-1111-1111-111111111111"
+          }
+        },
+        {
+          "name": "MS4 experts via gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS4 via gateway reachable', function () { pm.expect([200,401,403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms4/api/experts"
+          }
+        },
+        {
+          "name": "MS5 similarity endpoint exists (GET bad id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS5 reachable', function () { pm.expect([200,401,403,404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms5/api/similarity/11111111-1111-1111-1111-111111111111"
+          }
+        },
+        {
+          "name": "MS6 reputation seeded user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS6 reachable (200/404)', function () { pm.expect([200,404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms6/api/developers/11111111-1111-1111-1111-111111111111/reputation"
+          }
+        },
+        {
+          "name": "MS8 MCP metadata",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MS8 metadata reachable', function () { pm.expect([200,401,403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ms8/.well-known/mcp.json"
+          }
+        }
+      ]
+    }
+  ]
+}

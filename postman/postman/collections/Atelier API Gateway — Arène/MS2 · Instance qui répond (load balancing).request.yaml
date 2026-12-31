@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{gatewayUrl}}/ms2/api/participants/hello"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('MS2 reachable through gateway', function () {
+        pm.response.to.have.status(200);
+        var body = pm.response.json();
+        pm.expect(body.port).to.be.oneOf(['8082', '8092']);
+        console.log('MS2 instance: ' + body.port);
+      });
+    language: text/javascript
+order: 2000

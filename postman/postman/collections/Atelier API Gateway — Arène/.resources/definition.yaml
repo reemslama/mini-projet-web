@@ -1,0 +1,4 @@
+$kind: collection
+description: Une requête testée par microservice, toujours via la Gateway (http://localhost:8080 par défaut). Positionner la variable gatewayUrl si Jenkins occupe le port 8080.
+variables:
+  gatewayUrl: http://localhost:8080

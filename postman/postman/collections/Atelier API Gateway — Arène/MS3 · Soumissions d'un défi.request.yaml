@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{gatewayUrl}}/ms3/api/submissions?challengeId=11111111-1111-1111-1111-111111111111"
+method: GET
+queryParams:
+  challengeId: 11111111-1111-1111-1111-111111111111
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('MS3 reachable through gateway', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.be.an('array');
+      });
+    language: text/javascript
+order: 4000

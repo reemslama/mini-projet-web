@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{gatewayUrl}}/ms5/api/verifications"
+method: POST
+headers:
+  Content-Type: application/json
+  X-Requested-By: postman:api-gateway
+body:
+  type: json
+  content: |-
+    {
+      "submissionId": "33333333-3333-3333-3333-333333333333"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('MS5 reachable through gateway', function () {
+        pm.response.to.have.status(202);
+        pm.expect(pm.response.json().id).to.be.a('string');
+      });
+    language: text/javascript
+order: 6000
