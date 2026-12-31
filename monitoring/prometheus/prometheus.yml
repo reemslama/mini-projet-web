@@ -20,34 +20,34 @@ scrape_configs:
   - job_name: ms1-challenges
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms1-challenges:8081']
+      - targets: ['ms1-challenges-1:8081']
 
   - job_name: ms2-participants
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms2-participants:8082']
+      - targets: ['ms2-participants-1:8082']
 
   - job_name: ms3-soumissions
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms3-soumissions:8083']
+      - targets: ['ms3-soumissions-1:8083']
 
   - job_name: ms4-evaluation
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms4-evaluation:8084']
+      - targets: ['ms4-evaluation-1:8084']
 
   - job_name: ms5-verification
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms5-verification:8085']
+      - targets: ['ms5-verification-1:8085']
 
   - job_name: ms6-reputation
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms6-reputation:8086']
+      - targets: ['ms6-reputation-1:8086']
 
   - job_name: ms8-mcp-server
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms8-mcp-server:8088']
+      - targets: ['ms8-mcp-server:8089']
