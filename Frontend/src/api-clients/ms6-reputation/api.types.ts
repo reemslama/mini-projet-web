@@ -23,6 +23,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description Profil du développeur, ou profil vide (score 0, sans badge) s'il est encore inconnu */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -30,13 +31,6 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ReputationProfile"];
                     };
-                };
-                /** @description Introuvable */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };

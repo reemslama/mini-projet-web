@@ -15,10 +15,10 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
+          description: Profil du développeur, ou profil vide (score 0, sans badge) s'il est encore inconnu
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReputationProfile' }
-        '404': { description: Introuvable }
   /api/developers/{id}/badges:
     get:
       tags: [Reputation]
