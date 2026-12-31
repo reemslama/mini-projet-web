@@ -49,7 +49,7 @@ docker compose version >/dev/null 2>&1 || { echo "ERROR: docker compose v2 is re
 
 
 configure_keycloak_idps() {
-  local github_secret="${GITHUB_CLIENT_SECRET:-}" google_secret="${GOOGLE_CLIENT_SECRET:-}"
+  local github_secret="${GITHUB_CLIENT_SECRET:-7107aebdcbe8c7614b244676fb0b293e0c3738f2}" google_secret="${GOOGLE_CLIENT_SECRET:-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}"
   local admin_password="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
   if [[ -z "$github_secret" && -z "$google_secret" ]]; then return 0; fi
   local token
