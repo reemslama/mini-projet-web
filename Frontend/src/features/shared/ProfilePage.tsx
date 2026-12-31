@@ -67,12 +67,16 @@ function CreateProfileForm() {
     setIsPending(true);
     setError(null);
     try {
+      if (!githubUsername.trim()) {
+        setError("GitHub username is required. Link your GitHub account to submit and verify work.");
+        return;
+      }
       const body: UtilisateurCreate = {
         prenom: prenom.trim(),
         nom: nom.trim(),
         email: email.trim(),
         pseudo: pseudo.trim(),
-        githubUsername: githubUsername.trim() || undefined,
+        githubUsername: githubUsername.trim(),
         bio: bio.trim() || undefined,
         niveau: (niveau as Niveau | null) ?? undefined,
         competences: parseSkills(competencesText),
@@ -99,7 +103,7 @@ function CreateProfileForm() {
         <TextInput label="Nom" value={nom} onChange={setNom} isRequired />
         <TextInput label="E-mail" type="email" value={email} onChange={setEmail} isRequired />
         <TextInput label="Pseudo" value={pseudo} onChange={setPseudo} isRequired />
-        <TextInput label="Nom d'utilisateur GitHub" value={githubUsername} onChange={setGithubUsername} isOptional />
+        <TextInput label="Nom d'utilisateur GitHub" value={githubUsername} onChange={setGithubUsername} isRequired description="Required to submit work for verification." />
         <Selector label="Niveau" options={NIVEAU_OPTIONS} value={niveau} onChange={(v) => setNiveau(v)} hasClear placeholder="Sélectionner" isOptional />
       </Grid>
       <TextArea label="Bio" value={bio} onChange={setBio} isOptional />
@@ -146,12 +150,15 @@ function ParticipantForm({
   }, [participant]);
 
   const handleSave = async () => {
+    if (!githubUsername.trim()) {
+      throw new Error("GitHub username is required. Link your GitHub account to submit and verify work.");
+    }
     const body: UtilisateurCreate = {
       prenom: prenom.trim(),
       nom: nom.trim(),
       email: email.trim(),
       pseudo: pseudo.trim(),
-      githubUsername: githubUsername.trim() || undefined,
+      githubUsername: githubUsername.trim(),
       telephone: participant.telephone,
       pays: participant.pays,
       ville: participant.ville,
@@ -187,7 +194,8 @@ function ParticipantForm({
           label="GitHub username"
           value={githubUsername}
           onChange={setGithubUsername}
-          isOptional
+          isRequired
+          description="Required to submit work for verification."
         />
         <Selector
           label="Level"
