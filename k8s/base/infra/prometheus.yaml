@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: arene
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+    scrape_configs:
+      - job_name: prometheus
+        static_configs:
+          - targets: ['localhost:9090']
+      - job_name: eureka
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['eureka1:8761', 'eureka2:8761']
+      - job_name: api-gateway
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['api-gateway:8080']
+      - job_name: ms1-challenges
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms1-challenges:8081']
+      - job_name: ms2-participants
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms2-participants:8082']
+      - job_name: ms3-soumissions
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms3-soumissions:8083']
+      - job_name: ms4-evaluation
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms4-evaluation:8084']
+      - job_name: ms5-verification
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms5-verification:8085']
+      - job_name: ms6-reputation
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms6-reputation:8086']
+      - job_name: ms8-mcp-server
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['ms8-mcp-server:8088']
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: arene
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.53.0
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=2d"
+            - "--storage.tsdb.retention.size=64MB"
+            - "--web.enable-lifecycle"
+          ports:
+            - containerPort: 9090
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: arene
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - port: 9090
+      targetPort: 9090

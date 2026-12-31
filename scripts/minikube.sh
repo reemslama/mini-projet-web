@@ -219,6 +219,8 @@ start_app() {
   start_port_forward keycloak 8180:8080
   start_port_forward eureka1 18761:8761
   start_port_forward eureka2 18762:8762
+  start_port_forward prometheus 9090:9090
+  start_port_forward grafana 3001:3001
 
   echo "==> Waiting for Keycloak realm arene through port-forward..."
   local code=0
@@ -235,10 +237,12 @@ start_app() {
 
   echo
   echo "Mode '$MODE' is ready on Minikube."
-  echo "Frontend: http://localhost:14200"
-  echo "Gateway:  http://localhost:18080"
-  echo "Keycloak: http://localhost:8180 (admin/admin)"
-  echo "Eureka:   http://localhost:18761 and http://localhost:18762"
+  echo "Frontend:   http://localhost:14200"
+  echo "Gateway:    http://localhost:18080"
+  echo "Keycloak:   http://localhost:8180 (admin/admin)"
+  echo "Eureka:     http://localhost:18761 and http://localhost:18762"
+  echo "Prometheus: http://localhost:9090"
+  echo "Grafana:    http://localhost:3001 (admin/admin)"
   echo "Stop:     scripts/minikube.sh stop [--delete]"
 }
 

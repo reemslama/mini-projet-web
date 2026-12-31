@@ -40,7 +40,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/actuator/health",
-                                "/actuator/health/**"
+                                "/actuator/health/**", "/actuator/prometheus"
                         ).permitAll()
 
                         // Consultation du classement et des gagnants

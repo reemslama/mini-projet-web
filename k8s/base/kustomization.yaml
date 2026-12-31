@@ -14,6 +14,8 @@ resources:
   - infra/ms5-db.yaml
   - infra/keycloak-db.yaml
   - infra/keycloak.yaml
+  - infra/prometheus.yaml
+  - infra/grafana.yaml
   - apps/ms1-challenges.yaml
   - apps/ms2-participants.yaml
   - apps/ms3-soumissions.yaml

@@ -46,7 +46,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						// Docs / supervision
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-								"/actuator/health", "/actuator/health/**")
+								"/actuator/health", "/actuator/health/**", "/actuator/prometheus")
 						.permitAll()
 
 						// Lecture des soumissions / contexte / éligibilité

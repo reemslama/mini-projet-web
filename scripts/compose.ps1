@@ -113,7 +113,7 @@ switch ($Action) {
         switch ($Mode) {
             'dev' {
                 Write-Host '==> Starting dev mode (minimal slice, single replicas)'
-                & docker compose up -d keycloak-db keycloak rabbitmq ms3-db ms5-db eureka1 eureka2
+                & docker compose up -d keycloak-db keycloak rabbitmq ms3-db ms5-db eureka1 eureka2 prometheus grafana
                 if ($LASTEXITCODE -ne 0) { throw "docker compose up infra failed ($LASTEXITCODE)" }
                 Wait-Keycloak
                 & docker compose up -d --no-deps ms3-soumissions-1 ms5-verification-1 ms8-mcp-server api-gateway frontend

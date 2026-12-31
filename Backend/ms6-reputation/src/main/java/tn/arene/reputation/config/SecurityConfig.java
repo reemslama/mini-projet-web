@@ -30,7 +30,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-                                "/actuator/health", "/actuator/health/**",
+                                "/actuator/health", "/actuator/health/**", "/actuator/prometheus",
                                 "/api/reputation/instance").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rankings", "/api/rankings/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/developers/*/reputation",
