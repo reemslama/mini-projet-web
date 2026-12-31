@@ -209,7 +209,7 @@
       "firstBrokerLoginFlowAlias": "first broker login",
       "config": {
         "clientId": "Ov23liNbtmgB80pykcDi",
-        "clientSecret": "CHANGE_ME",
+        "clientSecret": "7107aebdcbe8c7614b244676fb0b293e0c3738f2",
         "defaultScope": "read:user user:email",
         "syncMode": "IMPORT",
         "useJwksUrl": "true"
@@ -229,7 +229,7 @@
       "firstBrokerLoginFlowAlias": "first broker login",
       "config": {
         "clientId": "95002172993-tdj42c9bum4mhd7k90n0tgevav2shfu9.apps.googleusercontent.com",
-        "clientSecret": "CHANGE_ME",
+        "clientSecret": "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",
         "defaultScope": "openid profile email",
         "syncMode": "IMPORT"
       }
