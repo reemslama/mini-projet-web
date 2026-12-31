@@ -748,6 +748,7 @@ services:
     mem_limit: 240m
     environment: &gateway-env
       <<: *jvm-boot3
+      GATEWAY_PORT: "8080"
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
     command:
