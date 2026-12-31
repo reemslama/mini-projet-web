@@ -16,6 +16,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
+if [[ -f "$REPO_ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$REPO_ROOT/.env"
+  set +a
+fi
+
 usage() {
   sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
@@ -40,12 +47,46 @@ need() { command -v "$1" >/dev/null 2>&1 || { echo "ERROR: '$1' not found." >&2;
 need docker
 docker compose version >/dev/null 2>&1 || { echo "ERROR: docker compose v2 is required." >&2; exit 1; }
 
+
+configure_keycloak_idps() {
+  local github_secret="${GITHUB_CLIENT_SECRET:-}" google_secret="${GOOGLE_CLIENT_SECRET:-}"
+  local admin_password="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
+  if [[ -z "$github_secret" && -z "$google_secret" ]]; then return 0; fi
+  local token
+  token=$(curl -s -X POST "http://localhost:8180/realms/master/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=admin-cli -d "username=admin" -d "password=${admin_password}" \
+    | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)
+  if [[ -z "$token" ]]; then echo "WARNING: could not authenticate to Keycloak Admin API to configure OAuth IdPs." >&2; return 0; fi
+  for pair in "github:${github_secret}" "google:${google_secret}"; do
+    local alias="${pair%%:*}" secret="${pair#*:}"
+    [[ -z "$secret" || "$secret" == "CHANGE_ME" ]] && continue
+    python3 - "$alias" "$secret" "$token" <<'PYEOF' || true
+import json, sys, urllib.request
+alias, secret, token = sys.argv[1], sys.argv[2], sys.argv[3]
+base = "http://localhost:8180/admin/realms/arene/identity-provider/instances/" + alias
+headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+try:
+    provider = json.load(urllib.request.urlopen(urllib.request.Request(base, headers=headers), timeout=5))
+    provider.setdefault("config", {})["clientSecret"] = secret
+    req = urllib.request.Request(base, data=json.dumps(provider).encode(), headers=headers, method="PUT")
+    urllib.request.urlopen(req, timeout=5)
+    print("  Keycloak IdP configured: " + alias)
+except Exception as exc:
+    print("WARNING: Keycloak IdP update failed for %s: %s" % (alias, exc), file=sys.stderr)
+PYEOF
+  done
+}
+
 wait_keycloak() {
   local code
   echo "==> Waiting for Keycloak realm arene..."
   for i in $(seq 1 90); do
     code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8180/realms/arene/.well-known/openid-configuration 2>/dev/null || true)
-    if [[ "$code" == "200" ]]; then echo "  Keycloak ready: http://localhost:8180"; return 0; fi
+    if [[ "$code" == "200" ]]; then
+      echo "  Keycloak ready: http://localhost:8180"
+      configure_keycloak_idps
+      return 0
+    fi
     sleep 2
   done
   echo "WARNING: Keycloak did not become ready in time (last HTTP $code); see 'docker compose logs keycloak'." >&2

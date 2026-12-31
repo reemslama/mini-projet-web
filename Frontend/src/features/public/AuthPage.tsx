@@ -14,7 +14,7 @@ import { participantsApi } from "../../api-clients/ms2-participants";
 import { KEYCLOAK_CONFIG } from "../../core/config/environment";
 
 export function AuthPage() {
-  const { ready, isAuthenticated, user, roles, loginWithPassword } = useAuth();
+  const { ready, isAuthenticated, user, roles, loginWithPassword, loginWithProvider } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnUrl = searchParams.get("returnUrl");
@@ -126,8 +126,9 @@ export function AuthPage() {
             className="btn btn-secondary social"
             onClick={() => {
               setError(null);
-              setIdpNote(
-                "La connexion GitHub n'est pas encore configurée. Utilisez votre e-mail et votre mot de passe.",
+              setIdpNote(null);
+              void loginWithProvider("github").catch((err) =>
+                setError(err instanceof AuthError ? err.message : "Connexion GitHub impossible."),
               );
             }}
           >
@@ -144,8 +145,9 @@ export function AuthPage() {
             className="btn btn-secondary social"
             onClick={() => {
               setError(null);
-              setIdpNote(
-                "La connexion Google n'est pas encore configurée. Utilisez votre e-mail et votre mot de passe.",
+              setIdpNote(null);
+              void loginWithProvider("google").catch((err) =>
+                setError(err instanceof AuthError ? err.message : "Connexion Google impossible."),
               );
             }}
           >

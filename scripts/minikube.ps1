@@ -33,6 +33,45 @@ $Namespace = 'arene'
 
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 
+
+function Get-DotEnvValue([string]$Key) {
+    $existing = [Environment]::GetEnvironmentVariable($Key)
+    if ($existing) { return $existing }
+    $envFile = Join-Path $RepoRoot '.env'
+    if (Test-Path $envFile) {
+        foreach ($line in Get-Content $envFile) {
+            if ($line -match "^\s*$([regex]::Escape($Key))\s*=\s*(.*)$") { return $Matches[1].Trim() }
+        }
+    }
+    return $null
+}
+
+function Configure-KeycloakIdps {
+    $github = Get-DotEnvValue 'GITHUB_CLIENT_SECRET'
+    $google = Get-DotEnvValue 'GOOGLE_CLIENT_SECRET'
+    if (-not $github -and -not $google) { return }
+    $adminPassword = Get-DotEnvValue 'KEYCLOAK_ADMIN_PASSWORD'
+    if (-not $adminPassword) { $adminPassword = 'admin' }
+    try {
+        $tokenBody = @{ grant_type='password'; client_id='admin-cli'; username='admin'; password=$adminPassword }
+        $tokenRes = Invoke-RestMethod -Method Post -Uri 'http://localhost:8180/realms/master/protocol/openid-connect/token' -Body $tokenBody -TimeoutSec 10
+        $headers = @{ Authorization = "Bearer $($tokenRes.access_token)"; 'Content-Type' = 'application/json' }
+        foreach ($pair in @(@('github', $github), @('google', $google))) {
+            $alias = $pair[0]; $secret = $pair[1]
+            if (-not $secret -or $secret -eq 'CHANGE_ME') { continue }
+            $uri = "http://localhost:8180/admin/realms/arene/identity-provider/instances/$alias"
+            $provider = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers -TimeoutSec 10
+            if (-not $provider.config) { $provider | Add-Member -NotePropertyName config -NotePropertyValue @{} }
+            $provider.config.clientSecret = $secret
+            $json = $provider | ConvertTo-Json -Depth 10
+            Invoke-RestMethod -Method Put -Uri $uri -Headers $headers -Body $json -TimeoutSec 10 | Out-Null
+            Write-Host "  Keycloak IdP configured: $alias"
+        }
+    } catch {
+        Write-Warning "Could not configure Keycloak OAuth IdPs: $($_.Exception.Message)"
+    }
+}
+
 function Need-Command([string]$Name) {
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
         throw "ERROR: '$Name' not found."
@@ -206,7 +245,7 @@ switch ($Action) {
             } catch {}
             Start-Sleep -Seconds 2
         }
-        if (-not $ready) { Write-Warning 'Keycloak realm not ready yet; check kubectl -n arene logs deploy/keycloak.' }
+        if (-not $ready) { Write-Warning 'Keycloak realm not ready yet; check kubectl -n arene logs deploy/keycloak.' } else { Configure-KeycloakIdps }
 
         Write-Host ''
         Write-Host "Mode '$Mode' is ready on Minikube."

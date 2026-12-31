@@ -18,6 +18,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
+if [[ -f "$REPO_ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$REPO_ROOT/.env"
+  set +a
+fi
+
 NAMESPACE="arene"
 ACTION="${1:-start}"
 if [[ $# -gt 0 ]]; then shift; fi
@@ -50,6 +57,36 @@ start_cluster() {
   minikube start --driver="${MINIKUBE_DRIVER:-docker}" --memory="${memory}" --cpus="${cpus}" --wait=all --wait-timeout="${MINIKUBE_WAIT:-300s}"
   minikube update-context >/dev/null 2>&1 || true
   kubectl config use-context minikube >/dev/null 2>&1 || true
+}
+
+
+configure_keycloak_idps() {
+  local github_secret="${GITHUB_CLIENT_SECRET:-}" google_secret="${GOOGLE_CLIENT_SECRET:-}"
+  local admin_password="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
+  if [[ -z "$github_secret" && -z "$google_secret" ]]; then return 0; fi
+  local token
+  token=$(curl -s -X POST "http://localhost:8180/realms/master/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=admin-cli -d "username=admin" -d "password=${admin_password}" \
+    | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)
+  if [[ -z "$token" ]]; then echo "WARNING: could not authenticate to Keycloak Admin API to configure OAuth IdPs." >&2; return 0; fi
+  for pair in "github:${github_secret}" "google:${google_secret}"; do
+    local alias="${pair%%:*}" secret="${pair#*:}"
+    [[ -z "$secret" || "$secret" == "CHANGE_ME" ]] && continue
+    python3 - "$alias" "$secret" "$token" <<'PYEOF' || true
+import json, sys, urllib.request
+alias, secret, token = sys.argv[1], sys.argv[2], sys.argv[3]
+base = "http://localhost:8180/admin/realms/arene/identity-provider/instances/" + alias
+headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+try:
+    provider = json.load(urllib.request.urlopen(urllib.request.Request(base, headers=headers), timeout=5))
+    provider.setdefault("config", {})["clientSecret"] = secret
+    req = urllib.request.Request(base, data=json.dumps(provider).encode(), headers=headers, method="PUT")
+    urllib.request.urlopen(req, timeout=5)
+    print("  Keycloak IdP configured: " + alias)
+except Exception as exc:
+    print("WARNING: Keycloak IdP update failed for %s: %s" % (alias, exc), file=sys.stderr)
+PYEOF
+  done
 }
 
 wait_api() {
@@ -192,6 +229,8 @@ start_app() {
   done
   if [[ "$code" != "200" ]]; then
     echo "WARNING: Keycloak realm not ready yet (HTTP $code); check 'kubectl -n arene logs deploy/keycloak'." >&2
+  else
+    configure_keycloak_idps
   fi
 
   echo
