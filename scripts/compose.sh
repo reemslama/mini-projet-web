@@ -112,7 +112,7 @@ case "$ACTION" in
     case "$MODE" in
       dev)
         echo "==> Starting dev mode (minimal slice, single replicas)"
-        docker compose up -d keycloak-db keycloak rabbitmq ms3-db ms5-db eureka1 eureka2
+        docker compose up -d keycloak-db keycloak rabbitmq ms3-db ms5-db eureka1 eureka2 prometheus grafana
         wait_keycloak
         docker compose up -d --no-deps ms3-soumissions-1 ms5-verification-1 ms8-mcp-server api-gateway frontend
         ;;
@@ -130,10 +130,12 @@ case "$ACTION" in
     echo "==> Containers:"
     docker compose --profile prod ps
     echo
-    echo "Frontend: http://localhost:14200 / 14201 (prod)"
-    echo "Gateway:  http://localhost:18080 / 18081 (prod)"
-    echo "Eureka:   http://localhost:18761 and http://localhost:18762"
-    echo "Keycloak: http://localhost:8180"
+    echo "Frontend:   http://localhost:14200 / 14201 (prod)"
+    echo "Gateway:    http://localhost:18080 / 18081 (prod)"
+    echo "Eureka:     http://localhost:18761 and http://localhost:18762"
+    echo "Keycloak:   http://localhost:8180"
+    echo "Prometheus: http://localhost:9090"
+    echo "Grafana:    http://localhost:3001 (admin/admin)"
     echo "Stop:     scripts/compose.sh stop"
     ;;
   stop|down)

@@ -864,6 +864,46 @@ services:
     networks:
       - arene-network
 
+  # --- MONITORING (low memory) ---
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    hostname: prometheus
+    mem_limit: 128m
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=2d"
+      - "--storage.tsdb.retention.size=64MB"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - arene-network
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    hostname: grafana
+    mem_limit: 160m
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - arene-network
+
 # RESEAU COMMUN
 networks:
   arene-network:
@@ -899,3 +939,5 @@ volumes:
   frontend_logs:
   frontend2_logs:
   keycloak2_data:
+  prometheus_data:
+  grafana_data:

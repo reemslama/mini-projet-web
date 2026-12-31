@@ -46,7 +46,7 @@ public class SecurityConfig {
 		return http.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health", "/actuator/health/**", "/v3/api-docs/**",
+						.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus", "/v3/api-docs/**",
 								"/swagger-ui.html", "/swagger-ui/**", "/.well-known/**")
 						.permitAll()
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
