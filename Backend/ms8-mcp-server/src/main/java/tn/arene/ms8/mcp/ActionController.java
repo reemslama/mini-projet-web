@@ -46,10 +46,10 @@ public class ActionController {
 		return toolService.callToolRaw("get_submission_context", Map.of("submissionId", submissionId.toString()));
 	}
 
-	@GetMapping("/verifications/{verificationId}")
-	@Operation(summary = "Get verification", description = "Read-only. Mirrors MCP tool get_verification.")
-	public Object getVerification(@PathVariable UUID verificationId) {
-		return toolService.callToolRaw("get_verification", Map.of("verificationId", verificationId.toString()));
+	@GetMapping("/verifications/{submissionId}")
+	@Operation(summary = "Get verification report", description = "Read-only. Returns latest MS5 similarity report for a submission. Mirrors MCP tool get_verification.")
+	public Object getVerification(@PathVariable UUID submissionId) {
+		return toolService.callToolRaw("get_verification", Map.of("submissionId", submissionId.toString()));
 	}
 
 	@GetMapping("/developers/{developerId}/reputation")

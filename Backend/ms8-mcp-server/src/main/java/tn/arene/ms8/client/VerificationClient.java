@@ -8,20 +8,25 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 
-/** Feign client for MS5 verification (read + gated launch). */
-@FeignClient(name = "ms5-verification", url = "${ms5.feign.url:}", path = "/api/verifications")
+/**
+ * Feign client for MS5 similarity verification.
+ * <p>
+ * MS5 exposes similarity analysis (not the legacy /api/verifications API): the MCP
+ * "verification" tools map to this real contract.
+ * </p>
+ */
+@FeignClient(name = "ms5-verification", url = "${ms5.feign.url:}", path = "/api/similarity")
 public interface VerificationClient {
 
-	@GetMapping("/{id}")
-	Map<String, Object> getVerification(@PathVariable("id") UUID id);
+	/** Latest similarity report for a submission (404 if none computed yet). */
+	@GetMapping("/{submissionId}")
+	Map<String, Object> getVerification(@PathVariable("submissionId") UUID submissionId);
 
 	/**
-	 * Launches a verification. MS5 only requires submissionId; it enriches the rest server-side.
-	 * Actor is a fixed MCP identifier (not user-controlled tool arg).
+	 * Launches similarity analysis for a submission. MS5 accepts {submissionId, challengeId?}
+	 * and resolves missing data server-side via MS3.
 	 */
-	@PostMapping
-	Map<String, Object> launchVerification(@RequestBody Map<String, Object> body,
-			@RequestHeader(value = "X-Requested-By", defaultValue = "mcp:ms8") String requestedBy);
+	@PostMapping("/analyze")
+	Map<String, Object> launchVerification(@RequestBody Map<String, Object> body);
 }
