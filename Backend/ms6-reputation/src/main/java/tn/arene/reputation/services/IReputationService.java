@@ -24,7 +24,7 @@ public interface IReputationService {
     void revokeBadge(Long badgeId);
 
     // Evenements
-    /** @return true si applique, false si doublon ignore (idempotence). */
+    /** @return true si applique, false si ignore (doublon, ou rejet apres une evaluation reussie). */
     boolean ingest(ReputationEventRequest request);
     List<EventResponse> findEvents(UUID developerId);
     void deleteEvent(Long eventId);

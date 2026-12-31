@@ -1,6 +1,6 @@
 package tn.arene.reputation.entities;
 
-/** Types d'evenements recus de MS4 (winners.declared) et MS5 (verification.completed). */
+/** Types d'evenements recus de MS4 (winner.declared, evaluation.completed). */
 public enum ReputationEventType {
     CHALLENGE_WON(100),
     SUBMISSION_PASSED(20),

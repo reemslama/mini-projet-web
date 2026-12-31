@@ -1,6 +1,7 @@
 package tn.arene.reputation.services.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import tn.arene.reputation.dto.ReputationEventRequest;
 import tn.arene.reputation.dto.Responses.*;
 import tn.arene.reputation.entities.Badge;
 import tn.arene.reputation.entities.ReputationEvent;
+import tn.arene.reputation.entities.ReputationEventType;
 import tn.arene.reputation.entities.ReputationProfile;
 import tn.arene.reputation.exceptions.GlobalExceptionHandler.ConflictException;
 import tn.arene.reputation.exceptions.GlobalExceptionHandler.NotFoundException;
@@ -23,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -117,7 +120,17 @@ public class ReputationServiceImpl implements IReputationService {
     @Override
     public boolean ingest(ReputationEventRequest req) {
         if (events.existsByTypeAndDeveloperIdAndChallengeId(req.type(), req.developerId(), req.challengeId())) {
-            return false; // doublon : deja compte une fois
+            log.info("Doublon ignoré : {} déjà compté (developer={}, challenge={})",
+                    req.type(), req.developerId(), req.challengeId());
+            return false;
+        }
+        // Plusieurs experts par soumission : une seule evaluation reussie suffit, un rejet tardif est ignore
+        if (req.type() == ReputationEventType.SUBMISSION_REJECTED
+                && events.existsByTypeAndDeveloperIdAndChallengeId(
+                        ReputationEventType.SUBMISSION_PASSED, req.developerId(), req.challengeId())) {
+            log.info("Rejet ignoré : une évaluation réussie existe déjà (developer={}, challenge={})",
+                    req.developerId(), req.challengeId());
+            return false;
         }
         ReputationProfile p = getOrCreateByDeveloper(req.developerId());
         p.apply(ReputationEvent.of(req.type(), req.developerId(), req.challengeId(), req.weight(), req.occurredAt()));
