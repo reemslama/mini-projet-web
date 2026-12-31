@@ -15,39 +15,39 @@ scrape_configs:
   - job_name: api-gateway
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['api-gateway:8080']
+      - targets: ['api-gateway:8080', 'api-gateway-2:8080']
 
   - job_name: ms1-challenges
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms1-challenges-1:8081']
+      - targets: ['ms1-challenges-1:8081', 'ms1-challenges-2:8081']
 
   - job_name: ms2-participants
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms2-participants-1:8082']
+      - targets: ['ms2-participants-1:8082', 'ms2-participants-2:8082']
 
   - job_name: ms3-soumissions
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms3-soumissions-1:8083']
+      - targets: ['ms3-soumissions-1:8083', 'ms3-soumissions-2:8083']
 
   - job_name: ms4-evaluation
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms4-evaluation-1:8084']
+      - targets: ['ms4-evaluation-1:8084', 'ms4-evaluation-2:8084']
 
   - job_name: ms5-verification
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms5-verification-1:8085']
+      - targets: ['ms5-verification-1:8085', 'ms5-verification-2:8085']
 
   - job_name: ms6-reputation
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms6-reputation-1:8086']
+      - targets: ['ms6-reputation-1:8086', 'ms6-reputation-2:8086']
 
   - job_name: ms8-mcp-server
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['ms8-mcp-server:8089']
+      - targets: ['ms8-mcp-server:8089', 'ms8-mcp-server-2:8089']
