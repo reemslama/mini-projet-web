@@ -59,16 +59,18 @@ public class McpToolService {
 						Map.of("type", "object", "properties",
 								Map.of("submissionId", Map.of("type", "string", "format", "uuid")),
 								"required", List.of("submissionId"), "additionalProperties", false)),
-				tool("get_verification", "Get verification status/result by verificationId (MS5). Read-only.",
+				tool("get_verification",
+						"Get the latest MS5 similarity/verification report for a submission (by submissionId). Read-only.",
 						Map.of("type", "object", "properties",
-								Map.of("verificationId", Map.of("type", "string", "format", "uuid")),
-								"required", List.of("verificationId"), "additionalProperties", false)),
+								Map.of("submissionId",
+										Map.of("type", "string", "format", "uuid", "description", "Submission UUID")),
+								"required", List.of("submissionId"), "additionalProperties", false)),
 				tool("get_reputation", "Get developer reputation by developerId (MS6). Read-only.",
 						Map.of("type", "object", "properties",
 								Map.of("developerId", Map.of("type", "string", "format", "uuid")),
 								"required", List.of("developerId"), "additionalProperties", false)),
 				tool("launch_verification",
-						"Launch MS5 verification for a submission (mutating but idempotent). "
+						"Launch MS5 similarity verification for a submission (mutating but idempotent). "
 								+ "Gated by ms8.tools.launch-verification.enabled (default false).",
 						Map.of("type", "object", "properties",
 								Map.of("submissionId", Map.of("type", "string", "format", "uuid",
@@ -99,7 +101,7 @@ public class McpToolService {
 		return switch (name) {
 			case "list_challenges" -> challengeClient.listChallenges(optionalString(args, "status"));
 			case "get_submission_context" -> submissionClient.getSubmissionContext(requiredUuid(args, "submissionId"));
-			case "get_verification" -> verificationClient.getVerification(requiredUuid(args, "verificationId"));
+			case "get_verification" -> verificationClient.getVerification(requiredUuidAny(args, "submissionId", "verificationId"));
 			case "get_reputation" -> reputationClient.getReputation(requiredUuid(args, "developerId"));
 			case "launch_verification" -> launchVerificationRaw(args);
 			default -> throw new IllegalArgumentException("Unknown tool: " + name);
@@ -113,10 +115,10 @@ public class McpToolService {
 		}
 		validateOnlyAllowedKeys(args, LAUNCH_ALLOWED_KEYS, "launch_verification");
 		UUID submissionId = requiredUuid(args, "submissionId");
-		// Only submissionId is sent; MS5 enriches server-side. Actor is fixed (not tool-controlled).
+		// Only submissionId is sent; MS5 enriches server-side.
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("submissionId", submissionId.toString());
-		return verificationClient.launchVerification(body, "mcp:ms8");
+		return verificationClient.launchVerification(body);
 	}
 
 	private static void validateOnlyAllowedKeys(Map<String, Object> args, Set<String> allowed, String toolName) {
@@ -132,19 +134,28 @@ public class McpToolService {
 	}
 
 	private static UUID requiredUuid(Map<String, Object> args, String field) {
-		if (args == null || !args.containsKey(field) || args.get(field) == null) {
-			throw new IllegalArgumentException(field + " is required");
+		return requiredUuidAny(args, field);
+	}
+
+	private static UUID requiredUuidAny(Map<String, Object> args, String... fields) {
+		if (args == null) {
+			throw new IllegalArgumentException(fields[0] + " is required");
 		}
-		Object value = args.get(field);
-		if (!(value instanceof String s) || s.isBlank()) {
-			throw new IllegalArgumentException(field + " must be a UUID string");
+		for (String field : fields) {
+			if (args.containsKey(field) && args.get(field) != null) {
+				Object value = args.get(field);
+				if (!(value instanceof String s) || s.isBlank()) {
+					throw new IllegalArgumentException(field + " must be a UUID string");
+				}
+				try {
+					return UUID.fromString(s.trim());
+				}
+				catch (IllegalArgumentException e) {
+					throw new IllegalArgumentException(field + " must be a valid UUID");
+				}
+			}
 		}
-		try {
-			return UUID.fromString(s.trim());
-		}
-		catch (IllegalArgumentException e) {
-			throw new IllegalArgumentException(field + " must be a valid UUID");
-		}
+		throw new IllegalArgumentException(fields[0] + " is required");
 	}
 
 	private static String optionalString(Map<String, Object> args, String field) {

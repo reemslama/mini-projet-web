@@ -807,6 +807,24 @@ services:
     networks:
       - arene-network
 
+  # NGROK tunnel for MCP/API gateway (containerized; no manual host ngrok).
+  # Start: NGROK_AUTHTOKEN=... docker compose --profile tunnel up -d ngrok-mcp
+  # Inspect public URL: http://localhost:4040 (or: docker compose logs ngrok-mcp)
+  ngrok-mcp:
+    image: ngrok/ngrok:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ["http", "api-gateway:8080", "--log=stdout"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-3OC8RtZc1ytQaZLkkFYbp6C07l8_2edv8ksACe2Y5RjnHeWzs}
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      api-gateway:
+        condition: service_started
+    networks:
+      - arene-network
+
   # FRONTEND REACT (Astryx) — build from ./Frontend, serves built dist on Bun :3000
   frontend:
     build:
