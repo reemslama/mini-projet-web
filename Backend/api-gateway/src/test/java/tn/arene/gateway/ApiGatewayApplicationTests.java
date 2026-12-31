@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
-        "spring.cloud.discovery.enabled=false"
+        "spring.cloud.discovery.enabled=false",
+        "gateway.security.enabled=false"
 })
 class ApiGatewayApplicationTests {
 
@@ -38,14 +39,15 @@ class ApiGatewayApplicationTests {
     }
 
     @Test
-    void allSixServicesAreRoutedThroughEureka() {
+    void allServicesAreRoutedThroughEureka() {
         List<Route> routes = routeLocator.getRoutes().collectList().block();
         assertThat(routes).isNotNull();
 
         Map<String, Route> byId = routes.stream().collect(Collectors.toMap(Route::getId, route -> route));
         assertThat(byId).containsOnlyKeys(
                 "ms1-challenges", "participants", "ms3-soumissions",
-                "ms4-evaluation", "ms5-verification", "ms6-reputation");
+                "ms4-evaluation", "ms5-verification", "ms6-reputation",
+                "ms8-mcp-server", "ms-notifications");
 
         assertThat(byId.get("ms1-challenges").getUri().toString()).isEqualTo("lb://ms1-challenges");
         assertThat(byId.get("participants").getUri().toString()).isEqualTo("lb://participants");
@@ -53,6 +55,8 @@ class ApiGatewayApplicationTests {
         assertThat(byId.get("ms4-evaluation").getUri().toString()).isEqualTo("lb://ms4-evaluation");
         assertThat(byId.get("ms5-verification").getUri().toString()).isEqualTo("lb://ms5-verification");
         assertThat(byId.get("ms6-reputation").getUri().toString()).isEqualTo("lb://ms6-reputation");
+        assertThat(byId.get("ms8-mcp-server").getUri().toString()).isEqualTo("lb://ms8-mcp-server");
+        assertThat(byId.get("ms-notifications").getUri().toString()).isEqualTo("lb://ms-notifications");
 
         assertThat(byId.get("participants").getPredicate().toString()).contains("/ms2/**");
         assertThat(byId.get("participants").getFilters()).hasSize(1);

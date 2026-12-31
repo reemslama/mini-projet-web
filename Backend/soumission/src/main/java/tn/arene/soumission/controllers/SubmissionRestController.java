@@ -22,10 +22,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import tn.arene.soumission.client.ChallengeDto;
+import tn.arene.soumission.client.ParticipantDto;
 import tn.arene.soumission.dto.ChallengeEligibilityResponse;
 import tn.arene.soumission.dto.ParticipantProfileResponse;
 import tn.arene.soumission.dto.SubmissionContextResponse;
 import tn.arene.soumission.dto.SubmissionCreateRequest;
+import tn.arene.soumission.dto.SubmissionEnrichedResponse;
 import tn.arene.soumission.dto.SubmissionResponse;
 import tn.arene.soumission.dto.VerdictRequest;
 import tn.arene.soumission.dto.VerdictResponse;
@@ -107,6 +110,31 @@ public class SubmissionRestController {
 	@GetMapping("/{id}/context")
 	public SubmissionContextResponse context(@PathVariable UUID id) {
 		return submissionService.getSubmissionContext(id);
+	}
+
+	@Operation(summary = "Détail enrichi d'une soumission (2 appels OpenFeign vers MS1 et MS2)")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Soumission enrichie trouvée"),
+			@ApiResponse(responseCode = "404", description = "Soumission ou candidat introuvable"),
+			@ApiResponse(responseCode = "502", description = "Réponse JSON illisible"),
+			@ApiResponse(responseCode = "503", description = "Service distant indisponible")
+	})
+	@GetMapping("/{id}/details")
+	public SubmissionEnrichedResponse getDetailsById(
+			@Parameter(description = "UUID de la soumission", required = true) @PathVariable UUID id) {
+		return submissionService.findDetailsById(id);
+	}
+
+	@Operation(summary = "Démonstration OpenFeign : consulter un candidat de MS2 par son id")
+	@GetMapping("/participants/{id}")
+	public ParticipantDto getRemoteParticipant(@PathVariable UUID id) {
+		return submissionService.findRemoteParticipant(id);
+	}
+
+	@Operation(summary = "Démonstration OpenFeign : consulter un défi de MS1 par son id")
+	@GetMapping("/challenges/{id}")
+	public ChallengeDto getRemoteChallenge(@PathVariable UUID id) {
+		return submissionService.findRemoteChallenge(id);
 	}
 
 	/**

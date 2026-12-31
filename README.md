@@ -152,6 +152,45 @@ curl -X POST http://localhost:18080/ms3/api/submissions \
 
 Swagger par MS via la Gateway : `http://localhost:18080/ms3/v3/api-docs`, `/ms4/v3/api-docs`, `/ms5/v3/api-docs`.
 
+La Gateway est un **OAuth2 Resource Server** (`Backend/api-gateway/.../config/SecurityConfig.java`) :
+elle vérifie la signature, l'émetteur (`KEYCLOAK_ISSUER_URI`, par défaut `http://localhost:8180/realms/arene`)
+et l'expiration du JWT Keycloak avant de router vers `/ms1/**` … `/ms8/**`, `/ms-notif/**`
+et transmet `Authorization: Bearer ...` aux microservices. Sans token, une requête vers un service
+renvoie `401 Unauthorized` ; `/eureka/**`, `/actuator/health` et la documentation Swagger restent publics.
+Pour les tests locaux sans Keycloak, désactiver la vérification avec `--gateway.security.enabled=false`
+(ou `GATEWAY_SECURITY_ENABLED=false`).
+
+Flux *Client Credentials* de l'atelier (Postman → Authorization → OAuth 2.0 → Client Credentials) :
+client `gateway`, secret `arene-gateway-secret` (pré-importé dans `keycloak/arene-realm.json`, rôle
+`DEVELOPER` pour le compte de service), URL du token
+`http://localhost:8180/realms/arene/protocol/openid-connect/token`, Client Authentication :
+*Send as Basic Auth header*, scope vide.
+
+#### Atelier « Sécurisation d'un microservice avec Keycloak » (MS2 Participants)
+
+`Backend/ms2-participants` est aussi un **OAuth2 Resource Server** (`.../config/SecurityConfig.java`) :
+`@EnableMethodSecurity` + `@PreAuthorize` appliquent les rôles Keycloak sur les méthodes
+(lecture : `ADMIN`, `USER`, `DEVELOPER`, `EXPERT`, `COMPANY`, `SERVICE_MS1/MS3/MS5` ;
+écriture : `ADMIN`, `DEVELOPER`, `COMPANY`, `SERVICE_MS1`). Sans JWT, `/api/**` renvoie `401` ;
+`/actuator/**` et Swagger restent publics. Pour les tests locaux sans Keycloak :
+`--ms2.security.enabled=false` (ou `MS2_SECURITY_ENABLED=false`).
+
+Client confidentiel `candidat-service` (secret `candidat-service-secret`), rôles de client `admin` et
+`user`, utilisateurs `ahmed` / `ahmed1234` (`admin`) et `amine` / `amine1234` (`user`), tous pré-importés
+dans `keycloak/arene-realm.json`. Flux Postman : Authorization → OAuth 2.0 → *Password Credentials*,
+Access Token URL `http://localhost:8180/realms/arene/protocol/openid-connect/token`,
+Client ID `candidat-service`, Client Secret `candidat-service-secret`, Username `ahmed` (ou `amine`),
+Password `ahmed1234` (ou `amine1234`), Scope `openid`, Client Authentication *Send as Basic Auth header*.
+
+```bash
+# Sans token -> 401 ; avec le token ahmed (admin) -> 200 ; avec amine (user) -> 200 en GET, 403 en POST
+curl -i "http://localhost:18082/api/participants/hello"
+curl -H "Authorization: Bearer $CANDIDAT_TOKEN" "http://localhost:18082/api/participants/hello"
+```
+
+La Gateway transmet l'en-tête `Authorization` et MS1 propage le JWT dans ses appels OpenFeign
+(avec repli `client_credentials` sur `arene-service` pour les appels sans contexte HTTP).
+
 Le frontend appelle uniquement `/api/...` : Nginx reverse-proxy vers `api-gateway:8080`, puis la Gateway
 résout `lb://msN-...` via les deux pairs Eureka (2 instances par MS = round robin). MS3/MS4/MS5 communiquent
 aussi en asynchrone via `rabbitmq` et en synchrone via OpenFeign + Eureka.
@@ -195,6 +234,68 @@ docker compose push
 
 Sur KillerCoda (cloud), supprimer les lignes `build:` du compose et lancer `docker compose up -d` :
 les images sont alors tirées depuis Docker Hub.
+
+### Compose dédié au cloud
+
+Le fichier [`docker-compose.cloud.yml`](docker-compose.cloud.yml) ne contient aucun bloc `build:`
+et peut être utilisé directement après publication des images sur Docker Hub.
+
+```bash
+export DOCKERHUB_USER=<username>
+docker compose -f docker-compose.cloud.yml pull
+docker compose -f docker-compose.cloud.yml up -d
+docker compose -f docker-compose.cloud.yml ps
+```
+
+Sur KillerCoda, récupérer le fichier puis lancer :
+
+```bash
+export DOCKERHUB_USER=<username>
+docker compose -f docker-compose.cloud.yml up -d
+docker compose -f docker-compose.cloud.yml ps
+```
+
+Ports cloud publics : Eureka `8761`, Gateway `18080`, Frontend `14200`, Keycloak `8180`,
+RabbitMQ `15672`, MS1 `8081`, MS2 `8082`, MS3 `8083`, MS4 `8084`, MS5 `8085`, MS6 `8086`.
+
+### Atelier « Dockerisation d'un MS » (MS2 Participants / « Candidat »)
+
+`Backend/ms2-participants/Dockerfile` suit le même principe que le Dockerfile de l'atelier
+(`FROM eclipse-temurin:17`, `EXPOSE 8082`, `ENTRYPOINT ["java", "-jar", "app.jar"]`), en
+multi-stage : `docker build` compile le JAR avec Maven puis ne copie que le JAR dans l'image JRE.
+
+**Partie I — Build & exécution locale :**
+
+```bash
+cd Backend/ms2-participants
+mvn -B clean install -DskipTests               # target/ms2-participants-1.0.0.jar
+docker build -t arene-ms2-participants:1.0 .
+docker run -d -p 18082:8082 --name demoContainer \
+  arene-ms2-participants:1.0 --spring.profiles.active=standalone
+curl http://localhost:18082/api/participants/hello
+curl http://localhost:18082/api/users
+```
+
+Le profil `standalone` (`application-standalone.properties`, embarqué dans l'image) replace MySQL
+par H2 en mémoire et désactive Keycloak, Eureka et RabbitMQ : le conteneur démarre seul, comme le
+projet `Candidat` de l'atelier. Dans la pile `docker compose`, MS2 garde MySQL/Keycloak/Eureka
+et la sécurité activée.
+
+**Partie II — Docker Hub & KillerCoda :**
+
+```bash
+docker login
+docker tag arene-ms2-participants:1.0 <username>/arene-ms2-participants:1.0
+docker push <username>/arene-ms2-participants:1.0
+# Pour publier les 10 images : DOCKERHUB_USER=<username> scripts/push-to-dockerhub.sh 1.0
+
+# Sur KillerCoda (Playgrounds → Ubuntu) :
+docker pull <username>/arene-ms2-participants:1.0
+docker run -d -p 8082:8082 --name candidat1 \
+  <username>/arene-ms2-participants:1.0 --spring.profiles.active=standalone
+curl http://localhost:8082/api/participants/hello
+# Puis exposer le port 8082 via Traffic / Ports
+```
 
 ## Rapport
 

@@ -4,24 +4,31 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import tn.arene.soumission.client.ChallengeClient;
+import tn.arene.soumission.client.ChallengeDto;
+import tn.arene.soumission.client.ParticipantClient;
+import tn.arene.soumission.client.ParticipantDto;
 import tn.arene.soumission.dto.ChallengeEligibilityResponse;
 import tn.arene.soumission.dto.ParticipantProfileResponse;
 import tn.arene.soumission.dto.SubmissionContextResponse;
 import tn.arene.soumission.dto.SubmissionCreateRequest;
+import tn.arene.soumission.dto.SubmissionEnrichedResponse;
 import tn.arene.soumission.dto.SubmissionResponse;
-import tn.arene.soumission.dto.remote.ChallengeDto;
-import tn.arene.soumission.dto.remote.ParticipantDto;
 import tn.arene.soumission.entities.Submission;
 import tn.arene.soumission.entities.SubmissionStatus;
 import tn.arene.soumission.entities.VerdictResult;
+import tn.arene.soumission.exceptions.ConflictException;
 import tn.arene.soumission.exceptions.ResourceNotFoundException;
 import tn.arene.soumission.messaging.SubmissionEventProducer;
 import tn.arene.soumission.repositories.SubmissionRepository;
 import tn.arene.soumission.services.ISubmissionService;
 import tn.arene.soumission.services.RemoteSubmissionValidator;
+import tn.arene.soumission.services.impl.SubmissionEnrichmentService.ChallengeLookup;
 
 @Service
 @Transactional(readOnly = true)
@@ -30,20 +37,60 @@ public class SubmissionServiceImpl implements ISubmissionService {
 	private final SubmissionRepository submissionRepository;
 	private final RemoteSubmissionValidator remoteValidator;
 	private final SubmissionEventProducer eventProducer;
+	private final ChallengeClient challengeClient;
+	private final ParticipantClient participantClient;
+	private final SubmissionEnrichmentService enrichmentService;
 
-	public SubmissionServiceImpl(SubmissionRepository submissionRepository,
+	@Value("${arene.feign.enabled:true}")
+	private boolean feignEnabled;
+
+	@Autowired
+	public SubmissionServiceImpl(
+			SubmissionRepository submissionRepository,
 			RemoteSubmissionValidator remoteValidator,
-			SubmissionEventProducer eventProducer) {
+			SubmissionEventProducer eventProducer,
+			ChallengeClient challengeClient,
+			ParticipantClient participantClient,
+			SubmissionEnrichmentService enrichmentService) {
 		this.submissionRepository = submissionRepository;
 		this.remoteValidator = remoteValidator;
 		this.eventProducer = eventProducer;
+		this.challengeClient = challengeClient;
+		this.participantClient = participantClient;
+		this.enrichmentService = enrichmentService;
 	}
 
 	@Override
 	@Transactional
 	public SubmissionResponse create(SubmissionCreateRequest request) {
+		if (request == null || request.challengeId() == null || request.applicantId() == null) {
+			throw new IllegalArgumentException("challengeId, applicantId et repoUrl sont obligatoires");
+		}
 		// Sync (2 microservices): valide le défi (MS1) + le candidat (MS2) avant création.
 		remoteValidator.validate(request.challengeId(), request.applicantId());
+
+		if (feignEnabled) {
+			// Règle 1 : le candidat doit exister dans MS2 Participants (sinon 404 / 503 / 502)
+			participantClient.findById(request.applicantId());
+
+			// Règle 2 : le défi doit exister dans MS1 Challenges (sinon 404 / 503 / 502)
+			ChallengeDto challenge = challengeClient.findById(request.challengeId());
+
+			// Règle 3 : le défi doit être ouvert aux soumissions (sinon 409 Conflict)
+			if (!challenge.isOpenForSubmission()) {
+				throw new ConflictException("Le défi " + request.challengeId()
+						+ " n'est pas ouvert aux soumissions (statut=" + challenge.status() + ")");
+			}
+
+			// Règle 4 : un candidat ne peut avoir qu'une soumission active par défi (sinon 409 Conflict)
+			submissionRepository.findByChallengeIdAndApplicantId(request.challengeId(), request.applicantId())
+					.filter(existing -> existing.getStatus() != SubmissionStatus.WITHDRAWN)
+					.ifPresent(existing -> {
+						throw new ConflictException("Le candidat " + request.applicantId()
+								+ " a déjà une soumission active pour le défi " + request.challengeId());
+					});
+		}
+
 		Submission submission = Submission.create(
 				request.challengeId(), request.applicantId(), request.repoUrl(), request.branch());
 		Submission saved = submissionRepository.save(submission);
@@ -66,10 +113,32 @@ public class SubmissionServiceImpl implements ISubmissionService {
 	}
 
 	@Override
+	public SubmissionEnrichedResponse findDetailsById(UUID id) {
+		Submission submission = requireEntity(id);
+		ParticipantDto participant = participantClient.findById(submission.getApplicantId());
+		ChallengeLookup lookup = enrichmentService.fetchChallenge(submission.getChallengeId());
+		return SubmissionEnrichedResponse.of(submission, participant, lookup.challenge(), lookup.statusNote());
+	}
+
+	@Override
+	public ParticipantDto findRemoteParticipant(UUID participantId) {
+		return participantClient.findById(participantId);
+	}
+
+	@Override
+	public ChallengeDto findRemoteChallenge(UUID challengeId) {
+		return challengeClient.findById(challengeId);
+	}
+
+	@Override
 	@Transactional
 	public SubmissionResponse submit(UUID id, String commitSha, LocalDateTime deadline) {
 		Submission submission = requireEntity(id);
-		submission.submit(commitSha, deadline);
+		LocalDateTime effectiveDeadline = deadline;
+		if (effectiveDeadline == null && feignEnabled) {
+			effectiveDeadline = challengeClient.findById(submission.getChallengeId()).deadline();
+		}
+		submission.submit(commitSha, effectiveDeadline);
 		Submission saved = submissionRepository.save(submission);
 		// Async #2: publier l'événement de soumission figée (vers pipeline vérification/MS5).
 		eventProducer.publishSubmissionSubmitted(saved);
@@ -111,7 +180,7 @@ public class SubmissionServiceImpl implements ISubmissionService {
 	@Override
 	public ChallengeEligibilityResponse checkChallengeEligibility(UUID challengeId) {
 		// Sync 1 (MS1 seulement)
-		ChallengeDto challenge = remoteValidator.getChallenge(challengeId);
+		var challenge = remoteValidator.getChallenge(challengeId);
 		boolean accepting = remoteValidator.isChallengeAccepting(challenge);
 		String reason = accepting ? "Le défi accepte les soumissions"
 				: "Le défi n'accepte pas les soumissions (statut=" + challenge.status()
@@ -123,7 +192,7 @@ public class SubmissionServiceImpl implements ISubmissionService {
 	@Override
 	public ParticipantProfileResponse getApplicantProfile(UUID applicantId) {
 		// Sync 2 (MS2 seulement)
-		ParticipantDto participant = remoteValidator.getParticipant(applicantId);
+		var participant = remoteValidator.getParticipant(applicantId);
 		long total = submissionRepository.findByApplicantId(applicantId).size();
 		return new ParticipantProfileResponse(
 				participant.id(), participant.pseudo(), participant.email(), total);
@@ -133,8 +202,8 @@ public class SubmissionServiceImpl implements ISubmissionService {
 	public SubmissionContextResponse getSubmissionContext(UUID submissionId) {
 		// Sync 3 (MS1 + MS2): enrichit la soumission avec les données distantes.
 		Submission submission = requireEntity(submissionId);
-		ChallengeDto challenge = remoteValidator.getChallenge(submission.getChallengeId());
-		ParticipantDto participant = remoteValidator.getParticipant(submission.getApplicantId());
+		var challenge = remoteValidator.getChallenge(submission.getChallengeId());
+		var participant = remoteValidator.getParticipant(submission.getApplicantId());
 		return new SubmissionContextResponse(SubmissionResponse.from(submission), challenge, participant);
 	}
 

@@ -4,10 +4,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import tn.arene.soumission.client.ChallengeDto;
+import tn.arene.soumission.client.ParticipantDto;
 import tn.arene.soumission.dto.ChallengeEligibilityResponse;
 import tn.arene.soumission.dto.ParticipantProfileResponse;
 import tn.arene.soumission.dto.SubmissionContextResponse;
 import tn.arene.soumission.dto.SubmissionCreateRequest;
+import tn.arene.soumission.dto.SubmissionEnrichedResponse;
 import tn.arene.soumission.dto.SubmissionResponse;
 import tn.arene.soumission.entities.Submission;
 import tn.arene.soumission.entities.SubmissionStatus;
@@ -21,6 +24,12 @@ public interface ISubmissionService {
 	List<SubmissionResponse> findByChallengeId(UUID challengeId, SubmissionStatus status);
 
 	SubmissionResponse findById(UUID id);
+
+	SubmissionEnrichedResponse findDetailsById(UUID id);
+
+	ParticipantDto findRemoteParticipant(UUID participantId);
+
+	ChallengeDto findRemoteChallenge(UUID challengeId);
 
 	/**
 	 * Soumet définitivement : fige le commit et contrôle la date limite.

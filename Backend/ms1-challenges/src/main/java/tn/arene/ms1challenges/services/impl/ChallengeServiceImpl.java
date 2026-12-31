@@ -20,6 +20,7 @@ import tn.arene.ms1challenges.entities.Prize;
 import tn.arene.ms1challenges.exceptions.BadRequestException;
 import tn.arene.ms1challenges.exceptions.ConflictException;
 import tn.arene.ms1challenges.exceptions.ResourceNotFoundException;
+import tn.arene.ms1challenges.messaging.ChallengeEventProducer;
 import tn.arene.ms1challenges.repositories.ChallengeRepository;
 import tn.arene.ms1challenges.services.IChallengeService;
 
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
 public class ChallengeServiceImpl implements IChallengeService {
 
     private final ChallengeRepository challengeRepository;
+    private final ChallengeEventProducer challengeEventProducer;
 
     @Override
     @Transactional
@@ -130,7 +132,7 @@ public class ChallengeServiceImpl implements IChallengeService {
         challenge.publish();
         Challenge published = challengeRepository.save(challenge);
         log.info("Défi publié : id={}, publishedAt={}", published.getId(), published.getPublishedAt());
-        // Note: Événement RabbitMQ 'challenge.published' déclenché ici
+        challengeEventProducer.publishChallengePublished(published);
         return ChallengeResponse.fromEntity(published);
     }
 

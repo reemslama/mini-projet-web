@@ -427,7 +427,11 @@ services:
     container_name: arene-ms1-challenges-1
     hostname: ms1-challenges-1
     mem_limit: 256m
-    environment: *jvm-boot3
+    environment:
+      <<: *jvm-boot3
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-arene-service}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
     command:
       - "--eureka.instance.hostname=ms1-challenges-1"
       - "--eureka.instance.instance-id=ms1-challenges-1"
@@ -453,7 +457,11 @@ services:
     container_name: arene-ms1-challenges-2
     hostname: ms1-challenges-2
     mem_limit: 256m
-    environment: *jvm-boot3
+    environment:
+      <<: *jvm-boot3
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-arene-service}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-arene-service-secret}
     command:
       - "--eureka.instance.hostname=ms1-challenges-2"
       - "--eureka.instance.instance-id=ms1-challenges-2"
@@ -508,6 +516,9 @@ services:
       SPRING_DATASOURCE_USERNAME: ms2user
       SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
       LOGGING_FILE_NAME: /logs/ms2.log
+      MS2_SECURITY_ENABLED: "true"
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
     command:
       - "--eureka.instance.hostname=ms2-participants-1"
       - "--eureka.instance.instance-id=ms2-participants-1"
@@ -517,6 +528,8 @@ services:
     depends_on:
       ms2-db:
         condition: service_healthy
+      keycloak:
+        condition: service_started
       eureka1:
         condition: service_started
       eureka2:
@@ -540,6 +553,9 @@ services:
       SPRING_DATASOURCE_USERNAME: ms2user
       SPRING_DATASOURCE_PASSWORD: ${MS2_DB_PASSWORD:-ms2pass}
       LOGGING_FILE_NAME: /logs/ms2.log
+      MS2_SECURITY_ENABLED: "true"
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
     command:
       - "--eureka.instance.hostname=ms2-participants-2"
       - "--eureka.instance.instance-id=ms2-participants-2"
@@ -549,6 +565,8 @@ services:
     depends_on:
       ms2-db:
         condition: service_healthy
+      keycloak:
+        condition: service_started
       eureka1:
         condition: service_started
       eureka2:
@@ -622,7 +640,10 @@ services:
     image: arene-api-gateway:1.0
     container_name: arene-api-gateway
     mem_limit: 240m
-    environment: *jvm-boot3
+    environment:
+      <<: *jvm-boot3
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/arene
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/arene/protocol/openid-connect/certs
     command:
       - "--eureka.client.service-url.defaultZone=http://eureka1:8761/eureka/,http://eureka2:8761/eureka/"
       - "--logging.level.org.springframework.cloud.gateway.filter.ReactiveLoadBalancerClientFilter=TRACE"
@@ -633,6 +654,8 @@ services:
       eureka1:
         condition: service_started
       eureka2:
+        condition: service_started
+      keycloak:
         condition: service_started
       ms3-soumissions-1:
         condition: service_started

@@ -10,9 +10,16 @@
       { "name": "ADMIN" },
       { "name": "EXPERT" },
       { "name": "COMPANY" },
+      { "name": "SERVICE_MS1" },
       { "name": "SERVICE_MS3" },
       { "name": "SERVICE_MS5" }
-    ]
+    ],
+    "client": {
+      "candidat-service": [
+        { "name": "admin" },
+        { "name": "user" }
+      ]
+    }
   },
   "clients": [
     {
@@ -50,14 +57,50 @@
       "attributes": {
         "use.jwt": "true"
       }
+    },
+    {
+      "clientId": "gateway",
+      "name": "Arène API Gateway (Client Credentials / atelier Keycloak)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "arene-gateway-secret",
+      "rootUrl": "http://localhost:18080",
+      "baseUrl": "http://localhost:18080",
+      "redirectUris": ["http://localhost:8080/*", "http://localhost:18080/*"],
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "use.jwt": "true"
+      }
+    },
+    {
+      "clientId": "candidat-service",
+      "name": "Arène Candidat Service (atelier MS Keycloak)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "candidat-service-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8082/*", "http://localhost:18082/*"],
+      "webOrigins": ["http://localhost:8082", "http://localhost:18082"]
     }
   ],
   "users": [
     {
+      "username": "service-account-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "gateway",
+      "realmRoles": ["DEVELOPER"]
+    },
+    {
       "username": "service-account-arene-service",
       "enabled": true,
       "serviceAccountClientId": "arene-service",
-      "realmRoles": ["SERVICE_MS3", "SERVICE_MS5"]
+      "realmRoles": ["SERVICE_MS1", "SERVICE_MS3", "SERVICE_MS5"]
     },
     {
       "username": "test",
@@ -78,6 +121,26 @@
       "lastName": "Ben Salah",
       "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
       "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }]
+    },
+    {
+      "username": "ahmed",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ahmed@arene.local",
+      "firstName": "Ahmed",
+      "lastName": "Ben Ahmed",
+      "clientRoles": { "candidat-service": ["admin"] },
+      "credentials": [{ "type": "password", "value": "ahmed1234", "temporary": false }]
+    },
+    {
+      "username": "amine",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "amine@arene.local",
+      "firstName": "Amine",
+      "lastName": "Arène",
+      "clientRoles": { "candidat-service": ["user"] },
+      "credentials": [{ "type": "password", "value": "amine1234", "temporary": false }]
     },
     {
       "username": "dev",

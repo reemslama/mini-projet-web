@@ -39,7 +39,11 @@ IMAGES=(
 )
 
 for image in "${IMAGES[@]}"; do
-  local_ref="${image}:1.0"
+  if [[ "$image" == "arene-frontend" ]]; then
+    local_ref="${image}:2.0"
+  else
+    local_ref="${image}:1.0"
+  fi
   hub_ref="${DOCKERHUB_USER}/${image}:${TAG}"
   echo "==> ${local_ref} -> ${hub_ref}"
   docker tag "$local_ref" "$hub_ref"

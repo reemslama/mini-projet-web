@@ -1,0 +1,16 @@
+{
+  "name": "ms-notifications",
+  "version": "1.0.0",
+  "description": "Microservice partage Node.js (Express + Axios + RabbitMQ amqplib) pour Arene",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.5",
+    "axios": "^1.7.9",
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}

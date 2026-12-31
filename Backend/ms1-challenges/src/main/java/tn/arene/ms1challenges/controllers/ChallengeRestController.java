@@ -17,7 +17,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.arene.ms1challenges.dto.*;
 import tn.arene.ms1challenges.entities.ChallengeStatus;
+import tn.arene.ms1challenges.messaging.ChallengeEventProducer;
 import tn.arene.ms1challenges.services.IChallengeService;
+import tn.arene.ms1challenges.services.impl.ChallengeIntegrationService;
 
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,8 @@ import java.util.UUID;
 public class ChallengeRestController {
 
     private final IChallengeService challengeService;
+    private final ChallengeIntegrationService challengeIntegrationService;
+    private final ChallengeEventProducer challengeEventProducer;
 
     @Value("${spring.application.name:ms1-challenges}")
     private String applicationName;
@@ -187,5 +191,63 @@ public class ChallengeRestController {
     ) {
         List<PrizeDto> updated = challengeService.updatePrizes(id, prizes);
         return ResponseEntity.ok(updated);
+    }
+
+    @Operation(summary = "Synthèse des candidatures (Sync MS1 -> MS2)",
+            description = "Agrège les candidatures depuis MS2 Participants via OpenFeign et vérifie le quorum")
+    @GetMapping("/{id}/applications-summary")
+    public ResponseEntity<ChallengeApplicationsSummaryResponse> getApplicationsSummary(@PathVariable UUID id) {
+        return ResponseEntity.ok(challengeIntegrationService.getApplicationsSummary(id));
+    }
+
+    @Operation(summary = "Suivi des soumissions (Sync MS1 -> MS3)",
+            description = "Agrège les soumissions et verdicts depuis MS3 Soumissions via OpenFeign")
+    @GetMapping("/{id}/submissions-progress")
+    public ResponseEntity<ChallengeSubmissionsProgressResponse> getSubmissionsProgress(@PathVariable UUID id) {
+        return ResponseEntity.ok(challengeIntegrationService.getSubmissionsProgress(id));
+    }
+
+    @Operation(summary = "Audit inter-services et clôture (Sync MS1 -> MS2 + MS3 + MS4)",
+            description = "Vérifie candidatures (MS2), soumissions (MS3) et évaluations (MS4) avant de clôturer le défi")
+    @PostMapping("/{id}/close-and-audit")
+    public ResponseEntity<ChallengeAuditReportResponse> closeAndAudit(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean force
+    ) {
+        return ResponseEntity.ok(challengeIntegrationService.closeAndAuditChallenge(id, force));
+    }
+
+    @Operation(summary = "Podium Top 3 enrichi (Sync MS1 -> MS3 + MS4 + MS6 + MS2)",
+            description = "Calcule le podium à partir des évaluations MS4, soumissions MS3, profils MS2 et réputation MS6")
+    @GetMapping("/{id}/podium")
+    public ResponseEntity<ChallengePodiumResponse> getPodium(@PathVariable UUID id) {
+        return ResponseEntity.ok(challengeIntegrationService.resolvePodium(id, false));
+    }
+
+    @Operation(summary = "Attribuer les primes et notifier MS6 (Sync + Async RabbitMQ)",
+            description = "Résout le podium Top 3, clôture le défi et publie l'événement challengePrizesQueue vers MS6")
+    @PostMapping("/{id}/award-prizes")
+    public ResponseEntity<ChallengePodiumResponse> awardPrizes(@PathVariable UUID id) {
+        return ResponseEntity.ok(challengeIntegrationService.resolvePodium(id, true));
+    }
+
+    @Operation(summary = "Publier un verdict dans RabbitMQ (démo Async 3)",
+            description = "Publie un événement verdictNotificationQueue pour tester la transition automatique PUBLISHED -> IN_PROGRESS")
+    @PostMapping("/{id}/simulate-verdict")
+    public ResponseEntity<Map<String, String>> simulateVerdict(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "PASSED") String verdict,
+            @RequestParam(required = false) UUID submissionId,
+            @RequestParam(required = false) UUID applicantId
+    ) {
+        UUID subId = submissionId != null ? submissionId : UUID.randomUUID();
+        UUID appId = applicantId != null ? applicantId : UUID.randomUUID();
+        challengeEventProducer.publishVerdictSimulation(subId.toString(), id.toString(), appId.toString(), verdict);
+        return ResponseEntity.accepted().body(Map.of(
+                "status", "PUBLISHED_TO_RABBITMQ",
+                "queue", "verdictNotificationQueue",
+                "challengeId", id.toString(),
+                "verdict", verdict
+        ));
     }
 }
