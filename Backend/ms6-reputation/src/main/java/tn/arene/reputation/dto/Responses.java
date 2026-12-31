@@ -23,6 +23,11 @@ public final class Responses {
                     p.getChallengesWon(), p.getSubmissionsPassed(), List.copyOf(p.getSkills()),
                     p.getBadges().stream().map(BadgeResponse::of).toList(), p.getUpdatedAt());
         }
+
+        public static ProfileResponse empty(UUID developerId) {
+            String shortId = developerId == null ? "unknown" : developerId.toString().substring(0, 8);
+            return new ProfileResponse(null, developerId, "dev-" + shortId, 0, 0, 0, List.of(), List.of(), null);
+        }
     }
 
     public record BadgeResponse(Long id, String code, String label, LocalDateTime awardedAt) {

@@ -4,6 +4,7 @@ import { AppLayout, MarketingLayout } from "./layouts";
 import { RequireAuth, RequireRole } from "../core/auth/guards";
 import { LandingPage } from "../features/public/LandingPage";
 import { AuthPage } from "../features/public/AuthPage";
+import { McpDocsPage } from "../features/public/McpDocsPage";
 import { ChallengesPage } from "../features/public/ChallengesPage";
 import { ChallengeDetailPage } from "../features/public/ChallengeDetailPage";
 import { LeaderboardPage } from "../features/public/LeaderboardPage";
@@ -49,6 +50,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<MarketingLayout><LandingPage /></MarketingLayout>} />
       <Route path="/login" element={<AuthPage />} />
+      <Route path="/docs/mcp" element={<Shell crumb="Documentation · MCP"><McpDocsPage /></Shell>} />
 
       <Route
         path="/challenges"

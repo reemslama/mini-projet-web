@@ -14,8 +14,7 @@ indépendamment (avec des mocks) avant l'intégration S5–S9.
 | `ms6-reputation.openapi.yaml` | MS6 · Réputation | 8086 |
 | [`docs/MS7-spec.md`](../docs/MS7-spec.md) (contrat en annexe A) | MS7 · Espace Entreprise & Modération | 8088 |
 
-Total : **39 endpoints gelés + 7 endpoints MS7 = 46** (39 en 34 lignes groupées GET·PUT /
-POST·GET). Le port 8087 est occupé par une seconde instance MS4 dans les scripts locaux.
+État actuel (2026-12-30) : les contrats suivent l'implémentation courante. MS5 contient les **2 endpoints de similarité** ; MS1/MS2/MS3/MS4/MS6 contiennent leurs endpoints CRUD/évaluation tels qu'implémentés ; MS7 reste décrit uniquement dans `docs/MS7-spec.md` (non implémenté). `contracts/` et `docs/contracts/` doivent rester identiques (vérification CI `diff`).
 
 Conventions transverses : base path `/api`, JSON, authentification `Authorization: Bearer <JWT>`
 (Keycloak), enveloppe d'erreur `ErrorResponse`, pagination `Page<T>`. Voir

@@ -12,7 +12,7 @@ const API_PROXY_TARGET = (
   (isProduction ? "http://api-gateway:8080" : "http://localhost:18080")
 ).replace(/\/+$/, "");
 
-const API_PREFIXES = ["/ms1", "/ms2", "/ms3", "/ms4", "/ms5", "/ms6", "/api"];
+const API_PREFIXES = ["/ms1", "/ms2", "/ms3", "/ms4", "/ms5", "/ms6", "/ms8", "/api"];
 
 function isApiRequest(req: Request): boolean {
   const pathname = new URL(req.url).pathname;

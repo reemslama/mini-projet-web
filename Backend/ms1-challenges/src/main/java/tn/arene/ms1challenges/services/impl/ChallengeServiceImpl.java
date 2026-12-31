@@ -133,6 +133,7 @@ public class ChallengeServiceImpl implements IChallengeService {
         Challenge published = challengeRepository.save(challenge);
         log.info("Défi publié : id={}, publishedAt={}", published.getId(), published.getPublishedAt());
         challengeEventProducer.publishChallengePublished(published);
+        challengeEventProducer.publishChallengePublished(published.getId());
         return ChallengeResponse.fromEntity(published);
     }
 
@@ -144,13 +145,39 @@ public class ChallengeServiceImpl implements IChallengeService {
         }
         Challenge challenge = challengeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Défi non trouvé avec l'id : " + id));
+        ChallengeStatus current = challenge.getStatus();
+        if (current == status) {
+            return ChallengeResponse.fromEntity(challenge);
+        }
+        if (!isAllowedTransition(current, status)) {
+            throw new ConflictException("Transition de statut invalide : " + current + " -> " + status);
+        }
+        boolean becamePublished = current == ChallengeStatus.DRAFT && status == ChallengeStatus.PUBLISHED;
         challenge.setStatus(status);
         if (status == ChallengeStatus.PUBLISHED && challenge.getPublishedAt() == null) {
             challenge.setPublishedAt(LocalDateTime.now());
         }
         Challenge saved = challengeRepository.save(challenge);
+        if (becamePublished) {
+            eventProducer.publishChallengePublished(saved.getId());
+        }
         log.info("Statut du défi mis à jour : id={}, status={}", saved.getId(), saved.getStatus());
         return ChallengeResponse.fromEntity(saved);
+    }
+
+    private boolean isAllowedTransition(ChallengeStatus from, ChallengeStatus to) {
+        return switch (from) {
+            case DRAFT -> to == ChallengeStatus.PUBLISHED || to == ChallengeStatus.CANCELLED;
+            case PUBLISHED -> to == ChallengeStatus.IN_PROGRESS
+                    || to == ChallengeStatus.JUDGING
+                    || to == ChallengeStatus.CLOSED
+                    || to == ChallengeStatus.CANCELLED;
+            case IN_PROGRESS -> to == ChallengeStatus.JUDGING
+                    || to == ChallengeStatus.CLOSED
+                    || to == ChallengeStatus.CANCELLED;
+            case JUDGING -> to == ChallengeStatus.CLOSED || to == ChallengeStatus.CANCELLED;
+            case CLOSED, CANCELLED -> false;
+        };
     }
 
     @Override

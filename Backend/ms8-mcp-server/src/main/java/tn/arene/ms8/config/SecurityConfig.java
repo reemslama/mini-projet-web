@@ -31,7 +31,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
 	@Bean
-	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "false")
+	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "false", matchIfMissing = true)
 	public SecurityFilterChain openFilterChain(HttpSecurity http) throws Exception {
 		return http.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -40,25 +40,25 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true", matchIfMissing = true)
+	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true")
 	public SecurityFilterChain securedFilterChain(HttpSecurity http, JwtAuthenticationConverter converter)
 			throws Exception {
 		return http.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health", "/actuator/health/**", "/v3/api-docs/**",
-								"/swagger-ui.html", "/swagger-ui/**")
+						.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus", "/v3/api-docs/**",
+								"/swagger-ui.html", "/swagger-ui/**", "/.well-known/**")
 						.permitAll()
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-						// MCP endpoint: any authenticated Arene user can read; write tools are additionally gated.
-						.requestMatchers("/mcp", "/mcp/**").authenticated()
+						// MCP + REST action endpoints: authenticated when security is enabled.
+						.requestMatchers("/mcp", "/mcp/**", "/actions/**").authenticated()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
 				.build();
 	}
 
 	@Bean
-	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true", matchIfMissing = true)
+	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true")
 	public JwtAuthenticationConverter jwtAuthenticationConverter() {
 		JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
 		converter.setJwtGrantedAuthoritiesConverter(this::authorities);
@@ -66,7 +66,7 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true", matchIfMissing = true)
+	@ConditionalOnProperty(name = "ms8.security.enabled", havingValue = "true")
 	public JwtDecoder jwtDecoder(@Value("${ms8.jwk-set-uri}") String jwkSetUri,
 			@Value("${ms8.issuer-uri:}") String issuerUri) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();

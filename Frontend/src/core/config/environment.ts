@@ -39,13 +39,21 @@ const silentRedirect = keycloakOverrides["silentCheckSsoRedirectUri"];
 const defaultSilentRedirect =
   typeof window !== "undefined" ? `${window.location.origin}/silent-check-sso.html` : undefined;
 
+function defaultKeycloakUrl(): string {
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname; // keeps localhost vs 127.0.0.1 aligned with the app origin
+    if (host === "localhost" || host === "127.0.0.1") return `http://${host}:8180`;
+  }
+  return "http://localhost:8180";
+}
+
 // Same origin by default: the frontend server proxies /ms* to the API Gateway.
 export const API_BASE_URL = stringValue(runtime["apiBaseUrl"], "").replace(/\/+$/, "");
 
 export const KEYCLOAK_ENABLED = runtime["keycloakEnabled"] !== false;
 
 export const KEYCLOAK_CONFIG: KeycloakSettings = {
-  url: stringValue(keycloakOverrides["url"], "http://localhost:8180"),
+  url: stringValue(keycloakOverrides["url"], defaultKeycloakUrl()),
   realm: stringValue(keycloakOverrides["realm"], "arene"),
   clientId: stringValue(keycloakOverrides["clientId"], "arene-frontend"),
   silentCheckSsoRedirectUri:

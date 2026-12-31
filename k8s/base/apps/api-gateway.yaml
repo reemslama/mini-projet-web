@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api-gateway, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api-gateway}}
+  template:
+    metadata: {labels: {app: api-gateway}}
+    spec:
+      containers:
+        - name: api-gateway
+          image: arene-api-gateway:1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: SERVER_PORT, value: "8080"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: SPRING_RABBITMQ_PORT, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_PORT}}}
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_USER}}
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_PASS}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: CORS_ALLOWED_ORIGINS, valueFrom: {configMapKeyRef: {name: arene-config, key: CORS_ALLOWED_ORIGINS}}}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms48m -Xmx192m"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8080}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 18
+          resources: {requests: {memory: "192Mi", cpu: "75m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api-gateway, namespace: arene}
+spec:
+  selector: {app: api-gateway}
+  ports: [{port: 8080, targetPort: 8080}]

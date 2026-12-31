@@ -39,7 +39,7 @@ aliases:
 cp .env.example .env
 docker compose up -d                 # pile complète (infra + MS + gateway + frontend)
 docker compose --profile lb up -d    # + répliques MS1/MS2 (démo load balancing)
-scripts/start-all.sh                 # variante avec logs et vérifications
+scripts/compose.sh start test                 # variante avec logs et vérifications
 ```
 
 Ports utiles : Keycloak `8180`, RabbitMQ `15672`, Eureka `18761/18762`, Gateway `18080`,
@@ -48,7 +48,7 @@ Frontend `14200`.
 ## Checklist de soumission
 
 - [x] Dockerfile par MS ; images `arene-*:1.0` construites
-- [x] Script `scripts/push-to-dockerhub.sh` (exécution manuelle après `docker login`)
+- [ ] Publication Docker Hub manuelle (`docker compose push` après `docker login`) — l'ancien script `push-to-dockerhub.sh` a été retiré lors du nettoyage des scripts
 - [x] Compose : DB par MS, réseau partagé, volume sur chaque image, ordre explicite
 - [x] Eureka 2 pairs ; MS3 × 2 + MS5 × 2 (MS1/MS2 × 2 via `--profile lb`)
 - [x] Frontend conteneurisé, appels uniquement via la Gateway
@@ -60,7 +60,13 @@ Frontend `14200`.
 - [x] Random (MS2) + Header Hash (MS1) + Round Robin (MS3/MS5)
 - [x] Circuit breaker MS6 + fallback (`docs/evidence/circuit-breaker.txt`)
 - [x] Screenshots de la pile démarrée (`docs/screenshots/` : eureka, swagger, keycloak, rabbitmq, frontend + `docs/evidence/*`)
-- [ ] Publier les images sur Docker Hub (`scripts/push-to-dockerhub.sh`, compte `ameen969`)
+- [ ] Publier les images sur Docker Hub (`docker compose push`, compte `ameen969`)
+
+> [!warning] Mise à jour 2026-12-30
+> Le périmètre courant de MS5 est réduit aux endpoints de similarité (voir `contracts/ms5-verification.openapi.yaml`). Les mentions ci-dessous de 44 tests MS5 / vérification / outbox correspondent à la version historique antérieure à cette réduction.
+
+> [!warning] Mise à jour 2026-12-30
+> Le périmètre courant de MS5 est réduit aux endpoints de similarité (voir `contracts/ms5-verification.openapi.yaml`). Les mentions ci-dessous de 44 tests MS5 / vérification / outbox correspondent à la version historique antérieure à cette réduction.
 
 ## 9. Fichiers livrés / corrigés dans cette passe
 
@@ -77,4 +83,4 @@ Frontend `14200`.
 - `docker-compose.yml` : volumes frontend, `depends_on` Keycloak MS3/MS4/MS5, répliques MS1/MS2 (`lb`),
   env MS3/MS5 (JWT, messagerie), alias réseau `ms3-soumissions`, `MS3_URL: http://ms3-soumissions:8083`.
 - `Backend/api-gateway/.../application.properties` : CORS `localhost:14200`.
-- `scripts/push-to-dockerhub.sh` + `.env.example` (nouveaux/étendus).
+- `.env.example` (étendu) ; scripts de lancement standardisés dans `scripts/` (Compose + Minikube, Linux/Windows).

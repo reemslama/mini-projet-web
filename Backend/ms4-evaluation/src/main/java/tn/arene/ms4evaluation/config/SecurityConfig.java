@@ -40,7 +40,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/actuator/health",
-                                "/actuator/health/**"
+                                "/actuator/health/**", "/actuator/prometheus"
                         ).permitAll()
 
                         // Consultation du classement et des gagnants
@@ -62,6 +62,12 @@ public class SecurityConfig {
                         // Administration des experts
                         .requestMatchers("/experts/**")
                         .hasRole("ADMIN")
+
+                        // Création de la grille : entreprise ou admin
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/evaluations/rubrics"
+                        ).hasAnyRole("EXPERT", "ADMIN", "COMPANY", "ENTERPRISE")
 
                         // Gestion des évaluations
                         .requestMatchers(

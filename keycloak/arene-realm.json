@@ -33,15 +33,17 @@
       "redirectUris": [
         "http://localhost:14200/*",
         "http://localhost:3000/*",
-        "http://127.0.0.1:3000/*"
+        "http://127.0.0.1:3000/*",
+        "http://127.0.0.1:14200/*"
       ],
       "webOrigins": [
         "http://localhost:14200",
         "http://localhost:3000",
-        "http://127.0.0.1:3000"
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:14200"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:14200/*##http://127.0.0.1:3000/*"
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:14200/*##http://127.0.0.1:3000/*##http://127.0.0.1:14200/*"
       }
     },
     {
@@ -107,10 +109,21 @@
       "enabled": true,
       "emailVerified": true,
       "email": "test@arene.local",
-      "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
+      "realmRoles": [
+        "DEVELOPER",
+        "ADMIN",
+        "EXPERT",
+        "COMPANY"
+      ],
       "firstName": "Test",
       "lastName": "Arène",
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ]
     },
     {
       "username": "demo",
@@ -119,8 +132,19 @@
       "email": "amira.bensalah@arene.tn",
       "firstName": "Amira",
       "lastName": "Ben Salah",
-      "realmRoles": ["DEVELOPER", "ADMIN", "EXPERT", "COMPANY"],
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }]
+      "realmRoles": [
+        "DEVELOPER",
+        "ADMIN",
+        "EXPERT",
+        "COMPANY"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ]
     },
     {
       "username": "ahmed",
@@ -149,8 +173,16 @@
       "email": "dev@arene.local",
       "firstName": "Dev",
       "lastName": "Arène",
-      "realmRoles": ["DEVELOPER"],
-      "credentials": [{ "type": "password", "value": "dev1234", "temporary": false }]
+      "realmRoles": [
+        "DEVELOPER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev1234",
+          "temporary": false
+        }
+      ]
     },
     {
       "username": "expert",
@@ -159,8 +191,16 @@
       "email": "expert@arene.local",
       "firstName": "Expert",
       "lastName": "Arène",
-      "realmRoles": ["EXPERT"],
-      "credentials": [{ "type": "password", "value": "expert1234", "temporary": false }]
+      "realmRoles": [
+        "EXPERT"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "expert1234",
+          "temporary": false
+        }
+      ]
     },
     {
       "username": "company",
@@ -169,8 +209,16 @@
       "email": "company@arene.local",
       "firstName": "Company",
       "lastName": "Arène",
-      "realmRoles": ["COMPANY"],
-      "credentials": [{ "type": "password", "value": "company1234", "temporary": false }]
+      "realmRoles": [
+        "COMPANY"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "company1234",
+          "temporary": false
+        }
+      ]
     },
     {
       "username": "admin",
@@ -179,10 +227,60 @@
       "email": "admin@arene.local",
       "firstName": "Admin",
       "lastName": "Arène",
-      "realmRoles": ["ADMIN"],
-      "credentials": [{ "type": "password", "value": "admin1234", "temporary": false }]
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1234",
+          "temporary": false
+        }
+      ]
     }
   ],
   "loginTheme": "arene",
-  "resetPasswordAllowed": true
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "identityProviders": [
+    {
+      "alias": "github",
+      "displayName": "GitHub",
+      "providerId": "github",
+      "enabled": true,
+      "updateProfileFirstLoginMode": "on",
+      "trustEmail": true,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "Ov23liNbtmgB80pykcDi",
+        "clientSecret": "7107aebdcbe8c7614b244676fb0b293e0c3738f2",
+        "defaultScope": "read:user user:email",
+        "syncMode": "IMPORT",
+        "useJwksUrl": "true"
+      }
+    },
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "updateProfileFirstLoginMode": "on",
+      "trustEmail": true,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "95002172993-tdj42c9bum4mhd7k90n0tgevav2shfu9.apps.googleusercontent.com",
+        "clientSecret": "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",
+        "defaultScope": "openid profile email",
+        "syncMode": "IMPORT"
+      }
+    }
+  ]
 }

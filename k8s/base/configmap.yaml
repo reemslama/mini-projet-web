@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arene-config
+  namespace: arene
+data:
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka1:8761/eureka/,http://eureka2:8762/eureka/"
+  EUREKA_SERVER_ENABLE_SELF_PRESERVATION: "false"
+  SPRING_RABBITMQ_HOST: "rabbitmq"
+  SPRING_RABBITMQ_PORT: "5672"
+  KEYCLOAK_ISSUER_URI: "http://localhost:8180/realms/arene"
+  KEYCLOAK_JWK_SET_URI: "http://keycloak:8080/realms/arene/protocol/openid-connect/certs"
+  CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost:14200"
+  MS3_URL: "http://ms3-soumissions:8083"
+  KEYCLOAK_ADMIN_SERVER_URL: "http://keycloak:8080"
+  KEYCLOAK_ADMIN_REALM: "arene"
+  KEYCLOAK_ADMIN_MASTER_REALM: "master"
+  KEYCLOAK_ADMIN_CLIENT_ID: "admin-cli"
+  KEYCLOAK_TOKEN_URI: "http://keycloak:8080/realms/arene/protocol/openid-connect/token"
+  MS8_PUBLIC_BASE_URL: "http://localhost:18080/ms8"

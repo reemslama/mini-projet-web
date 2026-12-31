@@ -74,6 +74,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Challenge' }
+    delete:
+      tags: [Challenges]
+      summary: Supprimer un défi
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Défi supprimé }
+  /api/challenges/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Challenges]
+      summary: Changer le statut d'un défi (clôturer, rouvrir…)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, required: true, schema: { $ref: '#/components/schemas/ChallengeStatus' } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Challenge' }
   /api/challenges/{id}/publish:
     post:
       tags: [Challenges]

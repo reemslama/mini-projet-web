@@ -266,7 +266,7 @@ Fichiers principaux :
 - `Backend/api-gateway/src/main/java/tn/arene/loadbalancer/ChallengeHashLoadBalancer.java`
 - `Backend/api-gateway/src/main/java/tn/arene/loadbalancer/ChallengeHashLoadBalancerConfig.java`
 - `postman/collections/API Gateway.postman_collection.json`
-- `scripts/start-all.sh`, `scripts/start-all.ps1`
+- `scripts/compose.sh start test`, `scripts/compose.ps1 start test`
 - `README.md`, `Backend/README.md`
 
 > [!success] Conclusion

@@ -10,10 +10,10 @@ import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 
 /**
- * Sécurisation OAuth2 / JWT de la Gateway (atelier Keycloak).
- * La Gateway joue le rôle d'un OAuth2 Resource Server : elle valide la signature,
- * l'émetteur et l'expiration des tokens JWT émis par Keycloak avant de router vers
- * les microservices, et propage l'en-tête Authorization aux services d'aval.
+ * Edge authentication: validates Keycloak JWTs before routing to microservices.
+ * Public catalogue/ranking/auth routes remain readable without a token; every
+ * other service call requires a valid bearer token. Services still revalidate
+ * the token and enforce their own role matrix (defense in depth).
  *
  * Le mode ouvert (gateway.security.enabled=false) est réservé aux tests locaux
  * sans Keycloak, sur le modèle des autres microservices Arène (*.security.enabled).
@@ -33,16 +33,32 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnProperty(name = "gateway.security.enabled", havingValue = "true", matchIfMissing = true)
-    public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .authorizeExchange(exchange -> exchange
-                        .pathMatchers("/eureka/**",
-                                "/actuator/health", "/actuator/health/**",
-                                "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
-                        .permitAll()
+                .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+                .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .anyExchange().authenticated())
+                        .pathMatchers(
+                                "/eureka/**",
+                                "/actuator/health",
+                                "/actuator/health/**", "/actuator/prometheus",
+                                "/actuator/info",
+                                "/v3/api-docs/**",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/fallback/**",
+                                "/ms*/v3/api-docs/**",
+                                "/ms*/swagger-ui/**"
+                        ).permitAll()
+                        .pathMatchers(HttpMethod.POST, "/ms2/api/auth/register").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/ms1/api/challenges", "/ms1/api/challenges/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/ms6/api/rankings", "/ms6/api/rankings/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/ms6/api/developers/*/reputation", "/ms6/api/developers/*/badges").permitAll()
+                        .pathMatchers("/ms1/**", "/ms2/**", "/ms3/**", "/ms4/**", "/ms5/**", "/ms6/**", "/ms8/**")
+                        .authenticated()
+                        .anyExchange().permitAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
     }

@@ -46,7 +46,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						// Docs / supervision
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-								"/actuator/health", "/actuator/health/**")
+								"/actuator/health", "/actuator/health/**", "/actuator/prometheus")
 						.permitAll()
 
 						// Lecture des soumissions / contexte / éligibilité
@@ -63,7 +63,7 @@ public class SecurityConfig {
 
 						// Verdict (interne MS5 via compte de service / admin / expert)
 						.requestMatchers(HttpMethod.PUT, "/api/submissions/*/verdict")
-						.hasAnyRole("ADMIN", "EXPERT", "SERVICE_MS3")
+						.hasAnyRole("ADMIN", "EXPERT", "SERVICE_MS3", "SERVICE_MS5")
 
 						// Actuator restant
 						.requestMatchers("/actuator/**").hasRole("ADMIN")

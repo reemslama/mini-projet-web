@@ -192,7 +192,6 @@ public class ChallengeRestController {
         List<PrizeDto> updated = challengeService.updatePrizes(id, prizes);
         return ResponseEntity.ok(updated);
     }
-
     @Operation(summary = "Synthèse des candidatures (Sync MS1 -> MS2)",
             description = "Agrège les candidatures depuis MS2 Participants via OpenFeign et vérifie le quorum")
     @GetMapping("/{id}/applications-summary")

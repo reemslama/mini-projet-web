@@ -1,32 +1,42 @@
 # Kubernetes (Minikube) — Arène
 
-Minimal manifests for **local/dev** (Minikube). Not production-hardened (small resources, single replicas, simple secrets).
+Kustomize manifests split by environment and launched via `scripts/minikube.sh|ps1`.
 
-## Prereqs
-- `minikube`, `kubectl`, Docker images available as `ameen636/arene-*:1.0` (or build locally).
+## Modes
 
-## Quick start (local images)
+| Mode | Scope | Replicas |
+|---|---|---|
+| `dev` | Minimal slice: Keycloak, RabbitMQ, Eureka x2, MS3, MS5, MS8 MCP, Gateway, Frontend | 1 |
+| `test` | Full stack: infra + MS1–MS6 + MS8 + Gateway + Frontend + DBs | 1 per deployment; Eureka peer1 + peer2 |
+| `prod` | Full stack, HA topology | 2 replicas for application services, MCP, Gateway, Frontend, Keycloak, RabbitMQ and DBs; Eureka peer1 + peer2 |
+
+Each component uses a single local Docker image (`arene-*:1.0`, frontend `arene-frontend:2.0`) reused by both replicas in `prod`. All Spring services, Gateway and MS8 register with both Eureka peers (`eureka1:8761`, `eureka2:8762`). Frontend, DBs, Keycloak and RabbitMQ are not Eureka clients.
+
+> DB/RabbitMQ replicas are demo-level Deployments without true replication/storage persistence. For real HA use StatefulSets/replication/operators and PVCs.
+
+## Run
+
+Linux/macOS:
 ```bash
-minikube start --memory=4096 --cpus=4
-# use minikube's docker daemon so it can see local images
-eval $(minikube docker-env)
-# (optional) build images locally, or docker pull ameen636/arene-*:1.0
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/secret.example.yaml   # replace values first for real use
-kubectl apply -f k8s/infra.yaml
-kubectl apply -f k8s/apps.yaml
-kubectl -n arene get pods
+./scripts/minikube.sh start dev|test|prod [--build] [--recreate]
+./scripts/minikube.sh stop [--delete]
 ```
 
-## Access
-```bash
-kubectl -n arene port-forward svc/api-gateway 18080:8080
-kubectl -n arene port-forward svc/frontend 14200:80
-kubectl -n arene port-forward svc/keycloak 8180:8080
+Windows:
+```powershell
+.\scripts\minikube.ps1 start dev|test|prod [-Build] [-Recreate]
+.\scripts\minikube.ps1 stop [-Delete]
 ```
 
-## Notes
-- Single replica per service, low memory requests/limits (student/demo setup).
-- Secrets in `secret.example.yaml` are placeholders; change before any shared use.
-- Keycloak realm import: mount/provide `keycloak/arene-realm.json` via a ConfigMap if you need auto-import in-cluster.
+The launcher builds/loads local images into Minikube, recreates a broken cluster automatically once, imports `keycloak/arene-realm.json` via the `arene-realm` ConfigMap, applies the chosen overlay, waits for deployments, and opens port-forwards.
+
+Access after start:
+- Frontend `http://localhost:14200`
+- Gateway `http://localhost:18080`
+- Keycloak `http://localhost:8180` (`admin/admin`)
+- Eureka `http://localhost:18761` / `http://localhost:18762`
+
+## Layout
+
+- `k8s/base/` — namespace, configmap, secret example, realm import ConfigMap, infra (Eureka x2, RabbitMQ, Keycloak, DBs: ms2/ms3/ms4/ms5/keycloak), all app Deployments/Services.
+- `k8s/overlays/dev|test|prod/` — scope/replica patches.

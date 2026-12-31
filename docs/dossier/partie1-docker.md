@@ -44,12 +44,12 @@ docker build -t arene-ms5-verification:1.0 Backend/ms5-verification
 # Publication (les 9 images)
 export DOCKERHUB_USER=ameen969
 docker login --username "$DOCKERHUB_USER"
-scripts/push-to-dockerhub.sh            # tag par défaut : 1.0
-scripts/push-to-dockerhub.sh 2.0        # tag personnalisé
+# Publication manuelle : docker login puis docker compose push
+# (les images locales sont taguées arene-*:1.0 / arene-frontend:2.0)
 ```
 
 Repos Docker Hub : `ameen969/arene-ms3-soumissions`, `ameen969/arene-ms5-verification`, etc.
-Le script `scripts/push-to-dockerhub.sh` tagge `arene-*:1.0` → `$DOCKERHUB_USER/arene-*:<tag>`
+Les images locales sont taguées `arene-*:1.0` (et `arene-frontend:2.0`) ; utilisez `docker tag`/`docker compose push` pour les publier.
 puis `docker push`.
 
 ## 1.3 Structure du docker-compose

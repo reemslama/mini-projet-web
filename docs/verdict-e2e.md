@@ -26,7 +26,7 @@ Chaîne complète exécutée **uniquement via l'API Gateway** : création de sou
 
 ```bash
 # 1. Gateway sur 8088 (Jenkins occupe 8080) + MS3 sur 8083
-GATEWAY_PORT=8088 scripts/start-all.sh --demo --services gateway
+GATEWAY_PORT=8088 scripts/compose.sh start test --demo --services gateway
 
 # 2A. Mode AUTO : redémarrer MS5 avec la restitution activée
 java -jar Backend/ms5-verification/target/ms5-verification-0.0.1-SNAPSHOT.jar \

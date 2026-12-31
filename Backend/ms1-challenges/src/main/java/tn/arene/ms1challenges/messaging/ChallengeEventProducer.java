@@ -15,7 +15,9 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+/** Publishes challenge lifecycle events both to the Arène topic exchange and to the demo queues. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -42,6 +44,10 @@ public class ChallengeEventProducer {
         payload.put("publishedAt", LocalDateTime.now().toString());
 
         sendJson(RabbitMQConfig.CHALLENGE_PUBLISHED_QUEUE, payload);
+    }
+
+    public void publishChallengePublished(UUID challengeId) {
+        publish("challenge.published", Map.of("challengeId", challengeId.toString()));
     }
 
     public void publishPrizesAwarded(Challenge challenge, List<ChallengePodiumResponse.PodiumEntry> podium) {
@@ -83,6 +89,16 @@ public class ChallengeEventProducer {
             log.error("Erreur de sérialisation JSON pour la queue {}", queueName, e);
         } catch (Exception e) {
             log.warn("RabbitMQ indisponible lors de la publication sur [{}] : {}", queueName, e.getMessage());
+        }
+    }
+
+    private void publish(String routingKey, Map<String, Object> payload) {
+        try {
+            String message = objectMapper.writeValueAsString(payload);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.ARENE_EXCHANGE, routingKey, message);
+            log.info("Event AMQP envoyé -> {} : {}", routingKey, message);
+        } catch (Exception exception) {
+            log.warn("Échec de publication de l'événement {} : {}", routingKey, exception.getMessage());
         }
     }
 }

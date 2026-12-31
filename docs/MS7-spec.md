@@ -75,7 +75,7 @@ consommateurs idempotents), ADR-010 (nouveau).
 
 > [!warning] Conflit de port
 > Le port **8087 est déjà utilisé** par une seconde instance `ms4-evaluation-2` dans
-> `start-all.sh`, `scripts/start-all.ps1` et `Backend/README.md` (E-01 de `docs/ms5-plan.md`).
+> `start-all.sh`, `scripts/compose.ps1 start test` et `Backend/README.md` (E-01 de `docs/ms5-plan.md`).
 > MS7 utilise donc le port **8088** ; le contrat MS4 reste inchangé.
 
 ## 3. Modèle de domaine

@@ -1,4 +1,4 @@
-export type AppRole = "DEVELOPER" | "COMPANY" | "EXPERT" | "ADMIN";
+export type AppRole = "DEVELOPER" | "COMPANY" | "EXPERT" | "ADMIN" | "TESTER";
 
 export interface AuthUser {
   id: string;
@@ -31,4 +31,4 @@ export type LoadState =
   | { status: "ready" }
   | { status: "error"; error: ApiError };
 
-export const ALL_ROLES: AppRole[] = ["DEVELOPER", "COMPANY", "EXPERT", "ADMIN"];
+export const ALL_ROLES: AppRole[] = ["DEVELOPER", "COMPANY", "EXPERT", "ADMIN", "TESTER"];

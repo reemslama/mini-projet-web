@@ -81,14 +81,20 @@ function ReviewWorkspace({
 
   const rubric = data.rubrics[0] ?? null;
   const criteria = rubric?.criteria ?? [];
-  const expert = data.experts.find((item) => item.keycloakId === user?.id) ?? null;
+  const expert =
+    data.experts.find(
+      (item) => item.keycloakId === user?.id || item.keycloakId === user?.username,
+    ) ?? null;
   const myEvaluation =
     data.evaluations.find(
       (evaluation) =>
         evaluation.expert?.keycloakId === user?.id ||
+        evaluation.expert?.keycloakId === user?.username ||
         (expert?.id !== undefined && evaluation.expert?.id === expert.id),
     ) ?? null;
   const hasExistingEvaluation = myEvaluation !== null;
+  const isPassed =
+    data.submission.status === "PASSED" || data.verdict?.result === "PASS";
 
   const [scores, setScores] = useState<Record<string, string>>({});
   const [comment, setComment] = useState("");
@@ -325,7 +331,14 @@ function ReviewWorkspace({
             description="This challenge has no evaluation rubric yet, so an evaluation cannot be submitted."
           />
         ) : null}
-        {rubric && !expert ? (
+        {rubric && !isPassed ? (
+          <Banner
+            status="warning"
+            title="Verification PASS required"
+            description="Only submissions with a PASS verification verdict can be scored. This submission is not eligible for expert evaluation yet."
+          />
+        ) : null}
+        {rubric && isPassed && !expert ? (
           <Banner
             status="warning"
             title="Expert profile required"
@@ -339,7 +352,7 @@ function ReviewWorkspace({
             description="The rubric exists but contains no scoring criteria, so there is nothing to score."
           />
         ) : null}
-        {rubric && expert && criteria.length > 0 ? (
+        {rubric && isPassed && expert && criteria.length > 0 ? (
           <VStack gap={4}>
             {hasExistingEvaluation && myEvaluation ? (
               <VStack gap={3}>
@@ -685,7 +698,7 @@ export function ReviewPage() {
         evaluationApi.listRubrics(challengeId),
         evaluationApi.listEvaluations(),
         evaluationApi.listExperts(),
-        evaluationApi.leaderboard(challengeId),
+        evaluationApi.leaderboard(challengeId).catch(() => [] as LeaderboardEntry[]),
         evaluationApi.getWinners(challengeId).catch(() => [] as Winner[]),
       ]);
     return {

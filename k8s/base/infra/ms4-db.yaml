@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms4-db, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms4-db}}
+  template:
+    metadata: {labels: {app: ms4-db}}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports: [{containerPort: 3306}]
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_ROOT_PASSWORD}}
+            - name: MYSQL_ROOT_HOST
+              value: "%"
+            - {name: MYSQL_DATABASE, value: forge_evaluation}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms4-db, namespace: arene}
+spec: {selector: {app: ms4-db}, ports: [{port: 3306, targetPort: 3306}]}

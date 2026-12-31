@@ -21,7 +21,7 @@ status: done
 
 > [!warning] Ne pas mettre `8080` en dur
 > Jenkins occupe souvent `8080` et renvoie `403 No valid crumb was included in the request`.
-> `scripts/start-all.sh` bascule alors la Gateway sur `8088`, `8888` ou `18080`. Le bloc ci-dessous détecte le port réellement ouvert.
+> `scripts/compose.sh start test` bascule alors la Gateway sur `8088`, `8888` ou `18080`. Le bloc ci-dessous détecte le port réellement ouvert.
 
 ```bash
 export GATEWAY_URL=""
@@ -31,7 +31,7 @@ for port in 8080 8088 8888 18080; do
     break
   fi
 done
-echo "Gateway utilisée : ${GATEWAY_URL:-AUCUNE (lancer scripts/start-all.sh)}"
+echo "Gateway utilisée : ${GATEWAY_URL:-AUCUNE (lancer scripts/compose.sh start test)}"
 
 export CHALLENGE_ID=11111111-1111-1111-1111-111111111111
 ```
@@ -174,7 +174,7 @@ postman request GET "$GATEWAY_URL/actuator/circuitbreakers" \
 ```
 
 > [!tip] Retour à la normale
-> Relancez MS6 (`scripts/start-all.sh --services ms6`), attendez ~10 s (`waitDurationInOpenState=10s`), puis rejouez le §2.3 : la réponse redevient le JSON de l'instance et le circuit repasse `CLOSED`.
+> Relancez MS6 (`scripts/compose.sh start test --services ms6`), attendez ~10 s (`waitDurationInOpenState=10s`), puis rejouez le §2.3 : la réponse redevient le JSON de l'instance et le circuit repasse `CLOSED`.
 
 ---
 

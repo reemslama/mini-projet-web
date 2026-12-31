@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms3-soumissions, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms3-soumissions}}
+  template:
+    metadata: {labels: {app: ms3-soumissions}}
+    spec:
+      containers:
+        - name: ms3-soumissions
+          image: arene-ms3-soumissions:1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8083}]
+          env:
+            - {name: SERVER_PORT, value: "8083"}
+            - {name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE, valueFrom: {configMapKeyRef: {name: arene-config, key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}}}
+            - {name: SPRING_RABBITMQ_HOST, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_HOST}}}
+            - {name: SPRING_RABBITMQ_PORT, valueFrom: {configMapKeyRef: {name: arene-config, key: SPRING_RABBITMQ_PORT}}}
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_USER}}
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: RABBITMQ_DEFAULT_PASS}}
+            - {name: KEYCLOAK_ISSUER_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_ISSUER_URI}}}
+            - {name: KEYCLOAK_JWK_SET_URI, valueFrom: {configMapKeyRef: {name: arene-config, key: KEYCLOAK_JWK_SET_URI}}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:mysql://ms3-db:3306/soumissions?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: MYSQL_PASSWORD}}
+            - {name: SPRING_DATASOURCE_DRIVER, value: "com.mysql.cj.jdbc.Driver"}
+            - {name: MS3_VALIDATION_REMOTE_ENABLED, value: "true"}
+            - {name: MS3_MESSAGING_REQUIRE_JWT, value: "true"}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms48m -Xmx192m"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8083}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 18
+          resources: {requests: {memory: "192Mi", cpu: "75m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms3-soumissions, namespace: arene}
+spec:
+  selector: {app: ms3-soumissions}
+  ports: [{port: 8083, targetPort: 8083}]

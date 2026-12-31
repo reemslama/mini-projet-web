@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ms5-db, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ms5-db}}
+  template:
+    metadata: {labels: {app: ms5-db}}
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: ms5_verification}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_PASSWORD}}
+          resources: {requests: {memory: "256Mi", cpu: "100m"}, limits: {memory: "512Mi", cpu: "500m"}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ms5-db, namespace: arene}
+spec: {selector: {app: ms5-db}, ports: [{port: 5432, targetPort: 5432}]}

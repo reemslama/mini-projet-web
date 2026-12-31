@@ -58,10 +58,22 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Swagger et Actuator restent accessibles (atelier)
-                        .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
-                        .permitAll()
+                        // Swagger, Actuator, hello et inscription publique
+                        .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
+                                "/api/participants/hello").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
+                        // Matrice de rôles par URL (défense en profondeur, en plus de @PreAuthorize)
+                        .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/users/**").hasAnyRole("USER", "DEVELOPER", "COMPANY", "EXPERT", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/users").hasAnyRole("DEVELOPER", "COMPANY", "EXPERT", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/users/**").hasAnyRole("DEVELOPER", "COMPANY", "EXPERT", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/applications", "/api/challenges/*/applications")
+                        .hasAnyRole("DEVELOPER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/applications/**").hasAnyRole("DEVELOPER", "COMPANY", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/applications/**").hasAnyRole("DEVELOPER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/applications/**", "/api/challenges/*/applications")
+                        .hasAnyRole("USER", "DEVELOPER", "COMPANY", "EXPERT", "ADMIN")
                         // Toutes les autres requêtes nécessitent un token Keycloak
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

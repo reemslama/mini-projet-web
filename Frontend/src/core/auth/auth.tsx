@@ -30,6 +30,8 @@ interface AuthContextValue {
   setBackendUserId: (id: string | undefined) => void;
   /** Redirects the browser to the Keycloak login page. */
   login: (redirectUri?: string) => Promise<void>;
+  /** Redirects to Keycloak with an identity provider hint (github/google). */
+  loginWithProvider: (provider: "github" | "google", redirectUri?: string) => Promise<void>;
   /** Signs up through the Keycloak registration page. */
   register: (redirectUri?: string) => Promise<void>;
   /**
@@ -49,6 +51,7 @@ const ROLE_MAP: Record<string, AppRole> = {
   company: "COMPANY",
   expert: "EXPERT",
   admin: "ADMIN",
+  tester: "TESTER",
 };
 
 function readClaimPath(source: unknown, path: string): unknown {
@@ -64,9 +67,15 @@ function extractRoles(tokenParsed: unknown): AppRole[] {
   const mapped = list
     .map((r) => (typeof r === "string" ? ROLE_MAP[r.toLowerCase()] : undefined))
     .filter((r): r is AppRole => Boolean(r));
-  // ADMIN inherits all roles
+  // ADMIN inherits every workspace role (documented security matrix).
   if (mapped.includes("ADMIN")) {
     for (const r of ["DEVELOPER", "COMPANY", "EXPERT"] as AppRole[]) {
+      if (!mapped.includes(r)) mapped.push(r);
+    }
+  }
+  // TESTER is a dev-only role for internal testing; it can see every screen. Do not ship.
+  if (mapped.includes("TESTER")) {
+    for (const r of ["DEVELOPER", "COMPANY", "EXPERT", "ADMIN"] as AppRole[]) {
       if (!mapped.includes(r)) mapped.push(r);
     }
   }
@@ -234,7 +243,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        await kc.init(initOptions);
+        const initPromise = kc.init(initOptions);
+        // Never let an iframe / check-sso hang block the whole app.
+        const timeout = new Promise<void>((resolve) => {
+          globalThis.setTimeout(resolve, 3_000);
+        });
+        await Promise.race([initPromise.catch(() => undefined), timeout]);
       } catch {
         // Keycloak unreachable: stay anonymous, public routes still work.
       }
@@ -260,6 +274,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await kc.login({ redirectUri: redirectUri ?? window.location.href });
   }, []);
 
+  const loginWithProvider = useCallback(async (provider: "github" | "google", redirectUri?: string) => {
+    if (!KEYCLOAK_ENABLED) throw new AuthError("Authentification désactivée.");
+    const kc = kcRef.current ?? keycloakInstance();
+    if (!kcRef.current) kcRef.current = kc;
+    await kc.login({ redirectUri: redirectUri ?? window.location.href, idpHint: provider });
+  }, []);
+
   const register = useCallback(async (redirectUri?: string) => {
     if (!KEYCLOAK_ENABLED) throw new AuthError("Authentification désactivée.");
     const kc = kcRef.current ?? keycloakInstance();
@@ -281,7 +302,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         idToken: tokens["id_token"],
       };
       try {
-        await kc.init(initOptions);
+        const initPromise = kc.init(initOptions);
+        const timeout = new Promise<void>((resolve) => {
+          globalThis.setTimeout(resolve, 5_000);
+        });
+        await Promise.race([initPromise, timeout]);
       } catch {
         throw new AuthError("Session refusée par Keycloak. Réessayez.");
       }
@@ -313,13 +338,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole,
       setBackendUserId,
       login,
+      loginWithProvider,
       register,
       loginWithPassword,
       logout,
       getToken: () => kcRef.current?.token,
       refresh,
     }),
-    [ready, isAuthenticated, user, roles, hasRole, setBackendUserId, login, register, loginWithPassword, logout, refresh],
+    [ready, isAuthenticated, user, roles, hasRole, setBackendUserId, login, loginWithProvider, register, loginWithPassword, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

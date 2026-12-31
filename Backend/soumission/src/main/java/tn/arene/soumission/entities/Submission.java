@@ -27,7 +27,6 @@ import tn.arene.soumission.exceptions.ConflictException;
 public class Submission {
 
 	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
 	@Column(name = "challenge_id", nullable = false)
@@ -51,6 +50,13 @@ public class Submission {
 
 	@Column(name = "submitted_at")
 	private LocalDateTime submittedAt;
+
+	@jakarta.persistence.PrePersist
+	void ensureId() {
+		if (this.id == null) {
+			this.id = UUID.randomUUID();
+		}
+	}
 
 	/** Crée un brouillon à partir des informations du dépôt. */
 	public static Submission create(UUID challengeId, UUID applicantId, String repoUrl, String branch) {

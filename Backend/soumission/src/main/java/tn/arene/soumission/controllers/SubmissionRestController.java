@@ -138,20 +138,21 @@ public class SubmissionRestController {
 	}
 
 	/**
-	 * TODO intégration : commitSha proviendra du dépôt et deadline de MS1 (OpenFeign, hors périmètre).
-	 * Les paramètres de requête sont facultatifs pour rester conforme au contrat gelé.
+	 * Le commit SHA est obligatoire : MS5 vérifie toujours un commit figé (pas une branche mouvante).
+	 * La deadline reste facultative (fournie par MS1 lors de l'intégration complète).
 	 */
 	@Operation(summary = "Soumettre définitivement",
-			description = "Fige le commit, contrôle la deadline et émet submission.submitted vers MS5.")
+			description = "Fige le commit sélectionné, contrôle la deadline et émet submission.submitted vers MS5.")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Soumission figée"),
+			@ApiResponse(responseCode = "400", description = "Commit SHA manquant ou invalide"),
 			@ApiResponse(responseCode = "409", description = "Date limite dépassée ou soumission déjà figée")
 	})
 	@SecurityRequirement(name = "bearerAuth")
 	@PostMapping("/{id}/submit")
 	public SubmissionResponse submit(
 			@Parameter(description = "UUID de la soumission", required = true) @PathVariable UUID id,
-			@Parameter(description = "Commit à figer (facultatif, conforme au contrat)") @RequestParam(required = false) String commitSha,
+			@Parameter(description = "SHA du commit à figer (obligatoire)", required = true) @RequestParam String commitSha,
 			@Parameter(description = "Date limite (facultative, conforme au contrat)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime deadline) {
 		return submissionService.submit(id, commitSha, deadline);
 	}

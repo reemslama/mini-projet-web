@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: keycloak, namespace: arene}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: keycloak}}
+  template:
+    metadata: {labels: {app: keycloak}}
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.3
+          args: ["start-dev", "--import-realm"]
+          ports: [{containerPort: 8080}]
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: KEYCLOAK_ADMIN}}
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: KEYCLOAK_ADMIN_PASSWORD}}
+            - {name: KC_DB, value: postgres}
+            - {name: KC_DB_URL, value: "jdbc:postgresql://keycloak-db:5432/keycloak"}
+            - name: KC_DB_USERNAME
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: POSTGRES_USER}}
+            - name: KC_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: arene-secrets, key: KC_DB_PASSWORD}}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_PROXY_HEADERS, value: xforwarded}
+            - {name: KC_HOSTNAME, value: "http://localhost:8180"}
+            - {name: KC_HEALTH_ENABLED, value: "true"}
+          volumeMounts:
+            - {name: realm-import, mountPath: /opt/keycloak/data/import, readOnly: true}
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources: {requests: {memory: "384Mi", cpu: "100m"}, limits: {memory: "768Mi", cpu: "500m"}}
+      volumes:
+        - name: realm-import
+          configMap: {name: arene-realm}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak, namespace: arene}
+spec:
+  selector: {app: keycloak}
+  ports: [{name: http, port: 8080, targetPort: 8080}]

@@ -1,0 +1,2 @@
+spring.rabbitmq.username=ton_utilisateur
+spring.rabbitmq.password=ton_mot_de_passe
