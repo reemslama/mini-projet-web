@@ -816,7 +816,7 @@ services:
     restart: unless-stopped
     command: ["http", "api-gateway:8080", "--log=stdout"]
     environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-3OC8RtZc1ytQaZLkkFYbp6C07l8_2edv8ksACe2Y5RjnHeWzs}
     ports:
       - "127.0.0.1:4040:4040"
     depends_on:
