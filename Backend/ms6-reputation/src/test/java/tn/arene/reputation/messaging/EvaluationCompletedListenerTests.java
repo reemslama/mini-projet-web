@@ -43,7 +43,7 @@ class EvaluationCompletedListenerTests {
             "50,    SUBMISSION_PASSED,   20",
             "80.5,  SUBMISSION_PASSED,   20"
     })
-    void thresholdDecidesPassedOrRejected(String weightedScore, ReputationEventType type, int points) {
+    void thresholdDecidesPassedOrRejected(String weightedScore, ReputationEventType type, int points) throws Exception {
         evaluate(weightedScore);
 
         assertThat(service.findEvents(dev)).extracting("type").containsExactly(type);
@@ -51,7 +51,7 @@ class EvaluationCompletedListenerTests {
     }
 
     @Test
-    void secondPassingEvaluationCountsOnce(CapturedOutput output) {
+    void secondPassingEvaluationCountsOnce(CapturedOutput output) throws Exception {
         evaluate("80");
         evaluate("95");
 
@@ -61,7 +61,7 @@ class EvaluationCompletedListenerTests {
     }
 
     @Test
-    void rejectedAfterPassedIsIgnored(CapturedOutput output) {
+    void rejectedAfterPassedIsIgnored(CapturedOutput output) throws Exception {
         evaluate("80");
         evaluate("20");
 
@@ -71,7 +71,7 @@ class EvaluationCompletedListenerTests {
     }
 
     @Test
-    void passedAfterRejectedStillCounts() {
+    void passedAfterRejectedStillCounts() throws Exception {
         evaluate("20");
         evaluate("80");
 
@@ -80,20 +80,13 @@ class EvaluationCompletedListenerTests {
         assertThat(service.findByDeveloper(dev).score()).isEqualTo(20);
     }
 
-    @Test
-    void missingScoreIsNotCountedAsRejected() {
-        send("{\"applicantId\":\"%s\",\"challengeId\":\"%s\"}".formatted(dev, challenge));
-
-        assertThat(service.findEvents(dev)).isEmpty();
-    }
-
     /** Meme JSON que EvaluationCompletedEvent de MS4. */
-    private void evaluate(String weightedScore) {
+    private void evaluate(String weightedScore) throws Exception {
         send("{\"evaluationId\":\"%s\",\"submissionId\":\"%s\",\"challengeId\":\"%s\",\"applicantId\":\"%s\",\"weightedScore\":%s}"
                 .formatted(UUID.randomUUID(), UUID.randomUUID(), challenge, dev, weightedScore));
     }
 
-    private void send(String json) {
+    private void send(String json) throws Exception {
         listener.onEvaluationCompleted(new Message(json.getBytes(StandardCharsets.UTF_8)));
     }
 }

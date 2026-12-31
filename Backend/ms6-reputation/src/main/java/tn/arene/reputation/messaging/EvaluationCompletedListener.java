@@ -11,6 +11,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -36,31 +37,21 @@ public class EvaluationCompletedListener {
         this.passThreshold = passThreshold;
     }
 
+    /** Toute exception remonte : Spring reessaie, puis le message part dans la file d'erreur. */
     @RabbitListener(queues = RabbitMQConfig.EVALUATION_QUEUE)
-    public void onEvaluationCompleted(Message message) {
-        try {
-            String body = new String(message.getBody(), StandardCharsets.UTF_8);
-            JsonNode json = objectMapper.readTree(body);
-            String applicantRaw = json.path("applicantId").asText(null);
-            String challengeRaw = json.path("challengeId").asText(null);
-            JsonNode score = json.path("weightedScore");
-            // Une note absente ne doit pas devenir 0, sinon on enregistrerait un faux rejet
-            if (applicantRaw == null || challengeRaw == null || !score.isNumber()) {
-                log.warn("evaluation.completed incomplet : {}", body);
-                return;
-            }
-            // applicantId (MS4) correspond au developerId de MS6
-            UUID developerId = UUID.fromString(applicantRaw);
-            UUID challengeId = UUID.fromString(challengeRaw);
-            ReputationEventType type = score.asDouble() >= passThreshold
-                    ? ReputationEventType.SUBMISSION_PASSED
-                    : ReputationEventType.SUBMISSION_REJECTED;
-            boolean applied = reputationService.ingest(new ReputationEventRequest(
-                    type, developerId, challengeId, null, LocalDateTime.now()));
-            log.info("evaluation.completed traité (type={}, developer={}, challenge={}, applied={})",
-                    type, developerId, challengeId, applied);
-        } catch (Exception exception) {
-            log.error("Échec traitement evaluation.completed : {}", exception.getMessage());
-        }
+    public void onEvaluationCompleted(Message message) throws JsonProcessingException {
+        JsonNode json = objectMapper.readTree(new String(message.getBody(), StandardCharsets.UTF_8));
+        // applicantId (MS4) correspond au developerId de MS6
+        UUID developerId = MessageFields.requiredUuid(json, "applicantId");
+        UUID challengeId = MessageFields.requiredUuid(json, "challengeId");
+        // Une note absente ne doit pas devenir 0, sinon on enregistrerait un faux rejet
+        double score = MessageFields.requiredNumber(json, "weightedScore");
+        ReputationEventType type = score >= passThreshold
+                ? ReputationEventType.SUBMISSION_PASSED
+                : ReputationEventType.SUBMISSION_REJECTED;
+        boolean applied = reputationService.ingest(new ReputationEventRequest(
+                type, developerId, challengeId, null, LocalDateTime.now()));
+        log.info("evaluation.completed traité (type={}, developer={}, challenge={}, applied={})",
+                type, developerId, challengeId, applied);
     }
 }

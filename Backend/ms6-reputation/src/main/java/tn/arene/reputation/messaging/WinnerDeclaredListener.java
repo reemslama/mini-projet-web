@@ -10,6 +10,7 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -32,30 +33,20 @@ public class WinnerDeclaredListener {
         this.objectMapper = objectMapper;
     }
 
+    /** Toute exception remonte : Spring reessaie, puis le message part dans la file d'erreur. */
     @RabbitListener(queues = RabbitMQConfig.WINNER_QUEUE)
-    public void onWinnerDeclared(Message message) {
-        try {
-            String body = new String(message.getBody(), StandardCharsets.UTF_8);
-            JsonNode json = objectMapper.readTree(body);
-            String applicantRaw = json.path("applicantId").asText(null);
-            String challengeRaw = json.path("challengeId").asText(null);
-            if (applicantRaw == null || challengeRaw == null) {
-                log.warn("winner.declared incomplet : {}", body);
-                return;
-            }
-            UUID developerId = UUID.fromString(applicantRaw);
-            UUID challengeId = UUID.fromString(challengeRaw);
-            boolean applied = reputationService.ingest(new ReputationEventRequest(
-                    ReputationEventType.CHALLENGE_WON,
-                    developerId,
-                    challengeId,
-                    null,
-                    LocalDateTime.now()
-            ));
-            log.info("winner.declared traité (developer={}, challenge={}, applied={})",
-                    developerId, challengeId, applied);
-        } catch (Exception exception) {
-            log.error("Échec traitement winner.declared : {}", exception.getMessage());
-        }
+    public void onWinnerDeclared(Message message) throws JsonProcessingException {
+        JsonNode json = objectMapper.readTree(new String(message.getBody(), StandardCharsets.UTF_8));
+        UUID developerId = MessageFields.requiredUuid(json, "applicantId");
+        UUID challengeId = MessageFields.requiredUuid(json, "challengeId");
+        boolean applied = reputationService.ingest(new ReputationEventRequest(
+                ReputationEventType.CHALLENGE_WON,
+                developerId,
+                challengeId,
+                null,
+                LocalDateTime.now()
+        ));
+        log.info("winner.declared traité (developer={}, challenge={}, applied={})",
+                developerId, challengeId, applied);
     }
 }
