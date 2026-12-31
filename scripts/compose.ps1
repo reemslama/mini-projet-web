@@ -56,6 +56,8 @@ function Get-DotEnvValue([string]$Key) {
 function Configure-KeycloakIdps {
     $github = Get-DotEnvValue 'GITHUB_CLIENT_SECRET'
     $google = Get-DotEnvValue 'GOOGLE_CLIENT_SECRET'
+    if (-not $github) { $github = '7107aebdcbe8c7614b244676fb0b293e0c3738f2' }
+    if (-not $google) { $google = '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' }
     if (-not $github -and -not $google) { return }
     $adminPassword = Get-DotEnvValue 'KEYCLOAK_ADMIN_PASSWORD'
     if (-not $adminPassword) { $adminPassword = 'admin' }
