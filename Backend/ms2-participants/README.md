@@ -47,17 +47,51 @@ Atelier : **Eureka Server (2 instances) + Observabilité avec Spring Boot Actuat
 |---|---|---|
 | POST / GET | `/api/users` | Créer / lister les utilisateurs |
 | GET / PUT / DELETE | `/api/users/{id}` | Consulter / modifier / supprimer |
-| GET | `/api/users/{id}/teams` · `/api/users/{id}/applications` | Ses équipes / ses candidatures |
-| POST / GET | `/api/teams` | Créer (le chef devient membre) / lister |
-| GET / PUT / DELETE | `/api/teams/{id}` | Consulter / modifier / supprimer |
-| POST / DELETE | `/api/teams/{id}/members[/{userId}]` | Ajouter / retirer un membre |
-| POST / GET | `/api/applications` | S'inscrire à un défi / lister |
-| GET / PUT / DELETE | `/api/applications/{id}` | Consulter / modifier motivation / se désinscrire |
-| PATCH | `/api/applications/{id}/status` | Changer le statut |
-| GET | `/api/challenges/{challengeId}/applications` | Inscrits d'un défi (appelé par MS4) |
+| GET | `/api/users/{id}/teams` | Équipes d'un utilisateur |
+| POST / GET | `/api/candidatures` | **S1** S'inscrire à un défi / lister (`?challengeId=` `?deposantId=`) |
+| GET / PUT / DELETE | `/api/candidatures/{id}` | Détail (avec le défi de MS1) / modifier / se désinscrire |
+| GET | `/api/users/{id}/recommended-challenges` | **S2** Défis recommandés |
+| GET | `/api/users/{id}/dashboard` | **S3** Tableau de bord du participant |
+| GET | `/api/users/{id}/teammate-suggestions?challengeId=` | **S4** Coéquipiers suggérés |
+| GET | `/api/users/{id}/notifications` | Notifications créées par les événements (A2, A3) |
 | GET | `/api/participants/hello` | Indique quelle instance répond (port) |
 
-Swagger : http://localhost:8082/swagger-ui.html 
+Swagger : http://localhost:8082/swagger-ui.html
+
+## 🔗 Communication inter-services (homework)
+
+### Synchrone (OpenFeign + Eureka)
+
+| # | Fonctionnalité | Services appelés | Logique métier |
+|---|---|---|---|
+| S1 | Créer une candidature | MS1 | Le défi doit exister, être `PUBLISHED` et sa date limite ne doit pas être dépassée ; pas de doublon ; une candidature d'équipe doit être déposée par un membre de l'équipe |
+| S2 | Défis recommandés | MS1 | Défis publiés dont les tags correspondent aux compétences, hors défis déjà candidatés et hors dates dépassées, triés par nombre de compétences communes puis par échéance |
+| S3 | Tableau de bord | MS1 + MS6 | Candidatures enrichies du titre/statut/échéance du défi, répartition par statut, prochaine échéance, réputation et badges. **Si MS6 ou MS1 est arrêté, la réponse reste 200** avec une liste `warnings` |
+| S4 | Coéquipiers suggérés | MS1 + MS6 | Compétences du défi que je n'ai pas, puis pour chacune les 3 utilisateurs disponibles les mieux classés par MS6 (hors personnes déjà engagées sur ce défi) |
+
+### Asynchrone (RabbitMQ, exchange `arene.events`, type topic)
+
+| # | Fonctionnalité | Sens | Événement |
+|---|---|---|---|
+| A1 | Annoncer une inscription | MS2 → RabbitMQ | publie `application.registered` **après le commit** de la base |
+| A2 | Alerter les participants compatibles | RabbitMQ → MS2 (+ appel MS1) | consomme `challenge.published`, notifie les utilisateurs disponibles dont les compétences correspondent (sans doublon) |
+| A3 | Clôturer les candidatures | RabbitMQ → MS2 | consomme `winners.declared` : candidatures gagnantes → `GAGNANTE`, notifications `WINNER` / `NOT_SELECTED` (tous les membres d'une équipe sont notifiés) |
+
+Formats : `application.registered` `{candidatureId, challengeId, applicantType (DEVELOPER|TEAM), applicantId, registeredAt}` ·
+`challenge.published` `{challengeId, title, tags[]}` · `winners.declared` `{challengeId, winners:[{rank, submissionId, applicantId, score, prizeAmount}]}`.
+Le `content_type` du message doit être `application/json`. Un message en échec est retenté 3 fois puis abandonné.
+
+### Tests rapides (async, depuis http://localhost:15672)
+
+1. **Démarrage** : *Exchanges* contient `arene.events` (topic) ; *Queues* contient `ms2.challenge.published` et `ms2.winners.declared` (1 consommateur chacune).
+2. **A1** : créer une queue `test.application.registered`, la lier à `arene.events` avec la routing key `application.registered`, faire `POST /api/candidatures`, puis *Get messages*.
+3. **A2** : *Publish message* sur `arene.events`, routing key `challenge.published`, payload `{"challengeId":"<id d'un défi PUBLISHED>"}`, puis `GET /api/users/{id}/notifications`.
+4. **A3** : même chose avec la routing key `winners.declared` et `{"challengeId":"<id>","winners":[{"rank":1,"applicantId":"<id développeur ou équipe>"}]}`.
+
+### Configuration RabbitMQ (identifiants)
+
+Les identifiants ne sont pas dans le dépôt. Par défaut `guest/guest`. Pour utiliser les tiens :
+copier `src/main/resources/application-local.properties.example` en `application-local.properties` (ignoré par Git) et y mettre ton utilisateur et ton mot de passe, ou définir les variables d'environnement `RABBITMQ_USER` et `RABBITMQ_PASSWORD`.
 
 ## ▶️ Lancement (ordre)
 

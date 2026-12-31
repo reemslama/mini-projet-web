@@ -9,6 +9,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * MS2 · Participants — gère les utilisateurs (développeurs), les équipes
  * et les candidatures aux défis publiés par MS1.
  */
+
 @SpringBootApplication
 @EnableDiscoveryClient
 @EnableFeignClients

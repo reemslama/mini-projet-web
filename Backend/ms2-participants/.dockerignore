@@ -1,0 +1,6 @@
+target
+eureka-server
+docs
+*.log
+**/application-local.properties
+.env

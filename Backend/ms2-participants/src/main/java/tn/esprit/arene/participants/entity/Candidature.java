@@ -15,7 +15,8 @@ import java.util.UUID;
  * pas de clé étrangère entre microservices (une base par service).
  */
 @Entity
-@Table(name = "candidatures")
+@Table(name = "candidatures",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"challenge_id", "deposant_id", "equipe_id"}))
 public class Candidature {
 
     @Id
