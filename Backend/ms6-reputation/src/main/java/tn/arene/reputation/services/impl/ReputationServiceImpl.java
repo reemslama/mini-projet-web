@@ -132,6 +132,15 @@ public class ReputationServiceImpl implements IReputationService {
                     req.developerId(), req.challengeId());
             return false;
         }
+        // MS1 et MS4 peuvent classer differemment la meme personne : la premiere place recue est gardee
+        if (req.type().isPlacement()
+                && events.existsByTypeInAndDeveloperIdAndChallengeId(
+                        List.of(ReputationEventType.CHALLENGE_WON, ReputationEventType.CHALLENGE_PODIUM),
+                        req.developerId(), req.challengeId())) {
+            log.info("Place ignorée : {} reçu alors qu'une place existe déjà (developer={}, challenge={})",
+                    req.type(), req.developerId(), req.challengeId());
+            return false;
+        }
         ReputationProfile p = getOrCreateByDeveloper(req.developerId());
         p.apply(ReputationEvent.of(req.type(), req.developerId(), req.challengeId(), req.weight(), req.occurredAt()));
         BadgeRules.applyTo(p);

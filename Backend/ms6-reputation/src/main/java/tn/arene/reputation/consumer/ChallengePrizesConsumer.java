@@ -9,7 +9,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Service;
 import tn.arene.reputation.config.RabbitMQConfig;
 import tn.arene.reputation.dto.ReputationEventRequest;
-import tn.arene.reputation.entities.ReputationEventType;
+import tn.arene.reputation.entities.Placement;
 import tn.arene.reputation.messaging.MessageFields;
 import tn.arene.reputation.services.IReputationService;
 
@@ -43,24 +43,19 @@ public class ChallengePrizesConsumer {
         List<ReputationEventRequest> requests = new ArrayList<>();
         for (JsonNode w : winners) {
             UUID developerId = MessageFields.requiredUuid(w, "developerId");
-            int rank = w.path("rank").asInt(1);
-            int weight = switch (rank) {
-                case 1 -> 150;
-                case 2 -> 100;
-                default -> 60;
-            };
+            Placement placement = Placement.ofRank(MessageFields.requiredInt(w, "rank"));
             requests.add(new ReputationEventRequest(
-                    ReputationEventType.CHALLENGE_WON,
+                    placement.type(),
                     developerId,
                     challengeId,
-                    weight,
+                    placement.points(),
                     LocalDateTime.now()
             ));
         }
         for (ReputationEventRequest request : requests) {
             boolean applied = reputationService.ingest(request);
-            log.info("Prime attribuée traitée dans MS6 : developerId={}, challengeId={}, weight={}, applied={}",
-                    request.developerId(), challengeId, request.weight(), applied);
+            log.info("Prime attribuée traitée dans MS6 : developerId={}, challengeId={}, type={}, applied={}",
+                    request.developerId(), challengeId, request.type(), applied);
         }
     }
 }

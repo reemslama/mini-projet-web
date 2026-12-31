@@ -201,7 +201,7 @@ export interface components {
         };
         ReputationEvent: {
             /** @enum {string} */
-            type: "CHALLENGE_WON" | "SUBMISSION_PASSED" | "SUBMISSION_REJECTED";
+            type: "CHALLENGE_WON" | "CHALLENGE_PODIUM" | "SUBMISSION_PASSED" | "SUBMISSION_REJECTED";
             /** Format: uuid */
             developerId: string;
             /** Format: uuid */

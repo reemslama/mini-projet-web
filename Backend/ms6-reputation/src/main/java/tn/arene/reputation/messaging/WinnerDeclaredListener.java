@@ -16,10 +16,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import tn.arene.reputation.config.RabbitMQConfig;
 import tn.arene.reputation.dto.ReputationEventRequest;
-import tn.arene.reputation.entities.ReputationEventType;
+import tn.arene.reputation.entities.Placement;
 import tn.arene.reputation.services.IReputationService;
 
-/** Turns MS4 winners.declared events into CHALLENGE_WON reputation events (idempotent). */
+/** Transforme les winner.declared de MS4 en CHALLENGE_WON (1er) ou CHALLENGE_PODIUM (2e, 3e). Idempotent. */
 @Component
 public class WinnerDeclaredListener {
 
@@ -39,14 +39,15 @@ public class WinnerDeclaredListener {
         JsonNode json = objectMapper.readTree(new String(message.getBody(), StandardCharsets.UTF_8));
         UUID developerId = MessageFields.requiredUuid(json, "applicantId");
         UUID challengeId = MessageFields.requiredUuid(json, "challengeId");
+        Placement placement = Placement.ofRank(MessageFields.requiredInt(json, "rank"));
         boolean applied = reputationService.ingest(new ReputationEventRequest(
-                ReputationEventType.CHALLENGE_WON,
+                placement.type(),
                 developerId,
                 challengeId,
-                null,
+                placement.points(),
                 LocalDateTime.now()
         ));
-        log.info("winner.declared traité (developer={}, challenge={}, applied={})",
-                developerId, challengeId, applied);
+        log.info("winner.declared traité (type={}, developer={}, challenge={}, applied={})",
+                placement.type(), developerId, challengeId, applied);
     }
 }

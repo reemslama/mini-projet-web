@@ -95,7 +95,7 @@ components:
       type: object
       required: [type, developerId]
       properties:
-        type: { type: string, enum: [CHALLENGE_WON, SUBMISSION_PASSED, SUBMISSION_REJECTED] }
+        type: { type: string, enum: [CHALLENGE_WON, CHALLENGE_PODIUM, SUBMISSION_PASSED, SUBMISSION_REJECTED] }
         developerId: { type: string, format: uuid }
         challengeId: { type: string, format: uuid }
         weight: { type: integer }

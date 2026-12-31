@@ -69,6 +69,7 @@ public class ReputationProfile {
         score += e.getWeight();
         switch (e.getType()) {
             case CHALLENGE_WON -> challengesWon++;
+            case CHALLENGE_PODIUM -> { /* des points, mais pas une victoire */ }
             case SUBMISSION_PASSED -> submissionsPassed++;
             case SUBMISSION_REJECTED -> { /* aucun point */ }
         }

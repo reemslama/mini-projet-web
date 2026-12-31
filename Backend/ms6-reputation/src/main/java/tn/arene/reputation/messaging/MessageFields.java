@@ -25,4 +25,12 @@ public final class MessageFields {
         }
         return value.asDouble();
     }
+
+    public static int requiredInt(JsonNode json, String field) {
+        JsonNode value = json.path(field);
+        if (!value.isInt()) {
+            throw new IllegalArgumentException("Nombre entier absent ou invalide : " + field);
+        }
+        return value.asInt();
+    }
 }

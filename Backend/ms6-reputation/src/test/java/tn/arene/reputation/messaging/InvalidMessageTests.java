@@ -66,7 +66,12 @@ class InvalidMessageTests {
     @ValueSource(strings = {
             "{}",
             "{'challengeId':'" + ID + "','rank':1}",
-            "{'applicantId':'" + ID + "','rank':1}"
+            "{'applicantId':'" + ID + "','rank':1}",
+            "{'applicantId':'" + ID + "','challengeId':'" + ID + "'}",
+            "{'applicantId':'" + ID + "','challengeId':'" + ID + "','rank':0}",
+            "{'applicantId':'" + ID + "','challengeId':'" + ID + "','rank':4}",
+            "{'applicantId':'" + ID + "','challengeId':'" + ID + "','rank':1.5}",
+            "{'applicantId':'" + ID + "','challengeId':'" + ID + "','rank':'1'}"
     })
     void incompleteWinnerThrows(String json) {
         assertThatThrownBy(() -> winners.onWinnerDeclared(message(json)))
@@ -78,7 +83,9 @@ class InvalidMessageTests {
             "{}",
             "{'winners':[{'developerId':'" + ID + "','rank':1}]}",
             "{'challengeId':'" + ID + "'}",
-            "{'challengeId':'" + ID + "','winners':[]}"
+            "{'challengeId':'" + ID + "','winners':[]}",
+            "{'challengeId':'" + ID + "','winners':[{'developerId':'" + ID + "'}]}",
+            "{'challengeId':'" + ID + "','winners':[{'developerId':'" + ID + "','rank':4}]}"
     })
     void incompletePrizesThrow(String json) {
         assertThatThrownBy(() -> prizes.onPrizesAwarded(json.replace('\'', '"')))
@@ -88,8 +95,8 @@ class InvalidMessageTests {
     @Test
     void oneInvalidWinnerMeansNoWinnerIsSaved() {
         UUID dev = UUID.randomUUID();
-        String json = "{'challengeId':'%s','winners':[{'developerId':'%s','rank':1},{'rank':2}]}"
-                .formatted(ID, dev).replace('\'', '"');
+        String json = "{'challengeId':'%s','winners':[{'developerId':'%s','rank':1},{'developerId':'%s','rank':4}]}"
+                .formatted(ID, dev, ID).replace('\'', '"');
 
         assertThatThrownBy(() -> prizes.onPrizesAwarded(json)).isInstanceOf(IllegalArgumentException.class);
         assertThat(service.findEvents(dev)).isEmpty();
